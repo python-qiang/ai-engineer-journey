@@ -22,6 +22,65 @@
       {
         "capability": "skill",
         "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "src/**",
+          "docs/**",
+          ".gitignore",
+          "README.md",
+          "*.py",
+          "*.md",
+          "*.json"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git add *",
+          "git commit *",
+          "git status*",
+          "git diff*",
+          "git log*",
+          "git branch*",
+          "git checkout*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "python *",
+          "pipenv *",
+          "ollama *",
+          "ruff *",
+          "node *",
+          "npm *",
+          "mkdir *"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*"
+        ],
+        "effect": "ask"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "rm -rf *",
+          "rm -fr *",
+          "sudo *",
+          "git push --force*",
+          "git push -f*",
+          "git reset --hard*",
+          "git clean*"
+        ],
+        "effect": "deny"
       }
     ]
   },
