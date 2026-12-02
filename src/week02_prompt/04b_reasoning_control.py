@@ -122,9 +122,8 @@ reasoning 成本?** (routing = quality/cost trade-off, 不是难度分类)
     | SLM    | ... | ... | ... | ... | ... |
     - Think Rate = router 将 holdout 请求送入 M2 的比例
 
-    表B: 端到端质量-成本权衡(**主要评价依据**)
+    表B: 端到端质量-成本权衡(**主要评价依据**, 全部题目都算, 不排除 UNRESOLVED)
     | Strategy | Accuracy | E2E Latency | Total Output Tokens(近似 thinking 成本) |
-
     | All M1   |  ...     |  ...        |  ...     |
     | All M2   |  ...     |  ...        |  ...     |
     | Rule Router | ...   | ...(含router) | ...    |

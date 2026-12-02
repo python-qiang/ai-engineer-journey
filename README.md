@@ -24,7 +24,9 @@
 ```
 ai-engineer-journey/
 ├── docs/                          # 学习大纲与参考文档
-│   └── AI_Engineer_20周实战大纲.md
+│   ├── AI_Engineer_20周实战大纲.md  # 20 周大纲(开头含最终产品北极星)
+│   ├── cross_week_deferrals.md    # 跨周次分流与方向决策记录
+│   └── 黑马AI大模型课程大纲_V6.5.md  # 对照参考的外部课程大纲
 ├── src/
 │   ├── framework/                 # 共享配置 (API URLs 等)
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
