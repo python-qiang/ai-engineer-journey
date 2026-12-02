@@ -50,14 +50,16 @@ ai-engineer-journey/
 git clone https://github.com/python-qiang/ai-engineer-journey.git
 cd ai-engineer-journey
 
-# 2. Python 环境
-python -m venv .venv
-source .venv/bin/activate
-pip install httpx tiktoken
+# 2. 配置环境变量 (direnv 自动加载 .env.dev)
+cp .env.dev.example .env.dev
+#    编辑 .env.dev, 至少填写:
+#    API_HOST=你的百炼业务空间专属域名 (控制台 API Key 页面的 API Host, 如 https://llm-xxx.cn-beijing.maas.aliyuncs.com)
+#    BEIJING_API_KEY=你的百炼 API Key
+echo 'source_env .env.dev' > .envrc
+direnv allow
 
-# 3. 配置环境变量 (创建 .env.dev, direnv 自动加载)
-export PYTHONPATH=$(expand_path ./src)
-export BEIJING_API_KEY=你的阿里云百炼API_KEY
+# 3. Python 依赖 (pipenv, 虚拟环境建在项目内 .venv, 与 .env.dev 中的 VIRTUAL_ENV 一致)
+PIPENV_VENV_IN_PROJECT=1 pipenv install
 
 # 4. Ollama (本地免费模型)
 ollama pull qwen3:4b

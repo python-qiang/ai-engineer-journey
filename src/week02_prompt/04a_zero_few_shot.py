@@ -160,13 +160,14 @@ def build_few_shot_prompt(text, examples):
 
 
 def parse_label(answer: str):
-    """Extract a valid label from the model output; return raw text if none."""
+    """Extract a label only when exactly one candidate appears; else return raw text (invalid)."""
     answer = answer.strip()
     if answer in LABELS:
         return answer
-    for label in LABELS:
-        if label in answer:
-            return label
+    found = [label for label in LABELS if label in answer]
+    if len(found) == 1:
+        return found[0]
+    # Zero or multiple candidates: ambiguous, do not guess.
     return answer
 
 
