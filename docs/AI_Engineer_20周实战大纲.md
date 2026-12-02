@@ -79,7 +79,7 @@
 第 3-4 周    执行层原语        结构化输出校验与重试 / tool registry / tool dispatcher / Agent Loop / 执行上限
 第 5-11 周   知识与能力层      RAG / 代码感知分块(W6) / Hybrid Search·Rerank·代码关系检索(W10) / 框架 / MCP
 第 12-13 周  编排层            Skills / Workflow / Single vs Multi-Agent 对比实验 / 状态图
-第 14-16 周  生产级 Harness    可观测性 / 状态持久化与断点恢复 / 权限·沙箱·预算 / 产品级评估
+第 14-16 周  工程化 Harness    可观测性 / 状态持久化与断点恢复 / 权限·沙箱·预算 / 产品级评估
 第 17-20 周  产品 Runtime      API 与 UI / 任务与 Session 管理 / Runtime 集成 / 部署 / 端到端验收
 ```
 
@@ -243,8 +243,8 @@
 > 1. [消息角色体系（Messages Array）](#1-消息角色体系messages-array)  
 > 2. [多轮对话的实现原理](#2-多轮对话的实现原理)  
 > 3. [上下文窗口管理策略](#3-上下文窗口管理策略)  
-> 4. [Prompt 核心技巧](#4-prompt-核心技巧)  
-> 5. [Prompt 模板化工程](#5-prompt-模板化工程)  
+> 4. [Prompt Behavior Control（现代 Prompt 技巧与推理控制）](#4-prompt-behavior-control现代-prompt-技巧与推理控制)  
+> 5. [Prompt as Code（Prompt 模板化与工程管理）](#5-prompt-as-codeprompt-模板化与工程管理)  
 
 
 
@@ -1585,7 +1585,7 @@
 > 2. [自定义工具开发](#2-自定义工具开发)  
 > 3. [MCP（Model Context Protocol）协议](#3-mcpmodel-context-protocol协议)  
 > 4. [编写 MCP Server](#4-编写-mcp-server)  
-> 5. [Agent + MCP 整合](#5-agent-mcp-整合)  
+> 5. [Agent + MCP 整合](#5-agent--mcp-整合)  
 
 
 
@@ -1727,7 +1727,7 @@
 
 ## 阶段四：编排、可观测性与 Harness（第 13-16 周）
 
-> 目标：让复杂 Agent 稳定运行，具备工业级的调试、评估与容错能力。
+> 目标：让复杂 Agent 稳定运行，具备工程化的调试、评估与基本容错能力。
 
 ---
 
@@ -2114,6 +2114,10 @@
 
 #### 本周验收标准
 
+**最低通过条件：** 上面"追加验收（最低必做）"的 4 条。
+
+**基础可靠性练习（按时间取舍，不作为最低通过条件）：**
+
 - [ ]  实现了自纠错循环并有成功率数据
 - [ ]  实现了输入/输出护栏
 - [ ]  实现了超时和熔断机制
@@ -2268,7 +2272,7 @@
 
 ## 阶段五：全栈整合与业务交付（第 17-20 周）
 
-> 目标：发挥 JS + Python 全栈优势，完成商业级 AI 应用作品集。
+> 目标：发挥 JS + Python 全栈优势，完成可展示、可复现的 AI 应用作品集。
 
 ---
 
@@ -2278,7 +2282,7 @@
 > 1. [FastAPI 基础](#1-fastapi-基础)  
 > 2. [流式响应（SSE）](#2-流式响应sse)  
 > 3. [WebSocket 实时通信](#3-websocket-实时通信)  
-> 4. [生产级 API 工程](#4-生产级-api-工程)  
+> 4. [工程化 API 设计与实现](#4-工程化-api-设计与实现)  
 > 5. [Agent 服务化](#5-agent-服务化)  
 
 
@@ -2352,7 +2356,7 @@
 任务4：对比 SSE 和 WebSocket 在不同场景下的适用性
 ```
 
-##### 4. 生产级 API 工程
+##### 4. 工程化 API 设计与实现
 
 **技术点：**
 
