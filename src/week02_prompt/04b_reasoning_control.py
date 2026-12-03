@@ -77,7 +77,18 @@
 核心问题不是"谁判断难题最准", 而是: **在质量几乎不掉的前提下, router 能省多少
 reasoning 成本?** (routing = quality/cost trade-off, 不是难度分类)
 
+5.5 自动判分 + 结构化记录(Part 2 的地基, 先做这一步):
+   - 判分函数单独写, 不混进 API 调用或成本统计; M1/M2 用同一套规则
+   - 每题判分结果三态: correct=True(对) / False(错) / None(无效: 解析不出唯一答案)
+     无效 != 答错, 也 != API 调用失败, 三者要能区分开
+   - 每条记录至少含: gt / pred / correct / prompt_tokens / completion_tokens /
+     latency / finish_reason / error(API 异常时记录)
+   - usage 缺失时 token 记 None, 不能记 0; 汇总时报告 usage 覆盖率(如 22/25),
+     不能把 22 条的成本当成整体成本
+   - 注意: Monty Hall 题措辞已补全规则, Part 1 结果基于旧题, 需重新跑 M1/M2
+
 6. 建立 empirical oracle(经验性理想路由, 由 Part 1 的实际运行结果推导):
+   - 判分无效或 API 失败的记录, 不参与 oracle 推导(该题标记为 UNRESOLVED 并注明原因)
    - 注意它不是"上帝视角的真理", 而是**基于 M1/M2 两个策略的实测结果**构造的标签
      (M1 可能只是这次随机答错; 更强策略也可能救回 M1/M2 都错的题)
    - 四种情况都要覆盖:
