@@ -7,9 +7,15 @@ import os
 _api_host = os.environ.get("API_HOST", "")
 
 beijing_openai_base_http_api_url = f"{_api_host}/compatible-mode/v1/chat/completions"
+beijing_openai_embedding_http_api_url = f"{_api_host}/compatible-mode/v1/embeddings"
 ollama_base_url = "http://localhost:11434/v1/chat/completions"
+ollama_embedding_url = "http://localhost:11434/v1/embeddings"
 
 # --- Model names (read from env, change in .env.dev without touching code) ---
 DEFAULT_MODEL = os.environ.get("DEFAULT_MODEL", "qwen3.7-plus")
+DEFAULT_EMBEDDING_MODEL = os.environ.get(
+    "DEFAULT_EMBEDDING_MODEL", "qwen3.7-text-embedding-flash"
+)
 LOCAL_MODEL = os.environ.get("LOCAL_MODEL", "qwen3:4b")
 LOCAL_WEAK_MODEL = os.environ.get("LOCAL_WEAK_MODEL", "qwen2.5:1.5b")
+LOCAL_EMBEDDING_MODEL = os.environ.get("LOCAL_EMBEDDING_MODEL", "embeddinggemma-2:270m")
