@@ -102,8 +102,30 @@ def publish_nav(yq: Yuque) -> None:
     print("navigation updated")
 
 
+def publish_theory(yq: Yuque, title: str, source: str, folder: str) -> None:
+    """Create or update a theory doc from tools/yuque/content/<source> inside the given catalog folder."""
+    body = (CONTENT / source).read_text(encoding="utf-8").split("\n", 1)[1]
+    existing = node_by_title(yq, title)
+    if existing:
+        yq.set_markdown(existing["doc_id"], body)
+        print("updated", title)
+        return
+    doc = yq.create_doc(title, body)
+    uuid = next(n["uuid"] for n in yq.catalog() if n.get("doc_id") == doc["id"])
+    yq.append_child(uuid, node_by_title(yq, folder)["uuid"])
+    print("created", title, "in", folder)
+
+
+THEORY_DOCS = [("检索评估指标: hit@k、MRR、Recall@k、nDCG 与 K 的取值", "theory_retrieval_metrics.md", "RAG 原理")]
+
+
+def publish_theories(yq: Yuque) -> None:
+    for title, source, folder in THEORY_DOCS:
+        publish_theory(yq, title, source, folder)
+
+
 if __name__ == "__main__":
     client = Yuque(BOOK_ID, referer=BOOK_URL)
-    commands = {"notes": publish_notes, "supplements": publish_supplements, "nav": publish_nav}
+    commands = {"notes": publish_notes, "supplements": publish_supplements, "nav": publish_nav, "theory": publish_theories}
     for command in sys.argv[1:]:
         commands[command](client)
