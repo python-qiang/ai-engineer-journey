@@ -26,7 +26,9 @@ ai-engineer-journey/
 ├── docs/                          # 学习大纲与参考文档
 │   ├── AI_Engineer_20周实战大纲.md  # 20 周大纲(开头含最终产品北极星)
 │   ├── cross_week_deferrals.md    # 跨周次分流与方向决策记录
-│   └── month1_rag_share.md        # 团队 Month 1 RAG 技术总结与分享材料
+│   ├── month1_rag_share.md        # 团队 Month 1 RAG 技术总结与分享材料
+│   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
+├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
 ├── src/
 │   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、rag 等
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
