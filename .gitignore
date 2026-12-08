@@ -13,3 +13,6 @@ sessions/
 
 # Kiro agent upgrade backups
 *.bak
+
+# Embedding vector cache (regenerable)
+.cache/
