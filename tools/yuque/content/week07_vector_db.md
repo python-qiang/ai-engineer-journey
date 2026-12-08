@@ -1,0 +1,31 @@
+# 第 7 周 向量数据库(Chroma)
+
+> 实战笔记: 理论见"04 RAG 检索增强生成 > 向量数据库"。代码: [framework/vector_store.py](https://github.com/python-qiang/ai-engineer-journey/blob/main/src/framework/vector_store.py)、[week07_vector_db](https://github.com/python-qiang/ai-engineer-journey/tree/main/src/week07_vector_db)。
+
+## 1. 设计: 一层薄接口
+
+`VectorStore` 接口只有 add_chunks / search / delete_source / count / sync_files 几个方法, Chroma 是其中一个实现。
+换成 MongoDB Vector Search(或 Qdrant、pgvector)只需要再写一个实现类, 解析、切分、RAG 逻辑都不用改。
+
+## 2. 概念
+
+- 为什么需要向量库: list 不持久、数据大了暴力搜索慢、没有过滤和增删改
+- ANN(Approximate Nearest Neighbor, 近似最近邻): 用"可能漏掉极少数结果"换"快很多"; HNSW(分层可导航小世界图)是 Chroma 的默认索引, IVF(倒排文件)先聚类再只搜近的簇
+- 选型: Chroma(轻量、学习和原型)、Qdrant / Milvus(生产级)、pgvector(PostgreSQL 插件)、MongoDB Atlas Vector Search(`$vectorSearch` 聚合阶段)、Pinecone(托管)
+
+## 3. 实测(23 个 chunk 的小库)
+
+- 建 collection 时指定 `{"hnsw": {"space": "cosine"}}`; Chroma 返回 distance = 1 - cos, 换算成相似度再用阈值
+- metadata 值不能是 None(会报 `Cannot convert Python object to MetadataValue`); collection 名至少 3 个字符
+- **不加过滤时, 2024 版旧规定(500 元)排在 2025 版新规定(600 元)前面**; `where={"year": {"$gte": 2025}}` 可以纠正——前提是入库时提取了年份
+- top-k: k=3 命中率就到 1.00, 再大只增加噪声
+- 相似度阈值: 0.4 会放过"公司股票期权怎么行权"(0.406), 0.5 会误杀 3 个真问题——**阈值只能过滤明显无关的问题, 拒答最终靠 LLM**
+- 去重: 重叠很大的切分下, 前 5 名全是同一句话的片段; 3-gram Jaccard 去重后剩 2 条
+- 增量更新: 按文件内容哈希判断变化, 只重新处理改动的文件, 删除的文件同步删掉; 但**只改切分参数时哈希不变, 发现不了**, 要把配置也算进哈希或整库重建
+- 模型保护: 把 Embedding 模型名和维度写进 collection metadata, 用别的模型打开直接拒绝(混用向量空间等于随机猜)
+- 23 条数据上 HNSW 和暴力搜索的结果完全一致, ANN 的近似误差体现不出来
+
+## 4. MongoDB Vector Search(要点, 未实测)
+
+在 collection 上建 vector 类型搜索索引(字段路径、维度、相似度), 查询用 `$vectorSearch`(queryVector、limit、numCandidates、filter)。
+好处是业务数据和向量在同一个库里。自建(非 Atlas)版本是否支持、需要什么组件, 用之前要查最新文档。

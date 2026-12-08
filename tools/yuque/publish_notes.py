@@ -1,0 +1,109 @@
+"""
+写入"13 AI Engineer 实战笔记"、在理论文档末尾追加"实战补充"、生成"00 知识库导航"。
+
+可以重复运行: 实战笔记按标题查找, 存在就整篇更新; 已经有"实战补充"的文档不再追加。
+用法: python tools/yuque/publish_notes.py notes | supplements | nav
+"""
+
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from show_tree import tree  # noqa: E402
+from supplements import SUPPLEMENTS  # noqa: E402
+from yuque import Yuque  # noqa: E402
+
+BOOK_ID = 68612956
+BOOK_URL = "https://www.yuque.com/u26340578/lvgyg9"
+REPO = Path(__file__).resolve().parents[2]
+CONTENT = Path(__file__).parent / "content"
+NOTES_ROOT = "13 AI Engineer 实战笔记"
+SUPPLEMENT_MARK = "## 实战补充"
+
+
+def strip_toc(markdown: str) -> str:
+    markdown = re.sub(r"(?ms)^## 目录\n.*?(?=^## |\Z)", "", markdown)
+    return re.sub(r"!\[[^\]]*\]\((?!https?://)[^)]+\)", "(原图见代码仓库)", markdown)
+
+
+def week_notes() -> list[tuple[str, str]]:
+    week1 = strip_toc((REPO / "src/week01_api_basics/docs/notes.md").read_text(encoding="utf-8"))
+    week2 = strip_toc((REPO / "src/week02_prompt/docs/notes.md").read_text(encoding="utf-8"))
+    head, tail = week2.split("\n## 11.", 1)
+    repo_link = "> 代码和原始笔记: [ai-engineer-journey](https://github.com/python-qiang/ai-engineer-journey)\n\n"
+    share = (REPO / "docs/month1_rag_share.md").read_text(encoding="utf-8")
+    share = share.replace("- 用到团队 HR Assistant 前: ", "- 用到真实项目前: ")
+    return [
+        ("第 1 周 API 原语、Token 与 Ollama", repo_link + re.sub(r"^# .*\n", "", week1)),
+        ("第 2 周(上) 多轮对话与上下文管理", repo_link + re.sub(r"^# .*\n", "", head)),
+        ("第 2 周(下) Prompt 行为控制实验", repo_link + "## 11." + tail),
+        ("第 5 周 Embedding 与向量检索", (CONTENT / "week05_embedding.md").read_text(encoding="utf-8").split("\n", 1)[1]),
+        ("第 6 周 文档解析与分块", (CONTENT / "week06_chunking.md").read_text(encoding="utf-8").split("\n", 1)[1]),
+        ("第 7 周 向量数据库(Chroma)", (CONTENT / "week07_vector_db.md").read_text(encoding="utf-8").split("\n", 1)[1]),
+        ("第 8 周 组装 Naive RAG 并直面缺陷", (CONTENT / "week08_naive_rag.md").read_text(encoding="utf-8").split("\n", 1)[1]),
+        ("Month 1 RAG 全链路技术总结", re.sub(r"^# .*\n", "", share)),
+    ]
+
+
+def node_by_title(yq: Yuque, title: str) -> dict | None:
+    return next((n for n in yq.catalog() if n["title"] == title), None)
+
+
+def publish_notes(yq: Yuque) -> None:
+    root = node_by_title(yq, NOTES_ROOT)
+    for title, body in week_notes():
+        existing = node_by_title(yq, title)
+        if existing:
+            yq.set_markdown(existing["doc_id"], body)
+            print("updated", title)
+        else:
+            doc = yq.create_doc(title, body)
+            uuid = next(n["uuid"] for n in yq.catalog() if n.get("doc_id") == doc["id"])
+            yq.append_child(uuid, root["uuid"])
+            print("created", title)
+
+
+def publish_supplements(yq: Yuque, only: set[int] | None = None) -> None:
+    by_title = {n["title"]: n for n in yq.catalog()}
+    for doc_id, (week_title, body) in SUPPLEMENTS.items():
+        if only and doc_id not in only:
+            continue
+        markdown = yq.doc_markdown(doc_id)
+        if SUPPLEMENT_MARK in markdown:
+            print("skip (already has 实战补充)", doc_id)
+            continue
+        week = by_title.get(week_title)
+        link = f"[{week_title}]({BOOK_URL}/{week['url']})" if week else week_title
+        yq.append_markdown(doc_id, f"\n---\n\n{SUPPLEMENT_MARK}\n\n> 来自自己的实验, 小规模语料、单次运行, 只代表这些实验。详细数据: {link}\n\n{body}\n")
+        print("appended", doc_id)
+
+
+def publish_nav(yq: Yuque) -> None:
+    lines = [
+        "这个知识库分两层: **理论**(课程笔记, 01-12) + **实战**(自己的实验, 13)。",
+        "",
+        "- 理论文档末尾的「实战补充」是从实验里得到的数据和踩坑, 链接到 13 里的详细笔记",
+        "- 每张截图下面的「图片要点」是自动转写的文字, 方便搜索; 原图保留",
+        "- 核心概念保留英文原词, 第一次出现时写成 英文(中文注解)",
+        "- 标注\"待补充\"的目录对应学习路线后面的周次, 学到时再填",
+        "",
+    ]
+    for depth, node in tree(yq.catalog()):
+        if node["title"] == "00 知识库导航":
+            continue
+        indent = "  " * depth
+        if node["type"] == "TITLE":
+            lines.append(f"{indent}- **{node['title']}**" if depth else f"\n## {node['title']}\n")
+        else:
+            lines.append(f"{indent}- [{node['title']}]({BOOK_URL}/{node['url']})")
+    nav = node_by_title(yq, "00 知识库导航")
+    yq.set_markdown(nav["doc_id"], "\n".join(lines))
+    print("navigation updated")
+
+
+if __name__ == "__main__":
+    client = Yuque(BOOK_ID, referer=BOOK_URL)
+    commands = {"notes": publish_notes, "supplements": publish_supplements, "nav": publish_nav}
+    for command in sys.argv[1:]:
+        commands[command](client)
