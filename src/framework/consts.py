@@ -19,3 +19,6 @@ DEFAULT_EMBEDDING_MODEL = os.environ.get(
 LOCAL_MODEL = os.environ.get("LOCAL_MODEL", "qwen3:4b")
 LOCAL_WEAK_MODEL = os.environ.get("LOCAL_WEAK_MODEL", "qwen2.5:1.5b")
 LOCAL_EMBEDDING_MODEL = os.environ.get("LOCAL_EMBEDDING_MODEL", "embeddinggemma-2:270m")
+# Generation model for the week 8 RAG pipeline. qwen-plus because the qwen3.7 free quota ran out
+# on 2026-12-07 and the account is in "free tier only" mode; override with RAG_MODEL in .env.dev.
+RAG_MODEL = os.environ.get("RAG_MODEL", "qwen-plus")
