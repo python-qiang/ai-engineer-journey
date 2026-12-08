@@ -25,9 +25,10 @@
 ai-engineer-journey/
 ├── docs/                          # 学习大纲与参考文档
 │   ├── AI_Engineer_20周实战大纲.md  # 20 周大纲(开头含最终产品北极星)
-│   └── cross_week_deferrals.md    # 跨周次分流与方向决策记录
+│   ├── cross_week_deferrals.md    # 跨周次分流与方向决策记录
+│   └── month1_rag_share.md        # 团队 Month 1 RAG 技术总结与分享材料
 ├── src/
-│   ├── framework/                 # 共享配置 (API URLs 等)
+│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、rag 等
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
 │   │   └── docs/                  # Week 1 学习笔记
 │   ├── week02_prompt/             # Prompt工程与对话管理
@@ -35,6 +36,9 @@ ai-engineer-journey/
 │   ├── week03_structured_output/  # Pydantic + JSON Schema
 │   ├── week04_function_calling/   # 手写 Function Calling
 │   ├── week05_embedding/          # 向量与语义搜索 (data/ 为自造语料)
+│   ├── week06_chunking/           # 文档解析与分块 (data/ 为虚构公司样例文档)
+│   ├── week07_vector_db/          # Chroma 向量库
+│   ├── week08_naive_rag/          # Naive RAG、失败案例集、rag_demo.py
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
@@ -94,4 +98,5 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 5: Embedding 与向量检索基础（05a 调用基础, 05b 余弦与内存搜索, 05c 模型选型, 05d 局限性）
 - [x] Week 6: 文档解析与分块（06a 五种格式解析 + OCR, 06b 分块策略, 06c 分块评估, 06d 代码 AST 切分）
 - [x] Week 7: 向量数据库集成（07a Chroma: 持久化、metadata 过滤、阈值、去重、增量更新、模型保护）
-- [ ] Week 8: 组装 Naive RAG
+- [x] Week 8: 组装 Naive RAG（08a 全链路 + 来源引用, 08b 失败案例集, 08c 简单优化与评估报告, rag_demo.py 命令行 Demo）
+- [x] Month 1 团队交付：Demo + 技术总结与分享材料（`docs/month1_rag_share.md`）

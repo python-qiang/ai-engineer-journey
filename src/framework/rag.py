@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from framework.chat import stream_chat
 from framework.consts import RAG_MODEL as DEFAULT_MODEL
+from framework.consts import beijing_openai_base_http_api_url
 from framework.vector_store import SearchResult, VectorStore, dedup_results
 
 NOT_FOUND = "资料中没有找到相关信息"
@@ -71,6 +72,7 @@ def rag_query(
     threshold: float | None = None,
     dedup: bool = True,
     model: str = DEFAULT_MODEL,
+    url: str = beijing_openai_base_http_api_url,
     print_answer: bool = False,
 ) -> RagAnswer:
     """Retrieve top-k chunks, put them into the prompt and ask the LLM. Empty retrieval short-circuits to NOT_FOUND."""
@@ -81,7 +83,7 @@ def rag_query(
             print(NOT_FOUND)
         return RagAnswer(question, NOT_FOUND)
     messages = [{"role": "user", "content": PROMPTS[prompt].format(context=build_context(results), question=question)}]
-    answer, usage, _ = stream_chat(messages, model=model, print_content=print_answer)
+    answer, usage, _ = stream_chat(messages, model=model, url=url, print_content=print_answer)
     return RagAnswer(question, answer, results, usage)
 
 
