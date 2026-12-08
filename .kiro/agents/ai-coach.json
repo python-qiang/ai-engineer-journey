@@ -32,7 +32,9 @@
           "README.md",
           "*.py",
           "*.md",
-          "*.json"
+          "*.json",
+          "/tmp/**",
+          "devenv_temp/**"
         ],
         "effect": "allow"
       },
@@ -44,8 +46,54 @@
           "git status*",
           "git diff*",
           "git log*",
+          "git show*",
           "git branch*",
-          "git checkout*"
+          "git checkout*",
+          "git mv *",
+          "git check-ignore*",
+          "git rev-parse*",
+          "git ls-files*",
+          "git remote -v*",
+          "git fetch*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "cd *",
+          "ls*",
+          "pwd*",
+          "cat *",
+          "head *",
+          "tail *",
+          "sed -n *",
+          "grep *",
+          "find *",
+          "wc *",
+          "sort*",
+          "uniq*",
+          "cut *",
+          "awk *",
+          "diff *",
+          "stat *",
+          "file *",
+          "du *",
+          "which *",
+          "echo *",
+          "tree*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "rm /tmp/*",
+          "rm -f /tmp/*",
+          "cp * /tmp/*",
+          "mv /tmp/* /tmp/*",
+          "touch /tmp/*",
+          "sleep *"
         ],
         "effect": "allow"
       },
@@ -53,6 +101,11 @@
         "capability": "shell",
         "match": [
           "python *",
+          "python3 *",
+          ".venv/bin/python *",
+          "direnv exec *",
+          "direnv allow*",
+          "direnv status*",
           "pipenv *",
           "ollama *",
           "ruff *",

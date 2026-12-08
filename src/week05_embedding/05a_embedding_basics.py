@@ -107,7 +107,9 @@ def show_vectors(title, texts, model, url):
     print(f"\n=== {title} ({model}) ===")
     for text in texts:
         vectors, usage = embed(text, model=model, url=url)
-        print(f"{text}: dims={len(vectors[0])}, total_tokens={usage.get('total_tokens')}")
+        print(
+            f"{text}: dims={len(vectors[0])}, total_tokens={usage.get('total_tokens')}"
+        )
         print(f"  first 10: {[round(x, 4) for x in vectors[0][:10]]}")
 
 
@@ -122,11 +124,13 @@ def experiment_2():
 def experiment_3(runs=5):
     """Single-call latency: cold start (local models unloaded first) + median of warm calls."""
     print("\n=== Experiment 3: single-call latency ===")
-    print(f"{'model':<32}{'dims':>6}{'cold ms':>10}{'median ms':>11}{'min':>8}{'max':>8}")
+    print(
+        f"{'model':<32}{'dims':>6}{'cold ms':>10}{'median ms':>11}{'min':>8}{'max':>8}"
+    )
     text = "我喜欢吃苹果"
     for model, url in ALL_MODELS:
         if url == ollama_embedding_url:
-            subprocess.run(["ollama", "stop", model], capture_output=True)
+            subprocess.run(["ollama", "stop", model], check=False, capture_output=True)
         vectors, _, cold = timed_embed(text, model, url)
         warm = [timed_embed(text, model, url)[2] for _ in range(runs)]
         print(
@@ -137,11 +141,15 @@ def experiment_3(runs=5):
 
 def experiment_4(rounds=3):
     """Batch vs one-by-one for 10 texts, plus batch-size and input-length limits."""
-    print("\n=== Experiment 4a: 10 texts, one-by-one vs one batch (median of rounds) ===")
+    print(
+        "\n=== Experiment 4a: 10 texts, one-by-one vs one batch (median of rounds) ==="
+    )
     texts = [f"第{i}条测试文本: 我喜欢吃苹果" for i in range(10)]
     for model, url in [CLOUD, LOCAL_GEMMA]:
         embed(texts[0], model=model, url=url)  # warm-up
-        single = [sum(timed_embed(t, model, url)[2] for t in texts) for _ in range(rounds)]
+        single = [
+            sum(timed_embed(t, model, url)[2] for t in texts) for _ in range(rounds)
+        ]
         batch = [timed_embed(texts, model, url)[2] for _ in range(rounds)]
         print(
             f"{model:<32} one-by-one={statistics.median(single):>8.1f} ms"
@@ -150,7 +158,9 @@ def experiment_4(rounds=3):
 
     print("\n=== Experiment 4b: batch size limit (cloud, 21 texts) ===")
     try:
-        vectors, _ = embed([f"文本{i}" for i in range(21)], model=CLOUD[0], url=CLOUD[1])
+        vectors, _ = embed(
+            [f"文本{i}" for i in range(21)], model=CLOUD[0], url=CLOUD[1]
+        )
         print(f"no error, got {len(vectors)} vectors")
     except RuntimeError as e:
         print(f"error: {e}")
@@ -163,7 +173,9 @@ def experiment_4(rounds=3):
     for (model, url), text in cases:
         try:
             vectors, usage = embed(text, model=model, url=url)
-            print(f"{model}: {len(text)} chars -> no error, total_tokens={usage.get('total_tokens')}")
+            print(
+                f"{model}: {len(text)} chars -> no error, total_tokens={usage.get('total_tokens')}"
+            )
         except RuntimeError as e:
             print(f"{model}: {len(text)} chars -> error: {e}")
 
