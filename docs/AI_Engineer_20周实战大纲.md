@@ -1065,7 +1065,7 @@
 
 **追加验收：**
 
-- [ ]  对一个小型 Python 仓库实现函数/类级切分，每个 chunk 带文件路径、符号名、行号
+- [x]  对一个小型 Python 仓库实现函数/类级切分，每个 chunk 带文件路径、符号名、行号（06d，对象是本仓库的 `src/framework`）
 
 #### 团队任务对齐与外部线索（D3，开课时再细化）
 
@@ -1081,8 +1081,15 @@
 
 **追加验收：**
 
-- [ ]  补上 Excel 解析
-- [ ]  对一份含表格、页眉页脚的 PDF，对比清洗前后的 chunk 质量
+- [x]  补上 Excel 解析
+- [x]  对一份含表格、页眉页脚的 PDF，对比清洗前后的 chunk 质量
+
+**实际完成情况（2026-12-07）：** 4 个任务文件，结果见 `src/week06_chunking/docs/notes.md`。
+- 样例语料：`data/build_sample_docs.py` 生成虚构公司的 6 份文档（PDF 含页眉页脚和表格、扫描件、Word、Excel、HTML、Markdown），故意埋了 2 处文档冲突和 1 个多跳问题，第 7、8 周共用；24 个带 evidence 标注的问题
+- 06a 解析：代码在 `framework/parsing.py`；扫描件用视觉模型 OCR（`framework/vision.py`，qwen3-vl-plus），发现 OCR 会认错字（"内"→"內"）
+- 06b 切分：`framework/chunking.py`（固定 / 段落 / 递归、overlap、表格整块、contextual header、父子分块）；Chunk 用 dataclass 而不是 Pydantic（第 3 周还没学）
+- 06c 评估：13 种配置比 hit@k / MRR。结论：切在哪里（递归 vs 固定）比切多大影响大得多；不清洗 PDF、不做 OCR 都有明确的失败案例；contextual header 在这份语料上没有可测出的提升
+- 06d 北极星：AST 按函数切分，固定 400 字符会切断 29/37 个函数
 
 #### 本周验收标准
 
