@@ -34,7 +34,7 @@ ai-engineer-journey/
 │   │   └── docs/                  # Week 2 学习笔记
 │   ├── week03_structured_output/  # Pydantic + JSON Schema
 │   ├── week04_function_calling/   # 手写 Function Calling
-│   ├── week05_embedding/          # 向量与语义搜索
+│   ├── week05_embedding/          # 向量与语义搜索 (data/ 为自造语料)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
@@ -91,7 +91,7 @@ python src/week01_api_basics/01a_http_call.py
 
 > 2026-12 起因团队 Month 1 学习任务，临时转入 RAG（第 5-8 周），上面两节暂停。详见 `docs/cross_week_deferrals.md` 的 D3。
 
-- [ ] Week 5: Embedding 与向量检索基础（进行中）
+- [ ] Week 5: Embedding 与向量检索基础（进行中: 05a 调用基础 ✅, 05b 余弦与内存搜索 ✅, 05c 模型选型 ✅, 05d 局限性 未开始）
 - [ ] Week 6: 文档解析与分块
 - [ ] Week 7: 向量数据库集成
 - [ ] Week 8: 组装 Naive RAG
