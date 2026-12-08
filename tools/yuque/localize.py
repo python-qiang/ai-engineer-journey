@@ -98,6 +98,21 @@ def split_for_translation(text: str, limit: int = 5000) -> list[str]:
     return parts
 
 
+def translate_part(part: str, depth: int = 0) -> str:
+    """Translate one piece; on a lost placeholder / code fence retry once, then split the piece in half."""
+    expected = sorted(re.findall(r"\[\[IMG_C?\d+\]\]", part))
+    for _ in range(2):
+        out, _ = chat(TRANSLATE_PROMPT.format(text=part))
+        out = re.sub(r"^```(?:markdown)?\n|\n```$", "", out.strip())
+        if sorted(re.findall(r"\[\[IMG_C?\d+\]\]", out)) == expected and part.count("```") == out.count("```"):
+            return out
+    paragraphs = part.split("\n\n")
+    if depth >= 3 or len(paragraphs) < 2:
+        raise RuntimeError("translation lost image placeholders or code fences; refusing to write")
+    middle = len(paragraphs) // 2
+    return translate_part("\n\n".join(paragraphs[:middle]), depth + 1) + "\n\n" + translate_part("\n\n".join(paragraphs[middle:]), depth + 1)
+
+
 def localize_markdown(markdown: str) -> str:
     urls = IMAGE_RE.findall(markdown)
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -110,16 +125,18 @@ def localize_markdown(markdown: str) -> str:
         return key
 
     text = IMAGE_RE.sub(to_placeholder, markdown)
+    code_blocks: dict[str, str] = {}
+
+    def protect_code(match):
+        key = f"[[IMG_C{len(code_blocks)}]]"
+        code_blocks[key] = match.group(0)
+        return key
+
+    text = re.sub(r"(?ms)^```.*?^```[ \t]*$", protect_code, text)
     if zh_ratio(markdown) < ZH_THRESHOLD and re.sub(r"\[\[IMG_\d+\]\]", "", text).strip():
-        translated = []
-        for part in split_for_translation(text):
-            out, _ = chat(TRANSLATE_PROMPT.format(text=part))
-            out = re.sub(r"^```(?:markdown)?\n|\n```$", "", out.strip())
-            expected = re.findall(r"\[\[IMG_\d+\]\]", part)
-            if sorted(re.findall(r"\[\[IMG_\d+\]\]", out)) != sorted(expected) or (part.count("```") != out.count("```")):
-                raise RuntimeError("translation lost image placeholders or code fences; refusing to write")
-            translated.append(out)
-        text = "\n\n".join(translated)
+        text = "\n\n".join(translate_part(part) for part in split_for_translation(text))
+    for key, block in code_blocks.items():
+        text = text.replace(key, block, 1)
     for key, original in placeholders.items():
         url = IMAGE_RE.match(original).group(1)
         text = text.replace(key, f"\n{original}\n\n{quote(notes[url])}\n\n", 1)

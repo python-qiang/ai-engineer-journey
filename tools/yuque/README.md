@@ -34,7 +34,7 @@
 | `reorganize.py` | 阶段 A: 重排目录(只动目录, 不改正文; 副本移到 99 归档) |
 | `localize.py` | 阶段 B/C: 截图生成"图片要点"、英文为主的文档改写成中文、标题中文化; 结果缓存, 可断点续跑 |
 | `publish_notes.py` | 写入"13 AI Engineer 实战笔记"和各理论文档末尾的"实战补充"、生成导航页 |
-| `llm.py` | 模型池: 免费额度用完(403)时自动换下一个模型 |
+| `llm.py` | 模型池: 只用还有免费额度的文本模型(qwen4-max、kimi-k3.1-pro、deepseek-v4.1-flash-1017 等), 403 时自动换下一个; 免费模型里没有视觉模型, 新截图需要设置 `VISION_MODELS` |
 | `content/` | 实战笔记的 Markdown 源文件 |
 
 ## 回滚

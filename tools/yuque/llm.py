@@ -6,8 +6,11 @@ import time
 
 import httpx
 
-TEXT_MODELS = ["qwen3.5-plus", "qwen-plus", "qwen-plus-latest", "qwen-max", "qwen4-max", "qwen3.5-flash"]
-VISION_MODELS = ["qwen3-vl-plus", "qwen-vl-ocr"]
+# Only models with remaining free quota (user's list, 2026-12-08). glm-5.4 rejects our parameters (HTTP 400), so it is left out.
+TEXT_MODELS = ["qwen4-max", "kimi-k3.1-pro", "deepseek-v4.1-flash-1017", "qwen4-35b-a3b", "tongyi-xiaomi-analysis-pro"]
+# None of the free-quota models accept images. All screenshots of the knowledge base are already described in the local cache;
+# set VISION_MODELS (comma separated) only if you accept paid / other vision models for new screenshots.
+VISION_MODELS = [m for m in os.environ.get("VISION_MODELS", "").split(",") if m]
 _dead: set[str] = set()
 
 
