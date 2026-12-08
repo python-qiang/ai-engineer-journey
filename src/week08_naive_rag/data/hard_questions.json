@@ -1,0 +1,17 @@
+{
+  "_comment": "Harder questions for the week 8 failure analysis (same format as week06_chunking/data/questions.json).",
+  "questions": [
+    {"id": "h01", "question": "哪些费用报销的时候不需要发票?", "evidence": [["无需发票"]], "answer": ["餐补"], "kind": "negation"},
+    {"id": "h02", "question": "去深圳出差, 一晚 550 元的酒店能全额报销吗?", "evidence": [["一线城市", "600"]], "answer": ["600"], "kind": "conflict"},
+    {"id": "h03", "question": "研发部报销 6 万元, 需要哪几位领导审批? 请说出名字。", "evidence": [["50000元及以上的", "财务总监审批"], ["研发部总监是周明", "财务总监是陈静"]], "answer": ["周明", "陈静"], "kind": "multi_hop"},
+    {"id": "h04", "question": "工作刚好满 10 年的员工年假有几天?", "evidence": [["满10年不满20年", "10天"]], "answer": ["10 天"], "kind": "table"},
+    {"id": "h05", "question": "在实验室上班的人能在家办公吗?", "evidence": [["实验室设备的岗位"]], "answer": ["不适用"], "kind": "paraphrase"},
+    {"id": "h06", "question": "VPN 提示认证失败该怎么处理?", "evidence": [["认证失败"]], "answer": ["密码"], "kind": "single"},
+    {"id": "h07", "question": "试用期辞职要提前几天说?", "evidence": [["试用期内应提前3天"]], "answer": ["3 天"], "kind": "paraphrase"},
+    {"id": "h08", "question": "公司年会在哪里举办?", "evidence": [], "answer": [], "kind": "unanswerable"},
+    {"id": "h09", "question": "实验室里可以吃东西吗?", "evidence": [["禁止饮食"]], "answer": ["禁止"], "kind": "ocr"},
+    {"id": "h10", "question": "离职员工最后一个月的工资什么时候发?", "evidence": [["下一个发薪日发放"]], "answer": ["下一个发薪日"], "kind": "single"},
+    {"id": "h11", "question": "国外出差的住宿标准是多少?", "evidence": [], "answer": [], "kind": "unanswerable"},
+    {"id": "h12", "question": "连续远程办公两周需要谁批准?", "evidence": [["连续远程办公超过5个工作日的", "部门总监审批"]], "answer": ["部门总监"], "kind": "single"}
+  ]
+}
