@@ -1173,11 +1173,16 @@
 
 #### 本周验收标准
 
-- [ ]  ChromaDB 环境搭建完成，能正常存取数据
-- [ ]  第 6 周的所有 chunks 已存入向量数据库
-- [ ]  实现了带 metadata 过滤的语义搜索
-- [ ]  封装了 VectorStore 类，接口清晰
-- [ ]  理解 ANN 索引的基本原理
+- [x]  ChromaDB 环境搭建完成，能正常存取数据
+- [x]  第 6 周的所有 chunks 已存入向量数据库
+- [x]  实现了带 metadata 过滤的语义搜索
+- [x]  封装了 VectorStore 类，接口清晰
+- [x]  理解 ANN 索引的基本原理
+
+**实际完成情况（2026-12-07）：** 合并成一个任务文件 07a，结果见 `src/week07_vector_db/docs/notes.md`。
+- `framework/vector_store.py`：VectorStore 接口（便于以后换 MongoDB）+ ChromaVectorStore（cosine、模型和维度写进 collection metadata 并在打开时校验、按文件哈希增量同步、3-gram 去重）
+- 发现：不加过滤时 2024 版旧文档排在 2025 版前面，用 metadata 里的年份过滤可解决；阈值无法完美区分可回答和无关问题（"股票期权"0.406 混在真问题中间）
+- MongoDB Vector Search 只记了要点，未实测
 
 ---
 

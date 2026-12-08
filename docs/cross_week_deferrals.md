@@ -144,7 +144,7 @@
 **衔接检查清单：**
 - [x] 第 5 周：选型是否用了检索指标（hit@k / MRR）而不只是句子对相似度；本地 Ollama 是否已 pull 了 embedding 模型（05c 已用 hit@k / MRR；本地已有 nomic 和 gemma）
 - [x] 第 6 周：是否补了 Excel 解析（06a：每行保留列名）
-- [ ] 第 7 周：向量库是否放在一层接口后面；是否了解 MongoDB Vector Search 的用法（来自组长分享）
+- [x] 第 7 周：向量库是否放在一层接口后面；是否了解 MongoDB Vector Search 的用法（来自组长分享）（`framework/vector_store.py` 的 VectorStore 接口；MongoDB 要点记在 week07 notes §3，未实测）
 - [ ] 第 8 周：失败案例集是否整理成分享素材；Month 1 的 Demo 和技术方案是否交付
 - [ ] 回到 Week 2：从 04b Part 2 的 `judge` 续做，先重跑 M1/M2
 
