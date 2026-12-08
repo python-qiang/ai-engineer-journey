@@ -142,7 +142,7 @@
 **注意：** 团队最终项目是 HR AI Assistant，HR 文档可能含个人信息。学习阶段只用公开或自造的样例文档，不把真实 HR 文档发到外部 API；真正上项目时，Embedding 用云端还是本地要先确认合规。
 
 **衔接检查清单：**
-- [ ] 第 5 周：选型是否用了检索指标（hit@k / MRR）而不只是句子对相似度；本地 Ollama 是否已 pull 了 embedding 模型
+- [x] 第 5 周：选型是否用了检索指标（hit@k / MRR）而不只是句子对相似度；本地 Ollama 是否已 pull 了 embedding 模型（05c 已用 hit@k / MRR；本地已有 nomic 和 gemma）
 - [ ] 第 6 周：是否补了 Excel 解析
 - [ ] 第 7 周：向量库是否放在一层接口后面；是否了解 MongoDB Vector Search 的用法（来自组长分享）
 - [ ] 第 8 周：失败案例集是否整理成分享素材；Month 1 的 Demo 和技术方案是否交付
