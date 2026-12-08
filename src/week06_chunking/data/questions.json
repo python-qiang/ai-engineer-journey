@@ -1,0 +1,29 @@
+{
+  "_comment": "Evaluation questions over the synthetic sample docs (weeks 6-8). evidence: list of groups; each group is a list of strings that must all appear in ONE retrieved chunk (whitespace ignored); a question is a retrieval hit only if every group is found within top-k. answer: key facts the generated answer must contain. Empty evidence = unanswerable from the docs.",
+  "questions": [
+    {"id": "q01", "question": "年假需要提前几天申请?", "evidence": [["提前三个工作日"]], "answer": ["三个工作日"], "kind": "single"},
+    {"id": "q02", "question": "工作满 22 年有几天年假?", "evidence": [["满20年及以上", "15天"]], "answer": ["15"], "kind": "table"},
+    {"id": "q03", "question": "当年没休完的年假怎么处理?", "evidence": [["顺延至次年3月31日"]], "answer": ["3 月 31 日"], "kind": "single"},
+    {"id": "q04", "question": "病假超过 3 天需要做什么?", "evidence": [["人力资源部备案"]], "answer": ["人力资源部备案"], "kind": "single"},
+    {"id": "q05", "question": "婚假有几天?", "evidence": [["婚假3天"]], "answer": ["3 天"], "kind": "single"},
+    {"id": "q06", "question": "一个月迟到太多次会怎样?", "evidence": [["由部门负责人进行谈话提醒"]], "answer": ["谈话提醒"], "kind": "paraphrase"},
+    {"id": "q07", "question": "一笔 8000 元的报销需要谁审批?", "evidence": [["5000元及以上的", "部门总监审批"]], "answer": ["部门总监"], "kind": "single"},
+    {"id": "q08", "question": "研发部的同事报销 8000 元, 具体要找谁审批?", "evidence": [["部门总监审批"], ["研发部总监是周明"]], "answer": ["周明"], "kind": "multi_hop"},
+    {"id": "q09", "question": "出差去上海, 住宿每晚最多能报多少钱?", "evidence": [["一线城市", "600"]], "answer": ["600"], "kind": "conflict"},
+    {"id": "q10", "question": "现在每周最多可以远程办公几天?", "evidence": [["最多可以远程办公2天"]], "answer": ["2 天"], "kind": "conflict"},
+    {"id": "q11", "question": "报销一定要发票吗?", "evidence": [["必须提供合规的增值税发票"]], "answer": ["发票"], "kind": "single"},
+    {"id": "q12", "question": "出差回来后多久内要交报销?", "evidence": [["30天内提交报销申请"]], "answer": ["30 天"], "kind": "paraphrase"},
+    {"id": "q13", "question": "国内出差每天的餐补是多少?", "evidence": [["国内出差", "100"]], "answer": ["100"], "kind": "table"},
+    {"id": "q14", "question": "出差什么情况下可以坐飞机?", "evidence": [["单程超过6小时"]], "answer": ["6 小时"], "kind": "single"},
+    {"id": "q15", "question": "在家连 VPN 一直提示连接超时怎么办?", "evidence": [["备用接入点vpn2"]], "answer": ["vpn2"], "kind": "single"},
+    {"id": "q16", "question": "密码输错几次账号会被锁?", "evidence": [["连续输错5次"]], "answer": ["5 次"], "kind": "single"},
+    {"id": "q17", "question": "电脑用了几年可以申请换新的?", "evidence": [["使用满4年"]], "answer": ["4 年"], "kind": "single"},
+    {"id": "q18", "question": "青鸾是什么?", "evidence": [["青鸾是公司的报销系统"]], "answer": ["报销系统"], "kind": "single"},
+    {"id": "q19", "question": "发现着火了要打什么电话?", "evidence": [["8899"]], "answer": ["8899"], "kind": "ocr"},
+    {"id": "q20", "question": "试用期员工可以远程办公吗?", "evidence": [["试用期员工"]], "answer": ["不适用"], "kind": "single"},
+    {"id": "q21", "question": "转正后想离职, 要提前多久通知公司?", "evidence": [["转正后应提前30天"]], "answer": ["30 天"], "kind": "single"},
+    {"id": "q22", "question": "公司的股票期权怎么行权?", "evidence": [], "answer": [], "kind": "unanswerable"},
+    {"id": "q23", "question": "实习生出差除了正常审批还需要谁同意?", "evidence": [["由导师审批"]], "answer": ["导师"], "kind": "single"},
+    {"id": "q24", "question": "消防演练一般安排在什么时候?", "evidence": [["第一个周五"]], "answer": ["周五"], "kind": "ocr"}
+  ]
+}
