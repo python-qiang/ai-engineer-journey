@@ -1,20 +1,20 @@
 # 第 5 周 Embedding 与向量检索
 
-> 实战笔记: 理论见"04 RAG 检索增强生成 > Embedding 与语义搜索"。代码和完整数据: [week05_embedding](https://github.com/python-qiang/ai-engineer-journey/tree/main/src/week05_embedding)(notes.md)。
+> 实战笔记: 理论见"04 RAG 检索增强生成 > Embedding(向量嵌入: 把一段文本变成一串数字, 意思相近的文本数字也相近) 与语义搜索"。代码和完整数据: [week05_embedding](https://github.com/python-qiang/ai-engineer-journey/tree/main/src/week05_embedding)(notes.md)。
 > 所有数字来自小规模自造语料、单次运行, 只代表这些实验。
 
 ## 1. Embedding 模型怎么选
 
-结论先行: **Embedding 模型不需要和 LLM 同厂家**, 两者在 RAG 里解耦(LLM 只看到检索出来的文本)。唯一硬约束: **query 和 document 必须用同一个模型编码**, 换模型就要重建索引。
+结论先行: **Embedding 模型不需要和 LLM(大语言模型) 同厂家**, 两者在 RAG 里解耦(LLM 只看到检索出来的文本)。唯一硬约束: **query 和 document 必须用同一个模型编码**, 换模型就要重建索引。
 
 | 维度 | 要点 |
 |---|---|
 | 语言与模态 | 中文语料选 multilingual(多语言)模型; 有图片 / 音视频时考虑多模态 Embedding, 纯文本就选纯文本版本(更小更便宜) |
-| 输入长度上限 | 决定 chunk 最大能多长; 超过上限有的模型**静默截断** |
+| 输入长度上限 | 决定 chunk(切片: 长文档切出来的一小段) 最大能多长; 超过上限有的模型**静默截断** |
 | 向量维度 | 影响存储和速度; 支持 MRL(Matryoshka, 套娃表示学习)的模型可以截短维度 |
-| 检索效果 | MTEB / C-MTEB 榜单只作参考, 以自己语料上的 hit@k / MRR 为准 |
+| 检索效果 | MTEB(文本嵌入模型的综合评测榜) / C-MTEB 榜单只作参考, 以自己语料上的 hit@k(前 k 名命中率: 正确资料有没有排进前 k 名) / MRR(平均倒数排名: 正确资料排第 1 记 1 分、第 2 记 1/2 分……再取平均, 衡量排得有多靠前) 为准 |
 | query / document 前缀 | 部分模型要求不同前缀(nomic: `search_query: ` / `search_document: `) |
-| 成本与可用性 | 云端按 token 计费; **云端可用模型随地域(region)不同而不同** |
+| 成本与可用性 | 云端按 token(模型计数和计费的最小文本单位, 中文约 0.6 个 / 字) 计费; **云端可用模型随地域(region)不同而不同** |
 
 ## 2. 实测发现
 
@@ -35,7 +35,7 @@
 
 - **hit@k**(前 k 名命中率): 前 k 个结果里有没有正确文档; **MRR**(Mean Reciprocal Rank, 平均倒数排名: 正确答案排得有多靠前): 正确文档排第 r 位记 1/r, 再取平均。
   完整解释和"K 怎么定"见"04 RAG 检索增强生成 > RAG 原理 > 检索评估指标"
-- 语料要有**干扰文档**(主题相近但答案不同), 否则所有模型都接近满分; 查询分 dev / test, 避免 evaluation leakage(评测泄漏)
+- 语料要有**干扰文档**(主题相近但答案不同), 否则所有模型都接近满分; 查询分 dev(开发集: 用来看失败案例、做决策的那部分测试题) / test(测试集: 只用来报告最终数字、调参时不看的那部分测试题), 避免 evaluation leakage(评测泄漏)
 
 | 模型 | hit@1 | MRR |
 |---|---|---|

@@ -1,6 +1,6 @@
 # 自学续航指南(没有 AI 教练之后怎么继续)
 
-> 写于 2026-12-08。这份仓库到目前为止: 第 1 周、第 2 周 §1-3 自己写完; 第 2 周 §4 做了一半; 第 5-8 周(RAG 全链路)在 Month 1 冲刺期由教练写代码、你 review。
+> 写于 2026-12-08。这份仓库到目前为止: 第 1 周、第 2 周 §1-3 自己写完; 第 2 周 §4 做了一半; 第 5-8 周(RAG(检索增强生成: 先从资料库找到相关内容, 再让大模型依据这些内容回答) 全链路)在 Month 1 冲刺期由教练写代码、你 review。
 > 下面是换一台电脑、换一个 AI 助手(或者完全自己)也能继续推进的全部信息。
 
 ## 1. 在新电脑上恢复环境
@@ -37,18 +37,18 @@ python src/week08_naive_rag/rag_demo.py "婚假有几天?"     # 冒烟测试: �
 冲刺期约定的"核心函数由你自己写"没来得及做, 建议按这个顺序补(每个 20 行以内, 写完用文件里已有的测试或实验验证):
 
 1. 余弦相似度: 把 `05b_cosine_search.py` 的 `cosine_similarity` 删掉自己写, 跑 `run_cosine_tests()`
-2. hit@k 和 MRR: `05c_model_selection.py` 的 `hit_at_k` / `reciprocal_rank`, 跑 `run_metric_tests()`
+2. hit@k(前 k 名命中率: 正确资料有没有排进前 k 名) 和 MRR(平均倒数排名: 正确资料排第 1 记 1 分、第 2 记 1/2 分……再取平均, 衡量排得有多靠前): `05c_model_selection.py` 的 `hit_at_k` / `reciprocal_rank`, 跑 `run_metric_tests()`
 3. 分块: `framework/chunking.py` 的 `recursive_split`, 跑 06b 和 06c, 结果应该和 `week06_chunking/docs/notes.md` §4 接近
-4. RAG prompt 拼接: `framework/rag.py` 的 `build_context` 和 strict prompt, 跑 08a, 应该 24/24
+4. RAG prompt(提示词: 发给模型的完整输入) 拼接: `framework/rag.py` 的 `build_context` 和 strict prompt, 跑 08a, 应该 24/24
 
 每个任务文件末尾都有"检查题", 参考答案在对应周的 notes 里——先自己回答, 再对照。
 
 ## 4. 学习方法(这几周验证过的)
 
 - **先手写, 再用框架**: 第 9 周用 LangChain 重写时, 对照自己手写的版本, 记下框架省了什么、没省什么
-- **实验结论要限定范围**: "在这份语料 / 这个模型 / 单次运行上"; 差 1 个样本的差异不当结论; 预期没复现也照实记录(05d 错误码、06c contextual header 都是例子)
+- **实验结论要限定范围**: "在这份语料 / 这个模型 / 单次运行上"; 差 1 个样本的差异不当结论; 预期没复现也照实记录(05d 错误码、06c contextual header(上下文标题: 在切片开头加上"文件 | 章节", 让它脱离原文也知道在讲什么) 都是例子)
 - **先归因再优化**: 失败先判断坏在解析、切分、检索还是生成(08b), 改 prompt 修不好解析问题
-- **评测和调参分开**: dev 集看失败、做决策, test 集只报数字
+- **评测和调参分开**: dev(开发集: 用来看失败案例、做决策的那部分测试题) 集看失败、做决策, test(测试集: 只用来报告最终数字、调参时不看的那部分测试题) 集只报数字
 - **每次改动跑回归**: 用已有的问题集(`week06_chunking/data/questions.json`、`week08_naive_rag/data/hard_questions.json`)重跑, 防止按下葫芦浮起瓢
 - **文档和代码保持一致**: 实际做法偏离计划时, 同步大纲、任务说明、notes 三处
 
@@ -75,5 +75,5 @@ python src/week08_naive_rag/rag_demo.py "婚假有几天?"     # 冒烟测试: �
 
 - `docs/month1_rag_share.md`: RAG 全链路技术总结(架构、选型数据、失败案例、局限)
 - `src/week08_naive_rag/docs/failure_cases.md` + notes §3: 失败归因分析
-- `src/week05_embedding/docs/notes.md` §9: 用检索指标做 Embedding 选型
-- `src/week02_prompt/docs/notes.md` §11-13: few-shot 和 reasoning control 的反直觉实验结论
+- `src/week05_embedding/docs/notes.md` §9: 用检索指标做 Embedding(向量嵌入: 把一段文本变成一串数字, 意思相近的文本数字也相近) 选型
+- `src/week02_prompt/docs/notes.md` §11-13: few-shot(少样本: 在提示词里给几个示例) 和 reasoning control 的反直觉实验结论

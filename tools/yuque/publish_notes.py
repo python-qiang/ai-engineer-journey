@@ -64,18 +64,30 @@ def publish_notes(yq: Yuque) -> None:
             print("created", title)
 
 
-def publish_supplements(yq: Yuque, only: set[int] | None = None) -> None:
+def publish_supplements(yq: Yuque, only: set[int] | None = None, update: bool = False) -> None:
+    """Append "实战补充" to theory docs; with update=True, replace an existing section instead of skipping it."""
+    sys.path.insert(0, str(REPO / "tools"))
+    from gloss import add_glosses
+
     by_title = {n["title"]: n for n in yq.catalog()}
     for doc_id, (week_title, body) in SUPPLEMENTS.items():
         if only and doc_id not in only:
             continue
         markdown = yq.doc_markdown(doc_id)
-        if SUPPLEMENT_MARK in markdown:
-            print("skip (already has 实战补充)", doc_id)
-            continue
         week = by_title.get(week_title)
         link = f"[{week_title}]({BOOK_URL}/{week['url']})" if week else week_title
-        yq.append_markdown(doc_id, f"\n---\n\n{SUPPLEMENT_MARK}\n\n> 来自自己的实验, 小规模语料、单次运行, 只代表这些实验。详细数据: {link}\n\n{body}\n")
+        head = markdown[: markdown.index(SUPPLEMENT_MARK)] if SUPPLEMENT_MARK in markdown else markdown
+        section = f"{SUPPLEMENT_MARK}\n\n> 来自自己的实验, 小规模语料、单次运行, 只代表这些实验。详细数据: {link}\n\n{add_glosses(body, already=head)[0]}\n"
+        if SUPPLEMENT_MARK in markdown:
+            if not update:
+                print("skip (already has 实战补充)", doc_id)
+                continue
+            head = markdown[: markdown.index(SUPPLEMENT_MARK)].rstrip()
+            head = head[: -len("---")].rstrip() if head.endswith("---") else head
+            yq.set_markdown(doc_id, f"{head}\n\n---\n\n{section}")
+            print("updated", doc_id)
+            continue
+        yq.append_markdown(doc_id, f"\n---\n\n{section}")
         print("appended", doc_id)
 
 
@@ -126,6 +138,7 @@ def publish_theories(yq: Yuque) -> None:
 
 if __name__ == "__main__":
     client = Yuque(BOOK_ID, referer=BOOK_URL)
-    commands = {"notes": publish_notes, "supplements": publish_supplements, "nav": publish_nav, "theory": publish_theories}
+    commands = {"notes": publish_notes, "supplements": publish_supplements, "nav": publish_nav, "theory": publish_theories,
+                "update-supplements": lambda yq: publish_supplements(yq, update=True)}
     for command in sys.argv[1:]:
         commands[command](client)
