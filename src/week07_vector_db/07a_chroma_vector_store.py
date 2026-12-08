@@ -155,7 +155,7 @@ def e6():
 def e7():
     print("\n=== e7: model guard, and HNSW vs brute force ===")
     try:
-        ChromaVectorStore("sample_docs", model="nomic-embed-text-v2-moe")
+        ChromaVectorStore(store().collection.name, model="nomic-embed-text-v2-moe", suffix_model=False)
     except ValueError as e:
         print("opening with another model ->", e)
     s = store()

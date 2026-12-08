@@ -1,7 +1,8 @@
 """
 framework/embeddings.py - 统一的 embedding 调用函数
 
-本地 Ollama 和云端百炼都走 OpenAI 兼容的 /embeddings 接口, 只换 url 和 model.
+本地 Ollama 和大部分云端模型走 OpenAI 兼容的 /embeddings 接口, 只换 url 和 model;
+免费的 qwen3-vl-embedding 只能走 DashScope 原生的 multimodal-embedding 接口, embed() 自动切换。
 Embedding 一次请求返回完整向量, 没有 stream.
 """
 
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 API_KEY = os.environ.get("BEIJING_API_KEY")
 if not API_KEY:
     raise RuntimeError("BEIJING_API_KEY 未设置, 请确认 direnv 已加载")
+API_HOST = os.environ.get("API_HOST", "")
 
 
 def embed(
@@ -52,6 +54,9 @@ def embed(
     if not is_local:
         headers["Authorization"] = f"Bearer {API_KEY}"
 
+    if not is_local and is_multimodal_embedding(model):
+        return _embed_multimodal(texts, model, headers, dimensions)
+
     payload = {"model": model, "input": texts}
     if dimensions is not None:
         payload["dimensions"] = dimensions
@@ -75,6 +80,27 @@ def embed(
     vectors = [item["embedding"] for item in items]
 
     return vectors, data.get("usage")
+
+
+def is_multimodal_embedding(model: str) -> bool:
+    """qwen3-vl-embedding & co. are not served by the OpenAI-compatible /embeddings endpoint (it returns 'url error')."""
+    return "vl-embedding" in model or "multimodal-embedding" in model
+
+
+def _embed_multimodal(texts, model, headers, dimensions) -> tuple[list[list[float]], dict | None]:
+    """DashScope native multimodal-embedding endpoint (text only here). Batch limit: 20 items."""
+    texts = [texts] if isinstance(texts, str) else texts
+    payload = {"model": model, "input": {"contents": [{"text": t} for t in texts]}}
+    if dimensions is not None:
+        payload["parameters"] = {"dimension": dimensions}
+    url = f"{API_HOST}/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding"
+    resp = httpx.post(url, headers=headers, json=payload, timeout=httpx.Timeout(60.0, connect=10.0))
+    if resp.status_code != 200:
+        logger.error("Embedding API error: HTTP %d - %s", resp.status_code, resp.text[:200])
+        raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
+    data = resp.json()
+    items = sorted(data["output"]["embeddings"], key=lambda item: item["index"])
+    return [item["embedding"] for item in items], data.get("usage")
 
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "embeddings"

@@ -44,7 +44,24 @@ def stream_chat(
             content: str - full response text
             usage: dict | None - token statistics
             finish_reason: str | None - stop/length/tool_calls
+
+    model="auto" picks the first free-quota text model (framework/free_models.py) and moves on to the next one
+    when a model is out of free quota (HTTP 403) or rejects the request (HTTP 400).
     """
+    if model == "auto":
+        from framework.free_models import free_models
+
+        last_error = None
+        for candidate in free_models("text"):
+            try:
+                return stream_chat(messages, candidate, url, max_tokens, enable_thinking, show_thinking, print_content)
+            except RuntimeError as e:
+                if not str(e).startswith(("HTTP 403", "HTTP 400")):
+                    raise
+                logger.warning("free model %s unavailable: %s", candidate, str(e)[:80])
+                last_error = e
+        raise RuntimeError(f"no free text model available: {last_error}")
+
     headers = {"Content-Type": "application/json"}
     # Local Ollama needs no auth; any remote (cloud) endpoint needs the API key.
     is_local = "localhost" in url or "127.0.0.1" in url

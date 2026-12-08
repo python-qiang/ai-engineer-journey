@@ -142,3 +142,14 @@
 3. **弱模型 basic vs strict?** 自动检查打平, 人工看都有幻觉和冲突错误; strict 让 h08 正确拒答, 但没能阻止 h11 编造。和 qwen-plus(两种 prompt 都没错)对比说明: prompt 规则的效果取决于模型能否遵守; 换模型可能比改 prompt 更有效
 4. **时效加权的风险?** 新文档不一定替代旧文档(可能只是补充别的主题); 一个新文档的无关段落可能被加权到真正答案的前面; 年份从文件名推断不可靠。只在"同一主题的新旧版本"之间才合理, 需要文档的版本关系 metadata
 5. **手动改写说明了什么?** 措辞和否定问题可以通过换问法解决, 但手动改写要先知道答案在哪里。自动化需要: LLM 生成多个改写(Multi-Query)、生成假想答案去检索(HyDE)、关键词检索补充(Hybrid)、对候选重新打分(Rerank), 并且每种方法都要用失败案例集回归测试
+
+## 5. 切换到免费模型后的复测(2026-12-08)
+
+为了不花钱, 默认配置改成只用"免费额度"里的模型(`framework/free_models.py` 用无头浏览器读控制台的免费额度页面, 缓存 6 小时):
+- 生成: `DEFAULT_MODEL=auto` / `RAG_MODEL=auto`, 依次尝试 qwen4-max、kimi-k3.1-pro、deepseek-v4.1-flash-1017…, 遇到 403 / 400 换下一个
+- Embedding: qwen3-vl-embedding(2560 维; 只能走 DashScope 原生 multimodal-embedding 接口, OpenAI 兼容接口返回 url error; 单次最多 20 条)
+- OCR: qwen3.5-omni-plus(扫描件上"室内"识别正确, 而 qwen3-vl-plus 认成了"室內")
+
+08a e2 复测(qwen3-vl-embedding + qwen4-max, 单次运行): 检索 hit@5 **22/23**(之前 23/23), RAG 正确 **23/24**(之前 24/24), 无 RAG 10/24。
+差 1 个问题, 在噪声范围内, 不能说哪个 embedding 更好。**notes 里第 5-8 周的其他数字都是用 qwen3.7-text-embedding-flash + qwen-plus 测的**, 没有全部重跑。
+换 embedding 模型后向量库自动建到新的 collection(collection 名带模型名), 旧索引不受影响。

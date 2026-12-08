@@ -76,7 +76,8 @@ class ChromaVectorStore(VectorStore):
     """Chroma collection with embeddings computed by our own embed_many (Chroma's built-in embedder is disabled).
 
     The embedding model and dimensions are stored in the collection metadata and checked on open, because
-    vectors from different models are meaningless to compare (05c e5).
+    vectors from different models are meaningless to compare (05c e5). By default the model name is also part of
+    the collection name, so switching DEFAULT_EMBEDDING_MODEL builds a separate index instead of failing.
     """
 
     def __init__(
@@ -86,8 +87,11 @@ class ChromaVectorStore(VectorStore):
         model: str = DEFAULT_EMBEDDING_MODEL,
         url: str = beijing_openai_embedding_http_api_url,
         dimensions: int | None = None,
+        suffix_model: bool = True,
     ):
         self.model, self.url, self.dimensions = model, url, dimensions
+        if suffix_model:
+            collection = f"{collection}__{re.sub(r'[^A-Za-z0-9]+', '-', model).strip('-')}"
         self.client = chromadb.PersistentClient(path=str(path))
         expected = {"embedding_model": model, "embedding_dimensions": dimensions or 0}
         self.collection = self.client.get_or_create_collection(

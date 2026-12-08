@@ -18,7 +18,7 @@ python src/week08_naive_rag/rag_demo.py "婚假有几天?"     # 冒烟测试: �
 
 常见坑:
 - `ollama pull` 卡住 / IPv6 超时: `sudo sysctl -w net.ipv6.conf.<网卡>.disable_ipv6=1`(week05 notes §4)
-- 百炼返回 403 `Free quota exhausted`: 免费额度按模型分别计算。换模型(在 .env.dev 里改 `DEFAULT_MODEL` / `RAG_MODEL`), 或者在控制台关掉"只用免费额度"改为付费(很便宜, embedding 是 0.125 元 / 百万 token)
+- 百炼返回 403 `Free quota exhausted`: 免费额度按模型分别计算。默认配置 `DEFAULT_MODEL=auto` 会自动只用还有免费额度的模型(`python -m framework.free_models` 查看当前清单, 需要 .env.dev 里的 `BAILIAN_COOKIE`; 没有 cookie 时用代码里的备用清单)。控制台里给每个用到的模型打开"免费额度用完即停", 可以保证不扣费
 - 缓存: `.cache/embeddings/`(向量)、`.cache/ocr/`、`.cache/chroma/`(向量库)都可以随时删, 会自动重建
 
 ## 2. 接下来按什么顺序学

@@ -1,0 +1,127 @@
+"""
+framework/free_models.py - 动态获取百炼"免费额度"里还能用的模型, 让调用方优先用免费模型
+
+数据来源: 用无头浏览器(playwright + 本机已有的 chromium)打开控制台"免费额度"页面, 截获页面自己请求的
+queryFreeTierQuotaAsyn 结果(直接调接口会因为缺少浏览器环境参数被拒绝)。需要 .env.dev 里的 BAILIAN_COOKIE。
+结果缓存在 .cache/free_models.json(6 小时); 拿不到时用 FALLBACK(2026-12-08 手工核对过的清单)。
+
+用法:
+    from framework.free_models import free_models
+    free_models("text")       # 免费的文本对话模型, 按剩余额度从多到少
+    free_models("vision")     # 能看图的免费模型(omni)
+    free_models("embedding")  # 免费的 embedding 模型
+"""
+
+import glob
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+CACHE = Path(__file__).resolve().parents[2] / ".cache" / "free_models.json"
+CACHE_TTL = 6 * 3600
+PAGE = "https://bailian.console.aliyun.com/cn-beijing/costing-balance/free-quota"
+
+# Preferred order inside each kind; models not listed here are appended by remaining quota.
+PREFERRED = {
+    "text": ["qwen4-max", "kimi-k3.1-pro", "deepseek-v4.1-flash-1017", "qwen4-35b-a3b", "tongyi-xiaomi-analysis-pro",
+             "deepseek-v4.1-flash", "tongyi-xiaomi-analysis-flash"],
+    "vision": ["qwen3.5-omni-plus", "qwen3.8-omni-flash"],
+    "embedding": ["qwen3-vl-embedding"],
+    "rerank": ["qwen3-vl-rerank"],
+}
+# Free but not usable for our text tasks: role-play / special-purpose models, and glm-5.4 rejects our request parameters (HTTP 400).
+EXCLUDED = {"glm-5.4", "qwen-flash-character", "decision-model"}
+FALLBACK = [{"model": m, "quotaTotal": 1.0} for kind in PREFERRED.values() for m in kind]
+
+
+def kind_of(model: str) -> str:
+    if "rerank" in model:
+        return "rerank"
+    if "embedding" in model:
+        return "embedding"
+    if "omni" in model:
+        return "omni_realtime" if "realtime" in model else "vision"
+    if re.search(r"sambert|tts|cosyvoice", model):
+        return "tts"
+    if re.search(r"paraformer|asr|captioner|livetranslate|audio|fun-asr", model):
+        return "audio"
+    if re.search(r"image|video|happyhorse|wan|-mt-", model):
+        return "media"
+    return "text"
+
+
+def _browser_executable() -> str | None:
+    candidates = sorted(glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell")))
+    return candidates[-1] if candidates else None
+
+
+def fetch_from_console() -> list[dict]:
+    """Open the free-quota page headlessly and collect every freeTierQuotas record the page receives."""
+    from playwright.sync_api import sync_playwright
+
+    cookies = []
+    for part in os.environ["BAILIAN_COOKIE"].split("; "):
+        name, _, value = part.partition("=")
+        cookies.append({"name": name, "value": value, "domain": ".aliyun.com", "path": "/"})
+    records: dict[str, dict] = {}
+
+    def on_response(resp):
+        if "queryFreeTierQuota" not in resp.url:
+            return
+        try:
+            data = resp.json()["data"]["DataV2"]["data"]["data"]
+        except Exception:
+            return
+        for q in (data or {}).get("freeTierQuotas", []) if isinstance(data, dict) else []:
+            records[q["model"]] = q
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=_browser_executable(), args=["--no-sandbox"])
+        context = browser.new_context(locale="zh-CN")
+        context.add_cookies(cookies)
+        page = context.new_page()
+        page.on("response", on_response)
+        page.goto(PAGE, wait_until="networkidle", timeout=90000)
+        page.wait_for_timeout(5000)
+        browser.close()
+    usable = [q for q in records.values() if q.get("quotaStatus") == "VALID" and q.get("quotaTotal", 0) > 0 and q.get("freeTierOnly")]
+    if not usable:
+        raise RuntimeError("no free-quota records captured (cookie expired or page changed)")
+    return usable
+
+
+def load_quotas(refresh: bool = False) -> list[dict]:
+    if not refresh and CACHE.exists() and time.time() - CACHE.stat().st_mtime < CACHE_TTL:
+        return json.loads(CACHE.read_text(encoding="utf-8"))
+    try:
+        quotas = fetch_from_console()
+    except Exception as e:  # no cookie, expired cookie, no browser: fall back silently but say so
+        print(f"[free_models] console not reachable ({str(e)[:80]}); using fallback list")
+        return json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else FALLBACK
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text(json.dumps(quotas, ensure_ascii=False, indent=1), encoding="utf-8")
+    return quotas
+
+
+def free_models(kind: str, refresh: bool = False) -> list[str]:
+    """Free models of one kind, preferred ones first, the rest by remaining quota (largest first)."""
+    quotas = [q for q in load_quotas(refresh) if kind_of(q["model"]) == kind and q["model"] not in EXCLUDED]
+    by_quota = [q["model"] for q in sorted(quotas, key=lambda q: -q.get("quotaTotal", 0))]
+    preferred = [m for m in PREFERRED.get(kind, []) if m in by_quota]
+    return preferred + [m for m in by_quota if m not in preferred]
+
+
+def best(kind: str) -> str:
+    models = free_models(kind)
+    if not models:
+        raise RuntimeError(f"no free {kind} model available")
+    return models[0]
+
+
+if __name__ == "__main__":
+    quotas = load_quotas(refresh=True)
+    print(f"{len(quotas)} free models with remaining quota")
+    for kind in ["text", "vision", "embedding", "rerank", "audio", "tts", "media", "omni_realtime"]:
+        print(f"  {kind:<14} {free_models(kind)}")

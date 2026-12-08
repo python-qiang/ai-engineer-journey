@@ -2,6 +2,7 @@
 framework/vision.py - 调用视觉模型(Vision Language Model)识别图片中的文字
 
 用于扫描件 PDF 的 OCR(第 6 周 06a), 以及把语雀里的截图转成文字。第 11 周会系统学习多模态。
+默认 VISION_MODEL="auto": 用还有免费额度、能看图的模型(qwen3.5-omni-plus 等, 见 framework/free_models.py)。
 """
 
 import base64
@@ -14,7 +15,7 @@ from framework.consts import beijing_openai_base_http_api_url
 
 logger = logging.getLogger(__name__)
 
-VISION_MODEL = os.environ.get("VISION_MODEL", "qwen3-vl-plus")
+VISION_MODEL = os.environ.get("VISION_MODEL", "auto")
 OCR_PROMPT = "请把图片中的全部文字按原有的阅读顺序完整转写出来。表格用 Markdown 表格表示; 不要添加任何解释或总结。"
 
 
@@ -25,7 +26,20 @@ def image_to_text(
     model: str = VISION_MODEL,
     url: str = beijing_openai_base_http_api_url,
 ) -> tuple[str, dict | None]:
-    """Send one image to a vision model and return (text, usage)."""
+    """Send one image to a vision model and return (text, usage). model="auto" tries free vision models in order."""
+    if model == "auto":
+        from framework.free_models import free_models
+
+        last_error = None
+        for candidate in free_models("vision"):
+            try:
+                return image_to_text(image, mime, prompt, candidate, url)
+            except RuntimeError as e:
+                if not str(e).startswith(("HTTP 403", "HTTP 400")):
+                    raise
+                last_error = e
+        raise RuntimeError(f"no free vision model available: {last_error}")
+
     data_url = f"data:{mime};base64,{base64.b64encode(image).decode()}"
     payload = {
         "model": model,
@@ -39,6 +53,8 @@ def image_to_text(
             }
         ],
     }
+    if "omni" in model:
+        payload["modalities"] = ["text"]
     headers = {"Authorization": f"Bearer {os.environ['BEIJING_API_KEY']}", "Content-Type": "application/json"}
     resp = httpx.post(url, headers=headers, json=payload, timeout=httpx.Timeout(180.0, connect=10.0))
     if resp.status_code != 200:

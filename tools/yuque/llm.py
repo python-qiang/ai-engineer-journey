@@ -1,16 +1,18 @@
-"""Chat / vision calls with a model pool: on 403 (free quota exhausted) switch to the next model."""
+"""Chat / vision calls with a model pool built from the live free-quota list: on 403 / 400 switch to the next model."""
 
 import base64
 import os
+import sys
 import time
+from pathlib import Path
 
 import httpx
 
-# Only models with remaining free quota (user's list, 2026-12-08). glm-5.4 rejects our parameters (HTTP 400), so it is left out.
-TEXT_MODELS = ["qwen4-max", "kimi-k3.1-pro", "deepseek-v4.1-flash-1017", "qwen4-35b-a3b", "tongyi-xiaomi-analysis-pro"]
-# None of the free-quota models accept images. All screenshots of the knowledge base are already described in the local cache;
-# set VISION_MODELS (comma separated) only if you accept paid / other vision models for new screenshots.
-VISION_MODELS = [m for m in os.environ.get("VISION_MODELS", "").split(",") if m]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from framework.free_models import free_models  # noqa: E402
+
+TEXT_MODELS = free_models("text")
+VISION_MODELS = free_models("vision")
 _dead: set[str] = set()
 
 
@@ -18,11 +20,13 @@ def _post(model: str, messages: list[dict], max_tokens: int) -> str:
     url = f"{os.environ['API_HOST']}/compatible-mode/v1/chat/completions"
     headers = {"Authorization": f"Bearer {os.environ['BEIJING_API_KEY']}"}
     payload = {"model": model, "messages": messages, "max_tokens": max_tokens, "enable_thinking": False, "temperature": 0.2}
+    if "omni" in model:
+        payload["modalities"] = ["text"]
     for attempt in range(3):
         resp = httpx.post(url, headers=headers, json=payload, timeout=httpx.Timeout(300.0, connect=15.0))
         if resp.status_code == 200:
             return resp.json()["choices"][0]["message"]["content"]
-        if resp.status_code == 403 or "quota" in resp.text.lower():
+        if resp.status_code in (400, 403) or "quota" in resp.text.lower():
             raise PermissionError(resp.text[:200])
         if resp.status_code in (429, 500, 502, 503, 504):
             time.sleep(5 * (attempt + 1))
