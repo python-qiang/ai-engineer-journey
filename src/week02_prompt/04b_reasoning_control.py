@@ -28,7 +28,8 @@
 === 本任务不需要关心的 ===
 
 - verification 的完整工程化(自纠错循环: 报错->反馈->重试) -> 第15周 Harness
-- reasoning budget/effort 的 API 级参数(qwen 目前主要是开关) -> 了解概念即可
+- reasoning budget/effort 的 API 级参数 -> Part 3 补做(第 9 周后读文档发现 qwen4 支持 reasoning_effort / thinking_budget,
+  原来写的"qwen 目前主要是开关"是错的)
 - 纯 prompt JSON 约束 -> 04c
 - Prompt cache 排版 -> 04d
 - 抽通用 runner -> 04e
@@ -156,7 +157,14 @@ reasoning 成本?** (routing = quality/cost trade-off, 不是难度分类)
 
     运行: python 04b_reasoning_control.py part1 [--model X]   # 四种模式
           python 04b_reasoning_control.py part2 [--model X]   # holdout + 两版 router
+          python 04b_reasoning_control.py part3 [--model X]   # reasoning_effort / thinking_budget(默认 qwen4-max)
     结果追加到 devenv_temp/test_results/week02/04b_reasoning_control.md, 原始记录另存 JSON
+
+--- Part 3(第 9 周后补): 思考深度 ---
+
+同一批题(DATASET + HOLDOUT, 直接问)在 qwen4-max 上比 5 种设置:
+reasoning_effort = none / low / high(默认) / xhigh, 以及 thinking_budget=64。
+记录同样的 accuracy / tokens / latency, 回答: "开多深"有没有比"开/关"更好的选择? 预算太小会怎样?
 
 === 实际完成情况(2026-12-09) ===
 
@@ -164,6 +172,8 @@ reasoning 成本?** (routing = quality/cost trade-off, 不是难度分类)
 - 最大的发现: 两个 qwen4 模型在 thinking=False 时会把推理写进正文(格式违规, 判为无效),
   M1 的 token 反而比 M2 多; 只有 deepseek-v4.1-flash 是"关了就真不想"的经典表现
 - Part 2 用 deepseek-v4.1-flash 跑 14 道 holdout 题: 两版 router 都没有打败简单基线, 见 notes §12.8
+- Part 3(2026-12-09, qwen4-max, 39 题): effort=low 准确率和默认 high 一样、reasoning token 少 18%;
+  关思考有 8 题把推理写进正文、总 token 反而最多; budget=64 把思考截断, 1 错 1 无效。见 notes §12.11
 
 === 提示 ===
 
@@ -364,7 +374,7 @@ def _reasoning_tokens(usage):
     return details.get("reasoning_tokens")
 
 
-def ask(text, build_fn, enable_thinking, model):
+def ask(text, build_fn, enable_thinking, model, extra_body=None):
     """One question -> one structured record. API errors are recorded, not raised."""
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -386,6 +396,7 @@ def ask(text, build_fn, enable_thinking, model):
             model=model,
             enable_thinking=enable_thinking,
             print_content=False,
+            extra_body=extra_body,
         )
         record["pred"] = content
         record["finish_reason"] = finish_reason
@@ -399,11 +410,11 @@ def ask(text, build_fn, enable_thinking, model):
     return record
 
 
-def run_config(build_fn, enable_thinking, model, dataset=DATASET):
+def run_config(build_fn, enable_thinking, model, dataset=DATASET, extra_body=None):
     """Run one mode over a dataset; each record also carries gt and the judge verdict."""
     records = []
     for text, gt in dataset:
-        record = ask(text, build_fn, enable_thinking, model)
+        record = ask(text, build_fn, enable_thinking, model, extra_body)
         record["gt"] = gt
         record["correct"] = None if record["error"] else judge(record["pred"], gt)
         records.append(record)
@@ -685,13 +696,46 @@ def run_part2(model):
     )
 
 
+# ---------------- Part 3: reasoning effort / thinking budget (added after reading the Bailian docs) ----------------
+
+# qwen4-max / qwen4-35b-a3b: reasoning_effort none | low (minimal) | high (medium, default) | xhigh (max);
+# thinking_budget 1-4096 maps to "low" but keeps the budget; the two cannot be set in the same request.
+EFFORT_CONFIGS = {
+    "E0 none": {"reasoning_effort": "none"},
+    "E1 low": {"reasoning_effort": "low"},
+    "E2 high (default)": {"reasoning_effort": "high"},
+    "E3 xhigh": {"reasoning_effort": "xhigh"},
+    "B64 budget=64": {"thinking_budget": 64},
+}
+
+
+def run_part3(model):
+    """Same questions (DATASET + HOLDOUT) under each effort / budget setting."""
+    from framework.free_models import ensure_quota
+
+    questions = DATASET + HOLDOUT
+    ensure_quota({model: 1500 * len(questions) * len(EFFORT_CONFIGS)})
+    print(f"\n## Part 3 (model={model}, {len(questions)} questions = DATASET + HOLDOUT)\n")
+    all_records = {
+        name: run_config(build_direct_prompt, extra.get("reasoning_effort") != "none", model=model,
+                         dataset=questions, extra_body=extra)
+        for name, extra in EFFORT_CONFIGS.items()
+    }
+    print_summary_table(all_records)
+    print_details(all_records)
+    (RESULTS_DIR / f"04b_part3_records_{model}.json").write_text(
+        json.dumps({"model": model, "configs": EFFORT_CONFIGS, "records": all_records}, ensure_ascii=False, indent=1),
+        encoding="utf-8",
+    )
+
+
 if __name__ == "__main__":
     import argparse
     import contextlib
     from datetime import datetime, timezone
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("part", choices=["part1", "part2"])
+    parser.add_argument("part", choices=["part1", "part2", "part3"])
     parser.add_argument("--model", help="free text model to use (default: first free model that supports thinking)")
     args = parser.parse_args()
 
@@ -703,8 +747,10 @@ if __name__ == "__main__":
         print(f"{'#' * 70}")
         if args.part == "part1":
             run_part1(args.model)
-        else:
+        elif args.part == "part2":
             run_part2(args.model or resolve_model())
+        else:
+            run_part3(args.model or "qwen4-max")
 
     print(f"Output saved to {out_path}")
 

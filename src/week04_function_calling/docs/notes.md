@@ -18,6 +18,25 @@
 
 `tool_choice` 的结果见 §1.2。
 
+### 0.1 和官方文档对照(第 9 周后补, 2026-12-09 读百炼《Function Calling》《OpenAI 兼容-Chat》和 Ollama《OpenAI compatibility》)
+
+- **Qwen 官方不支持 `tool_choice="required"`**: 文档原话"非思考模式下 required 无法保证一定调用工具, 思考模式下当前不支持";
+  思考模式下 `required` 或指定函数会直接报错(`does not support being set to required or object in thinking mode`)。
+  §1.2 里 qwen4 的 required / 指定函数 3/3 是**关思考**时测的, 只说明这 3 题碰巧都调了, 不能当作保证
+- **tongyi-xiaomi 是"对话分析"行业模型**: 模型页写 Function Calling 支持、结构化输出不支持, 最大输出 4096;
+  文档没有说它支持 tool_choice。它在第 3、4 周的各种"收下参数不执行", 和它不是通用对话模型有关
+- **Ollama 的 OpenAI 兼容接口明确不支持 `tool_choice`**(文档的字段清单里没勾)。§1.2 里本地 1.5B "不执行 tool_choice" 不是模型能力问题, 是参数根本没生效
+- **kimi-k3.1-pro 是在关闭思考下测的**: 本项目 `stream_chat` 默认 `enable_thinking=False`。文档写它默认开思考,
+  "可设为 false 关闭思考, 但强烈建议保持开启, 关闭会显著影响输出效果"; 思考模式下做工具调用还要在每轮 assistant 消息里回传 `reasoning_content`。
+  所以本周 kimi 的表现(强制调用时多输出一段正文、不执行 `parallel_tool_calls=False` 等)只代表"关思考的 kimi"
+- **thinking + 工具**: qwen4-max 的 `preserve_thinking` 默认 true, 即历史 assistant 消息里带了 `reasoning_content` 就会读进去并按输入计费。
+  本项目不回传 reasoning_content, 关思考时没有影响; 以后对 kimi 开思考做多轮工具调用时必须回传
+- **deepseek-v4.1-flash 不在《Function Calling》页的支持列表里**(列表里是 -1017 和 v4-pro), 但它自己的模型页写支持。两处不一致, 本周它能正常调用工具
+- **百炼会拦"死循环"**: 文档列了一个 400 错误——同名同参数的工具调用在多个连续轮次重复出现时返回
+  `Repetitive tool calls detected`。04a 的"永远处理中"实验里 4 次相同的 `check_export_status` 没有触发它(max_iterations=5)。
+  注意 `stream_chat(model="auto")` 遇到 HTTP 400 会换下一个模型, 这种 400 会被当成"模型不可用"悄悄换掉, 第 15 周做 Harness 时要区分
+- 文档的生产建议和本周做法一致: 工具描述算输入 token; 工具多时先做工具路由, 给模型的工具**不超过 20 个**; 写操作要最小权限和人工确认(对应 03a 的副作用工具不重试)
+
 ## 1. 01a 通信流程
 
 ### 1.1 时序图
@@ -51,7 +70,7 @@ Part A 实测（qwen4-35b-a3b）：非流式 `tool_calls[0].function.arguments` 
 | qwen2.5:1.5b（本地） | 3/3 | 1/3 | 2/3 | 1/3 |
 
 - **auto 全部 3/3**：该调就调、不该调（介绍自己）就不调。3 个问题太简单，这只说明基本能力没问题，选择准确率在 02a / 05a 用更难的题测
-- **tongyi-xiaomi 和本地 1.5B 不执行 tool_choice**：`none` 照样调用，`required`/指定函数在不需要工具时就不调，问天气时指定股票工具也照样调天气。三者表现一模一样，像是直接忽略了这个参数（推测，未查文档）
+- **tongyi-xiaomi 和本地 1.5B 不执行 tool_choice**：`none` 照样调用，`required`/指定函数在不需要工具时就不调，问天气时指定股票工具也照样调天气。三者表现一模一样，像是直接忽略了这个参数（推测，未查文档；第 9 周后查文档：Ollama 兼容接口确实不支持 tool_choice，tongyi-xiaomi 的文档没写支持，见 §0.1）
 - **强制调用就会编参数**：问"介绍一下你自己"时，执行 tool_choice 的 5 个模型全部调用了工具，参数是编的（`city="北京"`、`symbol="AAPL"`）；`required` 下有 3 个模型把两个工具都调了；deepseek-v4.1-flash-1017 在指定股票工具时一次编了 8 个股票代码（AAPL、TSLA、NVDA、MSFT...）。kimi 在强制调用时还同时输出了一段自我介绍
 - 结论：`required`/指定函数只适合"这一步一定要调这个工具"的场景（例如流程里专门负责抽取的一步），不能用来"提醒模型多用工具"；用了也要检查返回，因为有的模型会忽略它
 

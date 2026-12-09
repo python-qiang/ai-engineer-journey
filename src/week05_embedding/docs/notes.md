@@ -63,6 +63,9 @@
     `text_type`(`query` / `document`, 用于非对称检索(asymmetric retrieval: 短问题去搜长文档)) 和 `instruct`(给 query 加任务说明, 文档称约有 1%-5% 提升);
     还支持 `output_type=sparse`(稀疏向量, 第 10 周 Hybrid Search(混合检索: 语义检索和关键词检索一起用) 用得上)
   - **OpenAI 兼容接口没有 `text_type`**: 想区分 query/document 只能走原生接口。05c 选型时可以对比这一点
+  - (2026-12-09 补, 文档《通用文本向量》) `instruct` 要写**英文**任务说明, 且必须同时设 `text_type=query`; 当前文档给的数字是
+    "qwen3.7-text-embedding 指令遵循比 v4 高 16.4%"(之前记的 1%-5% 是当时页面的说法, 两者口径不同, 都是厂商自测)。OpenAI 兼容接口传 `output_type=sparse` 会返回 200 但向量为空
+  - 第 7 周起默认模型换成免费的 `qwen3-vl-embedding`(多模态模型, 只能走原生 multimodal-embedding 接口), 上面这些 text_type / instruct / sparse 选项是 text-embedding 系列的, 它不一定有
 - usage: flash 返回 `prompt_tokens` + `total_tokens`, 其他模型只返回 `total_tokens`
 
 ### 2.2 Ollama 也有 OpenAI 兼容接口(本地实测)
@@ -148,6 +151,8 @@
   `maximum context length is 131072 tokens. However, your request has 240047 input tokens`
 - 影响: 静默截断比报错更危险。chunk 超过模型上限时, 检索时就找不到尾部的内容。
   Week 6 分块时要保证 chunk 的 token 数小于所选模型的上限(nomic 是 512)
+- (第 9 周后对照 Ollama 文档补) 静默截断是 `/api/embed` 的**默认行为**: 参数 `truncate` 默认 true,
+  设成 false 时超长输入会直接报错。入库脚本想第一时间发现超长 chunk, 可以走原生接口并传 `truncate: false`
 
 ## 8. 05b: 余弦相似度与纯内存语义搜索(2026-12-07)
 

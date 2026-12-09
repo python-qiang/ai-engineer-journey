@@ -53,7 +53,9 @@ GPT-2 之后的改进：
 
 ### 1.6 工程启发
 
-1. **中文更贵** — 中文字符通常 1 字 ≈ 1.5-2 Token，英文单词常常 1 词 = 1 Token
+1. **中文 token 数取决于分词器** — "1 字 ≈ 1.5-2 Token" 是 GPT-2/3 时代的说法, 现在已经过时。
+   2026-12 用同一段 78 字的中文实测: Qwen 分词器 40 token(约 0.5/字), tiktoken `o200k_base` 53(约 0.7/字),
+   `cl100k_base` 76(约 1/字)。英文单词常常 1 词 = 1 Token。估算费用要用目标模型自己的分词器
 2. **数学计算弱** — 数字 `314159` 可能被 BPE 随机切割，丢失位数感知
 3. **tiktoken 库** — 调用的就是训练好的 BPE 合并规则表
 
@@ -158,7 +160,7 @@ SCENARIO_CONFIGS = {
 | 经常用 | `max_completion_tokens` | 控制成本和输出长度 |
 | 偶尔用 | `response_format` | 需要结构化输出时 (第3周学) |
 | 偶尔用 | `tools` | Agent/函数调用时 (第4周学) |
-| 很少单独调 | `top_p` | 保持默认 0.9 即可 |
+| 很少单独调 | `top_p` | 保持默认即可(默认值因模型而异, 见 §6) |
 | 遇到问题才调 | `frequency_penalty` | 模型重复啰嗦时 |
 | 遇到问题才调 | `presence_penalty` | 需要话题发散时 |
 | 特定场景 | `stop` | 只要前 N 项/遇到标记就停 |
@@ -176,3 +178,51 @@ SCENARIO_CONFIGS = {
 
 - `frequency_penalty` / `presence_penalty` 是"治病"用的，模型没问题时感知不到效果
 - 生产开发中最值得掌握的是：**模型选择 > 提示词 > 结构化输出 > 工具调用 > 采样参数**
+
+---
+
+## 6. 和官方文档对照(第 9 周后补, 2026-12-09 读百炼《OpenAI 兼容-Chat》和 Ollama 文档)
+
+### 6.1 参数默认值因模型而异
+
+| 参数 | qwen4-max / qwen4-35b-a3b(百炼) | Ollama(Modelfile 默认) |
+|---|---|---|
+| temperature | 非思考 0.7, 思考 1.0 | 0.8 |
+| top_p | 非思考 0.8, 思考 0.95 | 0.9 |
+| top_k | 20(非 OpenAI 标准参数, 放 extra_body) | 40 |
+| presence_penalty | 非思考 **1.5**, 范围 [-2, 2] | - |
+| repetition_penalty | 1.0(非标准参数) | repeat_penalty 1.0 |
+| seed | 文档写默认 1234 | 0 |
+
+- 05b 的 docstring 原来写"top_p 默认 0.9、penalty 范围 0~2 默认 0", 前者是 Ollama 的值, 后者和百炼文档不符, 已改正。
+  05b 实验里 `presence_penalty=0` 对 qwen 非思考模式来说其实是**比默认值更低**, 不是"不加惩罚的基线"
+- 文档建议 temperature 和 top_p **只设一个**; §4.4 的场景配置两个都设了, 当作示意即可
+
+### 6.2 seed 能减少随机性, 但不保证复现
+
+qwen4-max 非思考, temperature=1.0, "写一句关于秋天的短诗", 2026-12-09 实测:
+
+| 设置 | 结果 |
+|---|---|
+| 不传 seed, 5 次 | 5 个不同的句子 |
+| seed=7, 5 次 | 4 次相同, 1 次不同 |
+| seed=8, 3 次 | 2 次相同, 1 次不同 |
+
+文档写 seed 默认 1234、"尽可能返回相同结果"。实测不传 seed 时输出照样变化, 显式传 seed 后大部分相同但不是全部。
+所以 seed 只能降低波动, 评测时仍要多跑几次(第 2 周 04a/04e 的结论不变)。
+
+### 6.3 max_tokens 与 max_completion_tokens
+
+- 百炼: `max_tokens` 即将废弃; 对 qwen4-max 它包含思维链, 对多数其他模型只限制回答部分。
+  `max_completion_tokens` 始终限制"思维链 + 回答", 思考模型推荐用它。思维链占满上限时 content 可能为空
+- **Ollama 的 OpenAI 兼容接口只认 `max_tokens`**, 传 `max_completion_tokens` 会被忽略(实测: 要求 5 个 token, 实际输出 215 个)。
+  `framework/chat.py` 原来对本地模型也只发 `max_completion_tokens`, 已改成本地发 `max_tokens`; 之前的实验没有对本地模型限制输出长度, 不受影响
+- 同理, Ollama 不认识 `enable_thinking`, 关思考要用 `reasoning_effort: "none"`(原生接口是 `think: false`); chat.py 已一并改
+
+### 6.4 Ollama 的上下文默认只有 4096
+
+- 文档: 显存小于 24 GiB 时默认上下文 4096 token(本机是纯 CPU, `ollama ps` 的 CONTEXT 列显示 4096)
+- 超出时 Ollama 0.40 返回 HTTP 400: `request (8330 tokens) exceeds the available context size (4096 tokens)`, 不会静默截断(对话模型; embedding 接口默认截断, 见第 5 周 notes)
+- OpenAI 兼容接口没有参数能改上下文长度, 要么设置 `OLLAMA_CONTEXT_LENGTH` 后重启服务, 要么用原生接口的 `options.num_ctx`, 要么写 Modelfile。
+  实测原生接口 `num_ctx=10240` 能跑通这条 8330 token 的请求(答对了藏在 system 里的暗号), 但纯 CPU 上 prefill 用了 180 秒。
+  已有结果里没有出现过这个 400; 之后用本地模型跑 RAG / Agent(prompt 容易超过 4K)时要先确认

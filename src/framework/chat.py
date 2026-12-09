@@ -34,6 +34,7 @@ def stream_chat(
     tool_choice: str | dict | None = None,
     parallel_tool_calls: bool | None = None,
     tool_calls: list | None = None,
+    extra_body: dict | None = None,
 ) -> dict:
     """流式调用大模型 API.
 
@@ -50,6 +51,8 @@ def stream_chat(
         tools / tool_choice / parallel_tool_calls: passed through as-is (OpenAI function calling format)
         tool_calls: if a list is given, the tool calls assembled from the stream are appended to it, each as
             {"id", "type": "function", "function": {"name", "arguments"}} - ready to put into an assistant message
+        extra_body: merged into the request body last, for vendor fields such as
+            {"reasoning_effort": "low"} or {"thinking_budget": 64}
 
     Returns:
         (content, usage, finish_reason) tuple:
@@ -68,7 +71,7 @@ def stream_chat(
             try:
                 return stream_chat(
                     messages, candidate, url, max_tokens, enable_thinking, show_thinking, print_content, timing,
-                    response_format, tools, tool_choice, parallel_tool_calls, tool_calls,
+                    response_format, tools, tool_choice, parallel_tool_calls, tool_calls, extra_body,
                 )
             except RuntimeError as e:
                 if not str(e).startswith(("HTTP 403", "HTTP 400")):
@@ -88,11 +91,18 @@ def stream_chat(
         "messages": messages,
         "stream": True,
         "stream_options": {"include_usage": True},
-        "enable_thinking": enable_thinking,
     }
-
-    if max_tokens is not None:
-        payload["max_completion_tokens"] = max_tokens
+    # Ollama's OpenAI-compatible API ignores enable_thinking and max_completion_tokens (docs + 2026-12 probe);
+    # it reads reasoning_effort ("none" = think off) and max_tokens instead.
+    if is_local:
+        if not enable_thinking:
+            payload["reasoning_effort"] = "none"
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
+    else:
+        payload["enable_thinking"] = enable_thinking
+        if max_tokens is not None:
+            payload["max_completion_tokens"] = max_tokens
     if response_format is not None:
         payload["response_format"] = response_format
     if tools is not None:
@@ -101,6 +111,8 @@ def stream_chat(
         payload["tool_choice"] = tool_choice
     if parallel_tool_calls is not None:
         payload["parallel_tool_calls"] = parallel_tool_calls
+    if extra_body:
+        payload.update(extra_body)
 
     partial_calls: dict[int, dict] = {}
     full_content = ""

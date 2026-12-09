@@ -33,6 +33,8 @@ prompt 里写 / 不写 "JSON" 字样, 7 个免费模型 + 本地 qwen2.5:1.5b �
 - **maxLength / maxItems 在文档的"支持的关键字"表里**, 但 deepseek 实测不遵守(§4.2)。文档同时说 `description` "作为模型生成的语义提示, 不参与硬性校验",
   并建议"在提示词中明确描述预期的 Schema"。第 9 周 02a 的结果和这条建议一致: 约束写进 prompt 后 deepseek 18/18 遵守
 - JSON Mode 要求 prompt 里有 "JSON" 字样, 否则报错 —— 文档有写, 和本节第 1 条一致
+- (2026-12-09 补) **tongyi-xiaomi 两个模型的模型页写着"结构化输出: 不支持"**, 本周它们"收下 response_format 却不执行"是在用一个不支持的功能,
+  不是约束失效; kimi-k3.1-pro 在结构化输出支持列表里, 但本周是**关思考**测的(文档强烈建议它保持思考开启, 见第 4 周 notes §0.1)
 
 ## 1. 01a Pydantic 数据模型
 

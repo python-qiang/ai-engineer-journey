@@ -7,6 +7,10 @@
 
 **Week 10（Advanced RAG），未开始**
 
+- 2026-12-09 读百炼和 Ollama 文档后回头复查了第 1-9 周：改了 `stream_chat`（本地模型改发 `max_tokens` / `reasoning_effort`，
+  新增 `extra_body`），补了第 1-5 周 notes 的"和官方文档对照"段落，04b 新增 Part 3（reasoning_effort / thinking_budget）。
+  对之后有影响的几条：kimi-k3.1-pro 一直是关思考测的（文档强烈建议开）；Ollama 默认上下文只有 4096，超了返回 400；
+  Qwen 官方不支持 `tool_choice="required"`；tongyi-xiaomi 是对话分析模型、不支持结构化输出
 - Week 9 全部完成（2026-12-09）：01a-05b，结论和本周总结见 week09 notes（§7 是总结）；装了 langchain 1.5.3 一套和 dspy 3.5.0
   （Pipfile 固定）；新增 `framework/lc.py` 的 `chat_model()`
 - Week 4 全部完成（2026-12-09）：01a-05a，结论和本周总结见 week04 notes（§6 是总结）；新增 `stream_chat` 的 `tools` /
@@ -37,7 +41,9 @@
 
 ## 待用户决定
 
-（暂无）
+- **kimi-k3.1-pro 开不开思考**：文档写它"关闭会显著影响输出效果"，而本项目一直按 `enable_thinking=False` 调它。
+  开思考更接近它的真实水平，但默认 `reasoning_effort=max`，token 会多很多，多轮工具调用还要回传 `reasoning_content`。
+  教练倾向：做"强模型对照"时开思考（effort 设 low/high 控成本），做便宜的批量对比时关思考并在结论里注明
 
 ## 之后的路线
 

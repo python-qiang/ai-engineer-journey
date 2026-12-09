@@ -147,7 +147,7 @@
 
 - 06_BPE（Byte Pair Encoding）分词算法的基本原理
 - 07_tiktoken 库的使用（OpenAI 系列模型的分词器）
-- 08_中文 vs 英文的 Token 效率差异（中文通常 1 字 = 1.5-2 Token）
+- 08_中文 vs 英文的 Token 效率差异（取决于分词器：Qwen 约 0.5 token/字，tiktoken o200k 约 0.7，cl100k 约 1；"1 字 = 1.5-2 Token"是旧分词器的说法）
 - 09_Input Token vs Output Token 的计价差异
 - 10_Context Window（上下文窗口）的硬限制：4K、8K、32K、128K 的含义
 
@@ -401,6 +401,8 @@
     发现两个 qwen4 模型"关 thinking 也会把推理写进正文", 关了不省钱; Part 2 用 deepseek-v4.1-flash +
     14 道 holdout, 规则 router 和 qwen2.5:1.5b router 都没打败全关/全开基线(qwen3:4b 关不掉思考, 当不了 router);
     表 B 加了 Oracle 理论上限行。详见 week02 notes §12.7-12.9
+  - 补做 Part 3(2026-12-09, 读文档后发现 qwen4 支持 reasoning_effort / thinking_budget): qwen4-max 上 effort=low
+    准确率不掉、reasoning token 少 18%, 关思考反而最贵; thinking_budget=64 会把思考截断导致答错。详见 notes §12.11
 
 04c Prompt 约束与纯 prompt JSON:
   - 商品评论情感分析输出 JSON(sentiment 枚举 + reason + keywords), 4 种约束强度对比:
