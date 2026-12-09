@@ -128,7 +128,10 @@ def publish_theory(yq: Yuque, title: str, source: str, folder: str) -> None:
     print("created", title, "in", folder)
 
 
-THEORY_DOCS = [("检索评估指标: hit@k、MRR、Recall@k、nDCG 与 K 的取值", "theory_retrieval_metrics.md", "RAG 原理")]
+THEORY_DOCS = [
+    ("检索评估指标: hit@k、MRR、Recall@k、nDCG 与 K 的取值", "theory_retrieval_metrics.md", "RAG 原理"),
+    ("问: Embedding 模型是怎么学会把文本 / 图片变成向量的? 是有监督还是无监督?", "theory_embedding_training.md", "Embedding 与语义搜索"),
+]
 
 
 def publish_theories(yq: Yuque) -> None:
