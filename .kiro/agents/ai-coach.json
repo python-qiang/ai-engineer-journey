@@ -45,7 +45,7 @@
         "match": [
           ".kiro/agents/**"
         ],
-        "effect": "deny"
+        "effect": "ask"
       },
       {
         "capability": "shell",
@@ -65,6 +65,7 @@
           "git remote -v*",
           "git fetch*",
           "git push",
+          "git push -q",
           "git push origin *",
           "git pull*",
           "git stash*",
