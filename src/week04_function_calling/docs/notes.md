@@ -220,3 +220,78 @@ finalize 那次调用不带 tools、历史里有 tool 消息，百炼 5 个云�
 3. 400 + 600 + 800 + 1000 = 2800。每轮都重发全部历史，每轮 prompt 大致线性增长，所以总量大约和轮数的平方成正比：轮数翻倍，总 prompt tokens 大约变成 4 倍。
 4. 直接报"没完成"：用户拿不到已经得到的部分结果（比如 export_id），只能从头再来。finalize：多一次调用的成本；模型可能把没完成的事说成完成（编一个下载链接），所以 prompt 里要明确"没完成的部分如实说明"，必要时检查回答。
 5. 第一轮的 system、user、模型的 assistant(tool_calls)、所有 tool 结果、最终回答，再加上第二个问题。用 run_agent 返回的 messages，是因为中间的 tool_calls 和 tool 消息都在里面，模型才能基于之前查到的信息回答追问（例如"那它什么时候能到"）；自己拼很容易漏掉中间消息，破坏工具协议。
+
+## 5. 05a 5 个工具的 Agent 评估与描述优化
+
+### 5.1 设置
+
+5 个通用工具（`general_tools.py`）：get_weather / calculator（用 `ast` 安全求值，不用 `eval`）/ get_current_time（"现在"固定为 2026-12-09 14:30 上海）/ translate_terms（公司术语表）/ web_search（固定结果）。24 题分 dev 12 / holdout 12，用 04a 的 `run_agent` 跑完整任务（max_iterations=6、finalize）。system prompt 故意不写日期。
+
+- D1：每个工具一句话（"查询城市天气""计算数学表达式""获取当前时间""翻译""搜索互联网"）
+- D2：只看 D1 在 dev 上的失败写成（每条改动对应哪个失败写在 `05a_agent_eval.py` 的注释里）；天气工具在 dev 上没失败，没改
+
+### 5.2 结果
+
+answer_ok / tool_ok（满分 12）；第一次跑时 Q18 的判分正则漏了"无法找到"，修正后用 `regrade` 对保存的记录重新判分（没有重跑模型）：
+
+| 模型 | D1 dev | D1 holdout | D2 dev | D2 holdout | 平均 token D1 → D2 |
+|---|---|---|---|---|---|
+| qwen4-max | 12 / 10 | 12 / 10 | 12 / 12 | 12 / 12 | 1438 → 1590 |
+| deepseek-v4.1-flash | 12 / 11 | 12 / 11 | 12 / 11 | 12 / 12 | 1625 → 1878 |
+| qwen4-35b-a3b | 12 / 11 | 12 / 11 | 12 / 12 | 12 / 12 | 1505 → 1650 |
+| tongyi-xiaomi-analysis-flash | 10 / 9 | 10 / 9 | 12 / 12 | 12 / 12 | 1144 → 1565 |
+| qwen2.5:1.5b | 6 / 6 | 2 / 3 | 8 / 9 | 5 / 5 | 596 → 1016 |
+
+### 5.3 发现
+
+- **D1 下强模型的问题是 over-calling，但不影响答案**：描述只写"翻译"，qwen4-max、deepseek、qwen4-35b 遇到"good morning 翻译成中文""会议改到下午三点"都去调 translate_terms，拿到空结果后再自己翻译；qwen4-max 连"TCP 和 UDP 的区别""HTTP 404"也调了。答案都对，代价是多一轮调用和 token
+- **tongyi-xiaomi 的问题是 under-calling，而且答案会错**：不调 translate_terms，自己把"星河计划"译成 "Galaxy Project"、"灯塔客户"译成 "Lighthouse Client"、"飞轮周会"译成 "Flywheel Weekly Meeting"——看起来很合理，但不是公司的官方译名。这类错误用户很难发现。它也不调 calculator 而是心算（这次碰巧都算对了）
+- **D2 在 holdout 上的提升和 dev 一样大**：tongyi 从 10 / 9 到 12 / 12，dev 和 holdout 都是；强模型的 over-call 两边都清零。和第 2 周 05b（在看过的题上提升 2-3 条、没见过的题只提升约 0.5 条）不同。可能的原因：这次改的是"工具是干什么的、什么时候不用"，针对的是工具层面的误解，不针对具体题目（推测；每格只跑 1 次，题量也小）
+- **描述改动也会带来新的多余调用**：D2 给 get_current_time 加了"你不知道现在是哪天"，deepseek 在"今天美元兑人民币汇率"这题上多调了一次 get_current_time。答案没错，但说明描述里的强调会外溢到其他题
+- **D2 的代价**：平均每题多 150-400 token（更长的描述 + 有时多一轮）
+- **强模型在 D1 下也会主动调用 get_current_time**：描述只有"获取当前时间"，问"今天到 2027-01-01 还有几天"时都先查了日期，没有凭训练数据猜
+- **1.5B：D2 有提升（dev 6 → 8，holdout 2 → 5），但仍不可用**，而且出现了新的失败方式：
+  - 把调用写成正文：回答内容是 `{"name": "get_current_time", "arguments": {...}}`，Ollama 没有把它解析成 tool_calls，程序就把这段 JSON 当成了最终回答
+  - 调对了工具但用错了结果：拿到日期 2026-12-09 后说"还有 775 天到 2027 年 1 月 1 日"；把 3 把伞的总价算成 `(39.9*3)/100` = 1.20 元
+  - 编造参数：给 get_weather 加了 `temperature: "min"`，被 `extra="forbid"` 拦下后，回答"没有找到明天北京的天气预报"
+
+### 5.4 检查题参考答案
+
+1. 来自训练数据里"大概的时间"或者随便猜一个日期；模型没有时钟，它的"今天"可能是几个月甚至几年前。危险在于它会给出一个看起来很确定的数字（不会说"我不知道今天几号"）。所以"现在"相关的问题必须调工具，或者在 system prompt 里注入当前日期（第 2 周 §3 的动态 system prompt）。
+2. 普通翻译模型自己就能做好，但公司自造词（项目代号、客户分级）的官方译名只在术语表里，模型只能编（tongyi 把"灯塔客户"译成 Lighthouse Client）。描述要说清楚它是"公司术语表"而不是通用翻译器，什么时候用（出现内部术语、要求按公司术语翻译），什么时候不用（普通词句直接自己翻译）——D2 这样写之后 over-call 清零。
+3. 只看 dev 才能用 holdout 检验"改动是否只对看过的题有效"。如果 dev 提升很多、holdout 几乎不变，说明改动过拟合了 dev 的具体题目（比如把某道题的关键词写进了描述），而不是修正了模型对工具的理解，上线后不会有同样的提升。
+4. LLM：`stream_chat`（带 tools，返回 tool_calls）；工具：`ToolRegistry`（注册、校验、执行）；循环：`run_agent`（调模型 → dispatch → 结果放回历史 → 再调，直到没有 tool_calls 或到上限）。
+5. 状态持久化和断点恢复（第 13 周 LangGraph checkpoint、第 15 周）；有副作用操作前的人工确认（第 13 周 Human-in-the-Loop）；可观测性——每一步调了什么、花了多少 token、为什么失败（第 14 周）；跨轮次的预算和重试控制、权限、沙箱（第 15 周）；系统化的评估而不是关键词判分（第 16 周）。
+
+## 6. 第 4 周总结
+
+### 6.1 本周写出来的东西
+
+| 层 | 代码 | 作用 |
+|---|---|---|
+| LLM 调用 | `framework/chat.py` 的 `stream_chat(tools=, tool_choice=, parallel_tool_calls=, tool_calls=)` | 发送工具说明，流式分片按 index 拼成完整的 tool_calls |
+| 协议检查 | `framework/tools.py` 的 `check_tool_protocol` | 百炼不校验工具协议，发送前自己检查 |
+| 工具定义 | `tool_schema` + Pydantic 参数模型 | 一份定义同时生成给模型看的 schema 和执行前的校验器 |
+| 调度 | `ToolRegistry.dispatch` | 校验 → 执行 → tool 消息；按失败类型处理；副作用工具不重试 + 幂等键；并行 |
+| 循环 | `framework/agent.py` 的 `run_agent` | 直到没有 tool_calls 或到 max_iterations；finalize 收尾 |
+
+### 6.2 踩过的坑和对策
+
+| 坑 | 在哪发现 | 对策 |
+|---|---|---|
+| 流式 tool_calls 是分片的，后续分片不带 id | 01a 探测 | 按 index 拼接 |
+| `finish_reason="tool_calls"` 但列表为空 | 01a | 以 tool_calls 是否为空为准 |
+| tool_choice 有的模型不执行；强制调用会编参数 | 01a | 只在"这一步必须调这个工具"时用，并检查返回 |
+| 百炼不校验 tool_call_id、漏 tool 消息 | 01a | `check_tool_protocol`，每轮发送前检查 |
+| 没有 enum 时状态填中文；写了 maximum 照样越界 | 02a | 能用 enum 就用；执行前 Pydantic 校验，错误返回给模型 |
+| 模型说"我查了"但没调用 | 02a | 评估看 tool_calls，不只看回答 |
+| 模型在 dispatcher 重试后继续重试 | 03a | max_iterations；之后要有跨轮次的重试预算 |
+| 工具失败时用"常识"补答 | 03a | 错误信息 / system prompt 里写明"查不到就说查不到" |
+| 有依赖的调用被并行发出，邮件写成占位符 | 04a（1.5B） | 有副作用的工具执行前确认（第 13 周） |
+| 轮询工具导致死循环 | 04a | max_iterations + finalize；工具设计成自己等待或返回预计完成时间 |
+| 通用描述导致 over-call，弱描述导致编造公司术语 | 05a | 描述写清"做什么、何时用、何时不用"，dev 改、holdout 验证 |
+| 弱模型把调用写成正文 JSON | 05a（1.5B） | 不要用 1.5B 做 Agent；如果必须用，可以检测正文里的 JSON 调用（本周没做） |
+
+### 6.3 模型选择（只对本周的任务和题目）
+
+qwen4-max、kimi-k3.1-pro、deepseek-v4.1-flash、qwen4-35b-a3b 在本周所有实验里表现接近，都能可靠地完成多步任务。tongyi-xiaomi 不执行 tool_choice，描述简短时容易不调工具而自己编答案，描述写清楚后和强模型一样。本地 qwen2.5:1.5b 不适合做 Agent：漏调用、编参数、把调用写成正文、有依赖的调用并行发出。

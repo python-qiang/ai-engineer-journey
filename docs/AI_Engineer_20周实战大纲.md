@@ -811,19 +811,20 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 工具返回的内容同样不可信（可能被注入指令，即 indirect prompt injection 间接提示注入），本周只在 notes 里记一个例子，防护留到第 12/15 周。
 
-**实际完成情况（进行中）：** 结果见 `src/week04_function_calling/docs/notes.md`。
+**实际完成情况（2026-12-09）：** 5 个任务文件（01a / 02a / 03a / 04a / 05a），结果见 `src/week04_function_calling/docs/notes.md`。
 - 01a：Part A 手动握手；Part B tool_choice × 8 个模型（tongyi-xiaomi 和本地 1.5B 不执行 tool_choice，强制调用时 5 个模型都编了参数）；Part C 百炼对 3 种协议错误都不报错，`check_tool_protocol` 都能查出
 - 02a：§2 的练习改成 4 个容易混淆的办公工具（`office_tools.py`）+ 24 题（5 类）× 4 版描述 × 4 个模型。强模型上 bare 版的失败几乎全在参数（无 enum 时填中文状态），边界句子在这份题上测不出作用；schema 写了 maximum 50 仍有模型填 100；本地 1.5B 主要是嘴上说查、实际不调
 - 03a：`ToolRegistry`（注册、生成 schema、校验、按失败类型处理、副作用工具不重试 + 幂等键、线程池并行、结果截断）+ 19 项离线测试；6 个错误场景 × 6 个模型 × 3 次：写清楚的错误信息多数模型都能正确处理，1.5B 不会自己改参数；模型会在 dispatcher 重试后再重试；知识库超时时部分模型用"常识"补答；一条直白的注入 6 个模型都没上当
 - 04a：`framework/agent.py` 的 `run_agent`（max_iterations、finalize、每轮协议检查、on_step）+ 交互式 CLI；5 个多步任务 × 6 个模型 × 2 次：强模型都能完成依赖链并把独立查询并行发出，多步任务 token 约为单步的 1.5-2 倍；1.5B 会把有依赖的调用并行发出，发出了带占位符的邮件；永远"处理中"的工具让 4 个模型轮询到上限，finalize 的总结都如实
+- 05a：5 个通用工具（`general_tools.py`）× 24 题（dev / holdout 各 12）× 2 版描述 × 5 个模型，用 `run_agent` 跑完整任务。D1 一句话描述下强模型 over-call（普通翻译也调术语工具）但答案都对，tongyi-xiaomi 不调术语工具、自己编公司译名；只看 dev 失败写的 D2 在 holdout 上提升和 dev 一样大；1.5B 会把调用写成正文 JSON。总结见 notes §6
 
 #### 本周验收标准
 
-- [ ]  能完整画出 Function Calling 的时序图并解释每一步
-- [ ]  实现了工具注册表 + 调度器 + Agent 循环的完整代码
-- [ ]  Agent 能处理多步推理场景（需要多次工具调用）
-- [ ]  实现了错误处理和最大循环次数限制
-- [ ]  产出一份 Function Calling 学习总结文档
+- [x]  能完整画出 Function Calling 的时序图并解释每一步
+- [x]  实现了工具注册表 + 调度器 + Agent 循环的完整代码
+- [x]  Agent 能处理多步推理场景（需要多次工具调用）
+- [x]  实现了错误处理和最大循环次数限制
+- [x]  产出一份 Function Calling 学习总结文档
 
 ---
 

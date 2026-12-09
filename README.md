@@ -6,9 +6,9 @@
 
 | 阶段 | 周数 | 主题 | 状态 |
 |------|------|------|------|
-| 一 | 1-4 | 底层原语、成本与本地化 | 🚧 进行中 |
-| 二 | 5-8 | 手搓 RAG 与 Embedding 选型 | ⏳ |
-| 三 | 9-12 | 框架、进阶 RAG、多模态与 MCP | ⏳ |
+| 一 | 1-4 | 底层原语、成本与本地化 | ✅ |
+| 二 | 5-8 | 手搓 RAG 与 Embedding 选型 | ✅ |
+| 三 | 9-12 | 框架、进阶 RAG、多模态与 MCP | 🚧 下一步 |
 | 四 | 13-16 | 编排、可观测性与 Harness | ⏳ |
 | 五 | 17-20 | 全栈整合与业务交付 | ⏳ |
 
@@ -31,14 +31,14 @@ ai-engineer-journey/
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
 ├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
 ├── src/
-│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、rag、experiment、prompts、structured 等
+│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、rag、experiment、prompts、structured、tools、agent 等
 │   ├── prompts/                   # Prompt 模板库(Jinja2, <类别>/<名字>.v<版本>.j2)
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
 │   │   └── docs/                  # Week 1 学习笔记
 │   ├── week02_prompt/             # Prompt工程与对话管理
 │   │   └── docs/                  # Week 2 学习笔记
 │   ├── week03_structured_output/  # Pydantic、JSON Schema、JSON Mode、Structured Outputs、校验重试
-│   ├── week04_function_calling/   # 手写 Function Calling
+│   ├── week04_function_calling/   # 手写 Function Calling: 工具调度器、Agent 循环 (office_tools / general_tools 为假数据工具)
 │   ├── week05_embedding/          # 向量与语义搜索 (data/ 为自造语料)
 │   ├── week06_chunking/           # 文档解析与分块 (data/ 为虚构公司样例文档)
 │   ├── week07_vector_db/          # Chroma 向量库
@@ -97,6 +97,7 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 2 Section 4: Prompt Behavior Control (04a 少样本, 04b 推理控制与路由, 04c 纯 prompt JSON, 04d Prompt Cache, 04e 实验 runner)
 - [x] Week 2 Section 5: Prompt as Code (05a Jinja2 模板, 05b 模板库 + parity/snapshot 测试 + Micro-Eval)
 - [x] Week 3: 结构化输出与数据校验 (01a Pydantic, 02a JSON Schema, 03a JSON Mode, 04a Structured Outputs, 05a 校验重试)
+- [x] Week 4: 手写 Function Calling (01a 通信流程与 tool_choice, 02a 工具描述质量, 03a 注册表 + 调度器 + 错误分类, 04a Agent 循环, 05a 5 工具 Agent 评估)
 
 > 2026-12 曾因团队 Month 1 学习任务临时转入 RAG（第 5-8 周），Week 2 后两节在那之后补完。详见 `docs/cross_week_deferrals.md` 的 D3。
 
