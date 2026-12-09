@@ -29,6 +29,7 @@ class Variant:
     model: str
     url: str = beijing_openai_base_http_api_url
     enable_thinking: bool = False
+    response_format: dict | None = None
 
 
 def _call(variant, item, evaluator):
@@ -37,7 +38,8 @@ def _call(variant, item, evaluator):
     start = time.time()
     try:
         content, usage, _ = stream_chat(variant.build_messages(item), model=variant.model, url=variant.url,
-                                        enable_thinking=variant.enable_thinking, print_content=False)
+                                        enable_thinking=variant.enable_thinking, print_content=False,
+                                        response_format=variant.response_format)
         record["content"] = content
         if usage:
             record["prompt_tokens"] = usage.get("prompt_tokens")
