@@ -46,6 +46,13 @@ python src/week08_naive_rag/rag_demo.py "婚假有几天?"     # 冒烟测试: �
 ## 4. 学习方法(这几周验证过的)
 
 - **先手写, 再用框架**: 第 9 周用 LangChain 重写时, 对照自己手写的版本, 记下框架省了什么、没省什么
+  - "手写"指不用 AI 框架(LangChain、LlamaIndex 这类把整条流水线封装起来的), 不是什么库都不用。第 5-8 周的分工:
+
+    | 手写(和 RAG 原理相关) | 用现成包(和原理无关的轮子) |
+    |---|---|
+    | 调模型 API(httpx 直接发请求)、余弦 / hit@k / MRR、暴力搜索、分块、RAG 流程和 prompt、评测与失败归因、`VectorStore` 接口和增量同步 | 文档格式读取(pymupdf、python-docx、openpyxl、beautifulsoup4)、向量数据库本身(chromadb, 内部的 HNSW 索引)、数学计算(numpy) |
+
+  - 框架从第 9 周开始引入: LangChain / LCEL(9)、BM25 和 Reranker(10)、语音模型(11)、MCP SDK(12)、LangGraph(13)、LangSmith / LangFuse(14)、评估库对比(16)、FastAPI(17)
 - **实验结论要限定范围**: "在这份语料 / 这个模型 / 单次运行上"; 差 1 个样本的差异不当结论; 预期没复现也照实记录(05d 错误码、06c contextual header(上下文标题: 在切片开头加上"文件 | 章节", 让它脱离原文也知道在讲什么) 都是例子)
 - **先归因再优化**: 失败先判断坏在解析、切分、检索还是生成(08b), 改 prompt 修不好解析问题
 - **评测和调参分开**: dev(开发集: 用来看失败案例、做决策的那部分测试题) 集看失败、做决策, test(测试集: 只用来报告最终数字、调参时不看的那部分测试题) 集只报数字
