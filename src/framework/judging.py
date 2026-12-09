@@ -13,6 +13,7 @@ None is deliberately separate from False: a verbose or ambiguous reply is not
 import re
 import unicodedata
 from fractions import Fraction
+from math import gcd
 
 _NUMBER = re.compile(r"-?\d+\s*/\s*\d+|-?\d+(?:\.\d+)?")
 _INT_LIST = re.compile(r"\d+(?:,\d+)*")
@@ -77,11 +78,26 @@ def _kind(gt):
 
 
 def _judge_number(pred, gt):
-    expected = _to_number(_NUMBER.search(gt).group())
-    found = {_to_number(token) for token in _NUMBER.findall(pred)}
+    gt_token = _NUMBER.search(gt).group()
+    expected = _to_number(gt_token)
+    tokens = _NUMBER.findall(pred)
+    found = {_to_number(token) for token in tokens}
     if len(found) != 1 or None in found:
         return None
-    return found == {expected}
+    if found != {expected}:
+        return False
+    # A fraction answer (questions ask for "最简分数") must include the fraction in lowest terms:
+    # "6/15" or "0.4" alone for "2/5" has the right value but not the required form.
+    if "/" in gt_token:
+        return any(_is_lowest_fraction(token) for token in tokens)
+    return True
+
+
+def _is_lowest_fraction(token):
+    if "/" not in token:
+        return False
+    numerator, denominator = (int(part) for part in token.replace(" ", "").split("/"))
+    return gcd(numerator, denominator) == 1
 
 
 def _judge_list(pred, gt):

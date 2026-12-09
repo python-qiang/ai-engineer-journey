@@ -44,10 +44,12 @@ CASES = [
     ("percent", "9%", "9%", True),
     ("percent", "9.0", "9%", True),
     ("percent", "10%", "9%", False),
-    # fraction: equal by value, including decimals
+    # fraction: right value AND lowest terms (questions ask for "最简分数")
     ("fraction", "2/5", "2/5", True),
-    ("fraction", "0.4", "2/5", True),
-    ("fraction", "6/15", "2/5", True),
+    ("fraction", "0.4", "2/5", False),
+    ("fraction", "6/15", "2/5", False),
+    ("fraction", "6/15 = 2/5", "2/5", True),
+    ("fraction", "2/5 (即 0.4)", "2/5", True),
     ("fraction", "1/5", "2/5", False),
     ("fraction", "2 / 5", "2/5", True),
     # full-width characters
