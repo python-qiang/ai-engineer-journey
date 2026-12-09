@@ -41,9 +41,13 @@
 
 ## 待用户决定
 
-- **kimi-k3.1-pro 开不开思考**：文档写它"关闭会显著影响输出效果"，而本项目一直按 `enable_thinking=False` 调它。
-  开思考更接近它的真实水平，但默认 `reasoning_effort=max`，token 会多很多，多轮工具调用还要回传 `reasoning_content`。
-  教练倾向：做"强模型对照"时开思考（effort 设 low/high 控成本），做便宜的批量对比时关思考并在结论里注明
+（暂无）
+
+## 已定的约定
+
+- **kimi-k3.1-pro 的思考开关（2026-12-09 用户同意）**：做"强模型对照"时开思考，`reasoning_effort` 设 low/high 控成本
+  （多轮工具调用要回传 `reasoning_content`）；做便宜的批量对比时关思考，并在结论里注明"关思考的 kimi"
+  （文档写它关闭思考会显著影响效果）
 
 ## 之后的路线
 
