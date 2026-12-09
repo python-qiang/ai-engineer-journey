@@ -7,6 +7,7 @@ framework/chat.py - 统一的流式对话函数
 import json
 import logging
 import os
+import time
 
 import httpx
 
@@ -27,6 +28,7 @@ def stream_chat(
     enable_thinking: bool = False,
     show_thinking: bool = False,
     print_content: bool = True,
+    timing: dict | None = None,
 ) -> dict:
     """流式调用大模型 API.
 
@@ -38,6 +40,7 @@ def stream_chat(
         enable_thinking: 是否开启思考模式
         show_thinking: 是否打印思考过程
         print_content: 是否打印回复内容到终端
+        timing: if a dict is given, "ttft" (seconds until the first reasoning or content token) is written into it
 
     Returns:
         (content, usage, finish_reason) tuple:
@@ -54,7 +57,9 @@ def stream_chat(
         last_error = None
         for candidate in free_models("text"):
             try:
-                return stream_chat(messages, candidate, url, max_tokens, enable_thinking, show_thinking, print_content)
+                return stream_chat(
+                    messages, candidate, url, max_tokens, enable_thinking, show_thinking, print_content, timing
+                )
             except RuntimeError as e:
                 if not str(e).startswith(("HTTP 403", "HTTP 400")):
                     raise
@@ -87,6 +92,7 @@ def stream_chat(
 
     logger.debug("stream_chat: model=%s, messages=%d, url=%s", model, len(messages), url[:40])
 
+    start_time = time.perf_counter()
     with httpx.stream(
         "POST",
         url,
@@ -124,6 +130,11 @@ def stream_chat(
 
             choice = choices[0]
             delta = choice.get("delta", {})
+
+            if timing is not None and "ttft" not in timing and (
+                delta.get("reasoning_content") or delta.get("content")
+            ):
+                timing["ttft"] = time.perf_counter() - start_time
 
             # 思考内容
             reasoning = delta.get("reasoning_content", "")

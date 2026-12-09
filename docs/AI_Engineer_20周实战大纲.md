@@ -419,6 +419,10 @@
   - 连续请求保持前缀不变, 观测 cached_tokens 从 0 -> 命中
   - 故意改动前缀一个字, 观察缓存失效
   - 记录 TTFT 和费用变化
+  - 实际完成(2026-12-09): 商品知识库(约 1.1 万 token) + few-shot 作为静态前缀, 4 个实验:
+    E1 预热 / E2 动态信息放 system 开头 vs 放最后 / E3 在 10%/50%/90% 处改一个字 / E4 门槛和块大小。
+    动态信息放开头则 0 命中; 命中比例≈改动点之前的占比; 块大小 qwen 256、deepseek 128;
+    TTFT 在 1 万 token 量级测不出差别。stream_chat 新增 timing 参数返回 TTFT。详见 week02 notes §15
 
 04e Mini Experiment Runner(为第16周埋伏笔):
   - 写一个极简 runner(50-100行, 不是框架):
