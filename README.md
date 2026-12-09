@@ -26,6 +26,7 @@ ai-engineer-journey/
 ├── docs/                          # 学习大纲与参考文档
 │   ├── AI_Engineer_20周实战大纲.md  # 20 周大纲(开头含最终产品北极星)
 │   ├── cross_week_deferrals.md    # 跨周次分流与方向决策记录
+│   ├── progress.md                # 进度与续做位置: 做到哪、下一步、待定事项
 │   ├── month1_rag_share.md        # 团队 Month 1 RAG 技术总结与分享材料
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
 ├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
