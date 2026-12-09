@@ -20,6 +20,10 @@
 
 ## 下一步
 
+0. **模型选择（2026-12-09 用户要求）**：云端主力改用 qwen4-max，第二个用 kimi-k3.1-pro；不再用 deepseek-v4.1-flash；
+   qwen4-35b-a3b 免费额度只剩约 138K，只用于小规模调用。每个实验开跑前用 `free_models.ensure_quota({模型: 预估 token})` 检查额度。
+   本地弱模型不再用 qwen2.5:1.5b（太弱，结论没有参考价值）；qwen3:4b 实测关不掉 thinking、CPU 上一次 35-86 秒，
+   等用户决定是否拉 Qwen3-4B 的 instruct（非思考）版本
 1. 开第 10 周前按 coaching-rules 做 review：每个任务文件前先跑 `tools/yuque/sync_quick_notes.py`；
    INDEX.md 里归到第 10 周的 🟡 材料（双路召回、GraphRAG 多跳、`repos/advanced-rag-techniques`）；
    第 5 周 05d 留下的"错误码 / 内部代号在小语料上没复现"要用更大的语料验证；第 8 周失败案例（h01 否定词、q08 多跳）是本周的靶子；

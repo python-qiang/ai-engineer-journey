@@ -105,12 +105,35 @@ def load_quotas(refresh: bool = False) -> list[dict]:
     return quotas
 
 
-def free_models(kind: str, refresh: bool = False) -> list[str]:
-    """Free models of one kind, preferred ones first, the rest by remaining quota (largest first)."""
-    quotas = [q for q in load_quotas(refresh) if kind_of(q["model"]) == kind and q["model"] not in EXCLUDED]
+def free_models(kind: str, refresh: bool = False, min_quota: float = 0) -> list[str]:
+    """Free models of one kind, preferred ones first, the rest by remaining quota (largest first).
+
+    min_quota drops models whose remaining free tokens are below it (e.g. an experiment's estimated usage).
+    """
+    quotas = [q for q in load_quotas(refresh) if kind_of(q["model"]) == kind and q["model"] not in EXCLUDED
+              and q.get("quotaTotal", 0) >= min_quota]
     by_quota = [q["model"] for q in sorted(quotas, key=lambda q: -q.get("quotaTotal", 0))]
     preferred = [m for m in PREFERRED.get(kind, []) if m in by_quota]
     return preferred + [m for m in by_quota if m not in preferred]
+
+
+def remaining(model: str, refresh: bool = True) -> float:
+    """Remaining free tokens of one model (0 if it is not on the free list)."""
+    return next((q.get("quotaTotal", 0) for q in load_quotas(refresh) if q["model"] == model), 0)
+
+
+def ensure_quota(estimates: dict[str, float], margin: float = 2.0) -> None:
+    """Fail fast before an experiment: every model needs at least margin x its estimated tokens left.
+
+    Raises RuntimeError listing the short models, instead of hitting HTTP 403 halfway through a run.
+    Local Ollama models (names with ":") are skipped.
+    """
+    quotas = {q["model"]: q.get("quotaTotal", 0) for q in load_quotas(refresh=True)}
+    short = {m: (quotas.get(m, 0), need) for m, need in estimates.items()
+             if ":" not in m and quotas.get(m, 0) < need * margin}
+    if short:
+        detail = ", ".join(f"{m}: {left:.0f} left < {need * margin:.0f} needed" for m, (left, need) in short.items())
+        raise RuntimeError(f"not enough free quota ({detail})")
 
 
 def best(kind: str) -> str:
