@@ -58,7 +58,7 @@
 
 ## 4. 怎么查看本地的 Chroma 库(2026-12-08)
 
-- **安装方式**: `pipenv install chromadb==1.5.9`, 装在项目 `.venv/` 里; **嵌入式**(embedded: 数据库跟着 Python 程序一起运行, 不需要启动服务, 类似 SQLite)
+- **安装方式**: `pipenv install chromadb==1.5.9`, 装在项目 `.venv/` 里; **嵌入式**(embedded: 数据库跟着 Python 程序一起运行, 不需要启动服务, 类似 SQLite)。为什么不用 Docker 起服务、还有哪些部署模式、怎么选: 见语雀"04 RAG > 向量数据库 > 问: 向量数据库有哪些部署模式?"
 - **数据位置**: `.cache/chroma/`(git 忽略, 可删, 会自动重建)。`chroma.sqlite3` 存文本和 metadata(元数据: 出处信息); 每个 collection 一个 UUID 文件夹, 存 HNSW 向量索引
 - **collection 命名**: 默认模型改成 qwen3-vl-embedding 后, collection 名会带上模型名(`sample_docs__qwen3-vl-embedding`); 不带后缀的 `sample_docs` / `sample_docs_120` / `sample_docs_480` / `naive_pipeline` 是第 7-8 周用收费模型 qwen3.7-text-embedding-flash 建的, 删掉后重跑老实验会再花钱
 
