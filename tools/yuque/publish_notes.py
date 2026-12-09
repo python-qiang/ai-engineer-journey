@@ -132,6 +132,7 @@ THEORY_DOCS = [
     ("检索评估指标: hit@k、MRR、Recall@k、nDCG 与 K 的取值", "theory_retrieval_metrics.md", "RAG 原理"),
     ("问: Embedding 模型是怎么学会把文本 / 图片变成向量的? 是有监督还是无监督?", "theory_embedding_training.md", "Embedding 与语义搜索"),
     ("问: 向量数据库有哪些部署模式? 学习时为什么用 Python 库? 该怎么选?", "theory_vectordb_deployment.md", "向量数据库"),
+    ("问: Chroma 的 tenant / database / collection 是什么? 和 sqlite 里的表什么关系?", "theory_chroma_structure.md", "Chroma"),
 ]
 
 

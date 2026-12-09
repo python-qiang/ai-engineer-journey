@@ -124,3 +124,12 @@ python tools/chroma_peek.py sample_docs__qwen3-vl-embedding 3   # 前 3 条: id�
 ```
 
 服务开着时它通过 HTTP 读, 没开时直接读文件, 都是只读。
+
+### 4.3 tenant / database / collection / segment 在本项目里的实际值(2026-12-09)
+
+概念解释(三层抽象、segment、21 张表怎么归类)见语雀"04 RAG > 向量数据库 > Chroma > 问: Chroma 的 tenant / database / collection 是什么?"。本项目实际情况:
+
+- tenant 只有 `default_tenant`, database 只有 `default_database`(没指定时自动用默认值); 我们建的 5 个都是 collection
+- 维度: 4 个旧 collection 是 1024 维(qwen3.7-text-embedding-flash), `sample_docs__qwen3-vl-embedding` 是 2560 维
+- 5 个 collection × 2 个 segment = `segments` 表的 10 行; 例如 `sample_docs__qwen3-vl-embedding` 的向量分段 UUID 是 `8b562ae6-…`, 磁盘上就是这个文件夹
+- **孤儿文件夹**: 磁盘上有 3 个 UUID 文件夹(`6e3f…`、`792f…`、`7f27…`)在 sqlite 里没有对应的 segment。推测是 07a 里建了又删的临时 collection(overlap_demo、incremental_demo)留下的向量文件, 删 collection 时没清掉(未核实)。不影响使用, 想清理可以直接删这 3 个文件夹
