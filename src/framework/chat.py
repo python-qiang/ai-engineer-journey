@@ -30,6 +30,10 @@ def stream_chat(
     print_content: bool = True,
     timing: dict | None = None,
     response_format: dict | None = None,
+    tools: list[dict] | None = None,
+    tool_choice: str | dict | None = None,
+    parallel_tool_calls: bool | None = None,
+    tool_calls: list | None = None,
 ) -> dict:
     """流式调用大模型 API.
 
@@ -43,6 +47,9 @@ def stream_chat(
         print_content: 是否打印回复内容到终端
         timing: if a dict is given, "ttft" (seconds until the first reasoning or content token) is written into it
         response_format: passed through as-is, e.g. {"type": "json_object"} or {"type": "json_schema", ...}
+        tools / tool_choice / parallel_tool_calls: passed through as-is (OpenAI function calling format)
+        tool_calls: if a list is given, the tool calls assembled from the stream are appended to it, each as
+            {"id", "type": "function", "function": {"name", "arguments"}} - ready to put into an assistant message
 
     Returns:
         (content, usage, finish_reason) tuple:
@@ -61,7 +68,7 @@ def stream_chat(
             try:
                 return stream_chat(
                     messages, candidate, url, max_tokens, enable_thinking, show_thinking, print_content, timing,
-                    response_format,
+                    response_format, tools, tool_choice, parallel_tool_calls, tool_calls,
                 )
             except RuntimeError as e:
                 if not str(e).startswith(("HTTP 403", "HTTP 400")):
@@ -88,7 +95,14 @@ def stream_chat(
         payload["max_completion_tokens"] = max_tokens
     if response_format is not None:
         payload["response_format"] = response_format
+    if tools is not None:
+        payload["tools"] = tools
+    if tool_choice is not None:
+        payload["tool_choice"] = tool_choice
+    if parallel_tool_calls is not None:
+        payload["parallel_tool_calls"] = parallel_tool_calls
 
+    partial_calls: dict[int, dict] = {}
     full_content = ""
     reasoning_content = ""
     reasoning_done = False
@@ -163,11 +177,26 @@ def stream_chat(
                 if print_content:
                     print(content, end="", flush=True)
 
+            # Cloud models send id/name in the first fragment and only argument pieces afterwards, so merge by index.
+            for fragment in delta.get("tool_calls") or []:
+                call = partial_calls.setdefault(
+                    fragment.get("index", 0), {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+                )
+                if fragment.get("id"):
+                    call["id"] = fragment["id"]
+                function = fragment.get("function") or {}
+                if function.get("name"):
+                    call["function"]["name"] = function["name"]
+                call["function"]["arguments"] += function.get("arguments") or ""
+
             # finish_reason
             if choice.get("finish_reason"):
                 finish_reason = choice["finish_reason"]
 
     if print_content:
         print()  # 换行
+
+    if tool_calls is not None:
+        tool_calls.extend(partial_calls[i] for i in sorted(partial_calls))
 
     return full_content, usage_info, finish_reason

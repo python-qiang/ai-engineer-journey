@@ -790,6 +790,27 @@
 任务4：写一份总结文档：Function Calling 的完整流程图 + 你遇到的坑 + 解决方案
 ```
 
+#### 开课复审（2026-12-09）
+
+开课前用同一组请求探测了 7 个免费模型和本地 qwen2.5:1.5b、qwen3:4b（`tools`、流式、并行、`tool_choice`、`parallel_tool_calls`、`strict`、thinking + 工具），结果改变了几处练习重点：
+
+- **流式 tool_calls 是分片的**：云端模型先发一个带 `id`/`name`、`arguments` 为空的分片，后面按 `index` 追加 `arguments` 片段；Ollama 一次给全。拼接要按 `index` 累加，不能按 `id`（后续分片不带 id）。`stream_chat` 先补这个能力
+- **`tool_choice` 不是每个模型都执行**：qwen4 / deepseek 执行 `required` 和指定函数；kimi 执行但同时输出一大段正文；两个 tongyi-xiaomi 模型对 `required`/指定函数返回 `finish_reason="tool_calls"` 但 `tool_calls` 是空列表，对 `none` 反而照样调用；Ollama 三种都不执行。所以"强制调用"不能只靠 API 参数，代码要检查
+- **强制调用会逼模型编参数**：问"介绍一下你自己"却 `required` 天气工具，模型编出 `city="北京"`；指定股票工具时 deepseek 一次编了 3 个股票代码。这是 tool_choice 一节要演示的坑
+- **百炼不校验工具协议**：漏掉 tool 消息、`tool_call_id` 填错，请求都照常返回（OpenAI 官方接口会报 400，未在本项目实测）。协议正确性要自己保证，所以 dispatcher 要配一个消息检查函数
+- **`parallel_tool_calls=False`**：qwen4 / deepseek 执行，kimi 不执行
+- **thinking + 工具**：4 个模型第二轮带不带 `reasoning_content` 都能正常回答，本项目先不回传
+
+结合外部材料《Agent 工具调用失败处理指南》（只当线索），§3 的错误处理按失败类型分开处理，而不是一律重试：
+- 参数错误 → 把校验错误返回给模型让它改（复用第 3 周 `framework/structured.py` 的反馈思路）
+- 业务失败（城市不存在、权限不足）→ 作为工具结果告诉模型，不重试
+- 临时故障（超时、限流）→ 只对**没有副作用**的工具做有限次退避重试
+- 有副作用的工具（发邮件、下单）→ 不自动重试；了解 idempotency key（幂等键：同一次业务操作带同一个编号，下游收到重复请求时返回上次结果）的概念。补偿、熔断、断点恢复留到第 15 周
+
+tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对工具"，还要统计**不该调用时调用了**（over-calling）和**该调用却没调用**两类错误；测试集里放无需工具的问题和两个工具都像的歧义问题。
+
+工具返回的内容同样不可信（可能被注入指令，即 indirect prompt injection 间接提示注入），本周只在 notes 里记一个例子，防护留到第 12/15 周。
+
 #### 本周验收标准
 
 - [ ]  能完整画出 Function Calling 的时序图并解释每一步
