@@ -24,6 +24,16 @@ prompt 里写 / 不写 "JSON" 字样, 7 个免费模型 + 本地 qwen2.5:1.5b �
 
 (单次调用, 只说明"这些模型在这一天的这个接口上"的表现; 厂商随时可能改。)
 
+### 0.1 和官方文档对照(第 9 周后补, 2026-12-09 读百炼文档《结构化输出》《OpenAI 兼容-Chat》)
+
+- **qwen4-35b-a3b 不在 JSON Schema 模式的支持列表里**(列表: qwen4-max、Qwen3.7/3.8 的 Plus / Flash / Max 系列、deepseek-v4.1-flash / -1017、deepseek-v4-pro)。
+  文档原话: 对不支持 JSON Schema 的模型设置 json_schema, "即使接口返回 HTTP 200 和合法 JSON, 输出也不受指定 Schema 约束, 表现与 json_object 一致"。
+  所以本周 qwen4-35b-a3b 在 json_schema 下的高 schema_ok **不是约束解码的功劳**, 而是模型自己照着做到的; 它 prompt tokens 多出约 250 的原因仍未知。
+  这和第 4 条"接受参数不等于执行约束"是同一个教训, 只是这次连"看起来生效了"都骗过了我们
+- **maxLength / maxItems 在文档的"支持的关键字"表里**, 但 deepseek 实测不遵守(§4.2)。文档同时说 `description` "作为模型生成的语义提示, 不参与硬性校验",
+  并建议"在提示词中明确描述预期的 Schema"。第 9 周 02a 的结果和这条建议一致: 约束写进 prompt 后 deepseek 18/18 遵守
+- JSON Mode 要求 prompt 里有 "JSON" 字样, 否则报错 —— 文档有写, 和本节第 1 条一致
+
 ## 1. 01a Pydantic 数据模型
 
 ### 1.1 做了什么

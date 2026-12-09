@@ -99,6 +99,7 @@ with_fallbacks：不存在的模型抛 `OpenAIModelNotFoundError`（404），包
 - **`include_raw=True` 不一定能接住错误**：json_schema + Pydantic 类时，ChatOpenAI 调用的是 openai SDK 的 `.parse()`，校验发生在模型调用内部（调用栈：`_generate` → `openai/lib/_parsing` → `model_validate_json`），`ValidationError` 直接抛出来，不会进 `parsing_error`。deepseek 的 17 条失败就是这样被外层 try 接住的。生产里要么自己 try，要么传 dict schema / 用 function_calling
 - **PydanticOutputParser 在 1.5B 上 10/18**：它会剥掉 ```json 围栏，失败的都是校验不过（例如 keywords 给了 4 个"物流、包装、音质、会回购"）。没有 API 约束时，可靠性完全取决于模型听不听格式说明，代价是每次多约 330 token 的说明
 - qwen4-35b 四种写法都稳定（17-18），说明"选哪种写法"主要对弱一点或有怪癖的模型才重要
+- **事后核对文档（2026-12-09）**：百炼文档里 qwen4-35b-a3b 不在 JSON Schema 模式的支持列表中，对它设置 json_schema"表现与 json_object 一致"。所以上表 qwen4-35b 的 H / JS 两列并没有约束解码，是模型自己照着做到的。详见 week03 notes §0.1
 
 ### 2.4 检查题参考答案
 

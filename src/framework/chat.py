@@ -151,12 +151,12 @@ def stream_chat(
             delta = choice.get("delta", {})
 
             if timing is not None and "ttft" not in timing and (
-                delta.get("reasoning_content") or delta.get("content")
+                delta.get("reasoning_content") or delta.get("reasoning") or delta.get("content")
             ):
                 timing["ttft"] = time.perf_counter() - start_time
 
-            # 思考内容
-            reasoning = delta.get("reasoning_content", "")
+            # Reasoning: Bailian sends "reasoning_content", Ollama's OpenAI-compatible API sends "reasoning".
+            reasoning = delta.get("reasoning_content") or delta.get("reasoning") or ""
             if reasoning:
                 reasoning_content += reasoning
                 if show_thinking and print_content:

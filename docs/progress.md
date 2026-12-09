@@ -22,8 +22,12 @@
 
 0. **模型选择（2026-12-09 用户要求）**：云端主力改用 qwen4-max，第二个用 kimi-k3.1-pro；不再用 deepseek-v4.1-flash；
    qwen4-35b-a3b 免费额度只剩约 138K，只用于小规模调用。每个实验开跑前用 `free_models.ensure_quota({模型: 预估 token})` 检查额度。
-   本地弱模型不再用 qwen2.5:1.5b（太弱，结论没有参考价值）；qwen3:4b 实测关不掉 thinking、CPU 上一次 35-86 秒，
-   等用户决定是否拉 Qwen3-4B 的 instruct（非思考）版本
+   本地弱模型不再用 qwen2.5:1.5b（太弱，结论没有参考价值）。本机的 qwen3:4b 摘要与 qwen3:4b-thinking 相同（359d7dd4bcda），
+   是只会思考的 2507 版：`/api/show` 显示 thinking 只支持 true，Ollama 文档说这种模型 think=false 时"用最低档"，实测推理会写进正文。
+   保持默认（开思考）时 thinking 和正文是分开的（OpenAI 兼容接口的字段名是 `reasoning`，`stream_chat` 已兼容）。
+   CPU 上一次 13-86 秒，只适合少量题；是否拉 qwen3:4b-instruct-2507（非思考版）等用户决定
+   百炼 CLI（`bl`）：`bl usage free` 能直接查免费额度、`bl usage freetier` 管理"用完即停"，可以替代 free_models.py 的无头浏览器抓取；
+   安装要 `npm install -g`、鉴权要 API Key 或 OAuth，默认开遥测（可关），等用户决定是否安装
 1. 开第 10 周前按 coaching-rules 做 review：每个任务文件前先跑 `tools/yuque/sync_quick_notes.py`；
    INDEX.md 里归到第 10 周的 🟡 材料（双路召回、GraphRAG 多跳、`repos/advanced-rag-techniques`）；
    第 5 周 05d 留下的"错误码 / 内部代号在小语料上没复现"要用更大的语料验证；第 8 周失败案例（h01 否定词、q08 多跳）是本周的靶子；
