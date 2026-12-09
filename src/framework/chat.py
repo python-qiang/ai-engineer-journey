@@ -29,6 +29,7 @@ def stream_chat(
     show_thinking: bool = False,
     print_content: bool = True,
     timing: dict | None = None,
+    response_format: dict | None = None,
 ) -> dict:
     """流式调用大模型 API.
 
@@ -41,6 +42,7 @@ def stream_chat(
         show_thinking: 是否打印思考过程
         print_content: 是否打印回复内容到终端
         timing: if a dict is given, "ttft" (seconds until the first reasoning or content token) is written into it
+        response_format: passed through as-is, e.g. {"type": "json_object"} or {"type": "json_schema", ...}
 
     Returns:
         (content, usage, finish_reason) tuple:
@@ -58,7 +60,8 @@ def stream_chat(
         for candidate in free_models("text"):
             try:
                 return stream_chat(
-                    messages, candidate, url, max_tokens, enable_thinking, show_thinking, print_content, timing
+                    messages, candidate, url, max_tokens, enable_thinking, show_thinking, print_content, timing,
+                    response_format,
                 )
             except RuntimeError as e:
                 if not str(e).startswith(("HTTP 403", "HTTP 400")):
@@ -83,6 +86,8 @@ def stream_chat(
 
     if max_tokens is not None:
         payload["max_completion_tokens"] = max_tokens
+    if response_format is not None:
+        payload["response_format"] = response_format
 
     full_content = ""
     reasoning_content = ""

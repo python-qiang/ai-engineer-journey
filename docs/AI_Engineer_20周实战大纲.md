@@ -616,6 +616,21 @@
 任务4：统计不同模型的"一次通过率"（第一次就校验通过的比例）
 ```
 
+#### 开课复审（2026-12-09）
+
+承接 04c：同一批 18 条评论、同一套分层判分（strict / schema / accuracy），对比"纯 prompt"和"API 约束 + Pydantic"。开课前探测了 7 个免费模型和本地 qwen2.5:1.5b，结果直接改变了几个练习的重点：
+
+- **JSON Mode 有隐藏前提**：百炼上 qwen 和 deepseek 系列要求 messages 里出现 "json" 字样，否则 HTTP 400；kimi 没有这个限制。qwen4-max 在 JSON Mode 下返回了一个顶层数组，印证"只保证语法、不保证结构"
+- **"接受参数"不等于"执行约束"**：两个 tongyi-xiaomi 模型收下 `response_format`（json_object 和 json_schema 都不报错），但照样输出代码围栏或大段文字。所以 §4 要加"模型兼容性实测"，§5 的校验不能省
+- **Schema 管类型，不管含义**：同一个 `score: integer`，不同模型给出 5、1、0、95。字段的取值范围和含义要写进 description 并用 Pydantic 校验
+- **本地 Ollama 也支持 json_schema**，弱模型同样能被约束，§5 的"触发校验失败"需要换方式（例如只用 JSON Mode 或纯 prompt，或者加 Pydantic 才能检查的业务规则）
+
+调整：
+- §1 用 04c 的评论分析结构（`ReviewAnalysis`）代替 MovieReview，并用 Pydantic 重判 04c 保存的原始输出，替换掉手写的 `check_schema`；补 Pydantic v2 的 `extra="forbid"`、lax / strict 模式（默认会把 `"5"` 转成 `5`）
+- §2 补"strict 模式的 schema 要求"：所有字段 required、`additionalProperties: false`，可选字段用 `["string", "null"]` 表示
+- §4 的 refusal 换成"无法提取时怎么表达"：schema 里设计 `status` / 可空字段，而不是依赖厂商的 refusal 字段（百炼是否返回 refusal 未核实）
+- 校验重试的通用函数放进 `framework/structured.py`，第 4 周工具参数校验会复用
+
 #### 本周验收标准
 
 - [ ]  能熟练使用 Pydantic 定义复杂数据模型
