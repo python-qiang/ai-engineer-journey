@@ -1686,6 +1686,10 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 10a 语料与评测集（下载 httpx、切分、出题和标注、两份语料的 dense 基线，先确认 q08 基线）→ 10b Hybrid（BM25 + RRF）→ 10c Rerank →
 10d Query Rewrite（HyDE / Multi-Query / 翻译 / 分解 / 迭代检索）→ 10e 完整 Pipeline（LCEL）+ A/B + 延迟 + 缓存 → 10f 调用图检索（北极星）
 
+**实际完成情况：**
+- 10a（2026-12-09）：`corpus.py` + 56 题评测集；dense 基线 hit@5 dev 0.88 / test 0.83、hit@10 0.96；标识符题 hit@5 = 1.00（错误码类失败仍没复现），
+  弱点是多跳、冲突（CHANGELOG 那条）和中文问题；回归集 h01 已能召回、q08 第二跳排第 8。修了 `parse_markdown` 把代码块注释当标题的 bug。详见 week10 notes §1
+
 #### 本周验收标准
 
 - [ ]  实现了 Query Rewrite、Hybrid Search、Reranking 三大优化

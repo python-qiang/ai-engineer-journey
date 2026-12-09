@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from framework.parsing import Section
 
-RECURSIVE_SEPARATORS = ["\n\n", "\n", "。", "！", "？", "；", "，", ", ", " ", ""]
+RECURSIVE_SEPARATORS = ["\n\n", "\n", "。", "！", "？", "；", ". ", "，", ", ", " ", ""]
 
 
 @dataclass

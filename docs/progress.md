@@ -5,7 +5,11 @@
 
 ## 当前位置
 
-**Week 10（Advanced RAG），未开始**
+**Week 10（Advanced RAG）进行中：10a 完成，下一个是 10b Hybrid（BM25 + RRF）**
+
+- 10a（2026-12-09）：语料换成 httpx 0.29.0（clone 到 `devenv_temp/references/repos/`，不入库），`src/week10_advanced_rag/corpus.py`
+  和 56 题评测集；dense 基线和发现见 week10 notes §1。复审块和任务拆分（10a-10f）在大纲第 10 周末尾
+- 10b 要装 `rank_bm25` 和 `jieba`（pipenv 固定版本）；对比的重点是 hit@1 / MRR 和中文问题，标识符题 dense 已经 1.00
 
 - 2026-12-09 读百炼和 Ollama 文档后回头复查了第 1-9 周：改了 `stream_chat`（本地模型改发 `max_tokens` / `reasoning_effort`，
   新增 `extra_body`），补了第 1-5 周 notes 的"和官方文档对照"段落，04b 新增 Part 3（reasoning_effort / thinking_budget）。
@@ -31,11 +35,9 @@
    和 `qwen3:4b-instruct-2507-q4_K_M`（2026-12-09 拉取，非思考版，可做同尺寸"思考 vs 不思考"对照）
    百炼 CLI 已装（`bailian-cli@2.21.0`，公网 npm、`--ignore-scripts`；遥测在 `~/.bailian/config.json` 关闭；OAuth 已登录）。
    `free_models.load_quotas` 现在优先用 `bl usage free`，控制台抓取只作后备；全部免费模型的"用完即停"都是 ON
-1. 开第 10 周前按 coaching-rules 做 review：每个任务文件前先跑 `tools/yuque/sync_quick_notes.py`；
-   INDEX.md 里归到第 10 周的 🟡 材料（双路召回、GraphRAG 多跳、`repos/advanced-rag-techniques`）；
-   第 5 周 05d 留下的"错误码 / 内部代号在小语料上没复现"要用更大的语料验证；第 8 周失败案例（h01 否定词、q08 多跳）是本周的靶子；
-   北极星块的代码关系检索（调用图）
-2. 第 9 周 03a 发现：换成 qwen3-vl-embedding 后 q08 多跳的第二跳没召回，开第 10 周时先确认检索基线
+1. 第 10 周按大纲复审块的拆分推进：10b Hybrid → 10c Rerank（`qwen3-vl-rerank`）→ 10d Query Rewrite → 10e Pipeline → 10f 调用图；
+   每个任务文件前先跑 `tools/yuque/sync_quick_notes.py`；靶子是多跳、冲突（CHANGELOG）、中文问题，以及回归集的 q08
+2. `repos/advanced-rag-techniques`（INDEX 里 🟡）在 10c / 10d 时对照看一下
 3. 可选：04e 留的消融实验；第 3 周 05a 留的两个未验证原因（弱模型复制上一次输出 / 读不懂英文错误信息）；
    第 4 周 02a 没做的"无意义工具名"对照
 

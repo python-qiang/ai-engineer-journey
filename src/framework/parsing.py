@@ -166,9 +166,12 @@ def _split_by_headings(lines: list[tuple[int, str]], source: str, fmt: str) -> l
 
 
 def parse_markdown(path: Path) -> list[Section]:
-    lines = []
+    """Headings start sections; '#' lines inside fenced code blocks (``` ... ```) are code comments, not headings."""
+    lines, in_fence = [], False
     for line in path.read_text(encoding="utf-8").splitlines():
-        match = re.match(r"^(#{1,6})\s+(.*)", line)
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        match = None if in_fence else re.match(r"^(#{1,6})\s+(.*)", line)
         lines.append((len(match.group(1)), match.group(2).strip()) if match else (0, line))
     return _split_by_headings(lines, path.name, "markdown")
 
