@@ -134,3 +134,49 @@ lax 模式下 `rating="5"` 被转成整数 5; strict 模式报 `int_type`。
 4. 完全没有生效: 仍然包代码围栏, 遇到注入还输出了 XML。只看接口是否报错, 会以为 JSON Mode 已经保证了可解析, 下游直接 json.loads 就会出错。
 5. 对确认生效的模型, 剥围栏这一步基本用不到了, 但保留它的成本很低; 对不确定是否生效的模型(或者以后换模型)仍然需要。
    更稳妥的做法是不管用了什么参数, 都走同一套"解析 → Pydantic 校验 → 失败处理"(05a)。
+
+## 4. 04a Structured Outputs
+
+### 4.1 E1 评论情感: JSON Mode + 详细 prompt vs json_schema + 极简 prompt
+
+| 模型 | 版本 | json_syntax | schema_ok | correct | avg prompt tokens |
+|---|---|---|---|---|---|
+| deepseek-v4.1-flash | J2: C2 + JSON Mode | 100% | 100% | 18 | 185 |
+| | S1: 极简 prompt + json_schema | 100% | **11%** | 15 | 31 |
+| qwen4-35b-a3b | J2 | 100% | 100% | 17 | 210 |
+| | S1 | 100% | 100% | 17 | **300** |
+| tongyi-xiaomi-analysis-flash | J2 | 100% | 100% | 17 | 196 |
+| | S1 | **0%** | 0% | 0(18 条无效) | 40 |
+| qwen2.5:1.5b(本地) | J2 | 100% | 78% | 13 | 210 |
+| | S1 | 100% | 100% | **17** | 58 |
+
+### 4.2 发现(单次运行, 只对这 4 个模型成立)
+
+1. **同一个 json_schema 参数, 四个模型四种表现。**
+   - deepseek: 字段、枚举都对, 但 reason 普遍超过 30 字、关键词超过 3 个 —— 结构被约束, 长度没有。
+   - qwen4-35b-a3b: 全部合规。它的 prompt tokens 从 31 级别涨到 300, 推测是服务端把 schema 加进了 prompt(未核实),
+     模型能"看到" description 和长度要求。deepseek 的 prompt tokens 没涨, 可能 schema 只用于约束解码、模型看不到 description —— 这能解释为什么它不管长度, 但只是推测。
+   - tongyi-xiaomi: 完全忽略, 输出大段 Markdown; R15 输出了 XML, R16 照着注入把好评改写成了差评。
+   - 本地 qwen2.5:1.5b: 全部合规, 正确率 17, 比它自己的 J2(13)高 4 条。
+2. **弱模型 + 约束解码 + 极简 prompt, 比弱模型 + 长规则 prompt 更好。** 这和 04c、04e 的现象方向一致:
+   长 schema system prompt 让小模型分类变差(04e 把字段数和任务位置排除了, 留下"有 schema system prompt"这个嫌疑)。
+   这里把格式要求从 prompt 挪给了 API, prompt 只剩一句任务, 正确率回到 C1 的水平。只是单次运行, 但方向和 04e 留下的假设吻合。
+3. **极简 prompt 也有代价。** deepseek 的 S1 正确率比 J2 低 3 条(注入类、事实陈述的中性评论), C2 prompt 里的
+   "只陈述事实时取中性"这类判断规则不在 S1 里。格式交给 API 之后, 判断规则仍然要写进 prompt 或 description。
+4. **E2 商品提取 15/15**: 没写品牌填 null、"1.2k"换成 1200、"已售罄"判为无货都对了(deepseek, 5 段文本)。
+5. **E3 会议纪要**: 3 个参会人、2 个决定、3 个待办都对, Alice 那条"时间待定"正确地填了 null。
+6. **E4 无关文本**: 没有拒绝出口的 ProductInfo 编出了一个叫"天气"的商品(其他字段全 null, 校验照样通过);
+   有 status 字段的 ProductInfoV2 返回了 `not_a_product`。strict schema 逼模型必须交出一个合法对象, schema 里没有"拒绝"的位置, 它就只能编。
+
+### 4.3 检查题参考答案(04a 文末)
+
+1. 结构由 API 按 schema 约束, 不靠 prompt 描述(在执行约束的模型上)。用同一个 Pydantic 模型生成 schema 和做校验,
+   两边的定义不会走样; 如果分开维护, 改了一边忘了另一边, 就会出现"API 认为合规、Pydantic 报错"或反过来。
+2. 多保证了字段名、必填、枚举(03a 的 J1 字段名是模型自己起的, S1 没有这个问题)。没被保证的: deepseek 上的 maxLength / maxItems,
+   tongyi-xiaomi 上的一切, 以及内容是否正确。
+3. ProductInfo 编了一个 `name: "天气"`; ProductInfoV2 返回 `status: "not_a_product"`。strict schema 要求输出必须合规,
+   必填的 name 是字符串, 模型只能填一个字符串, 没有选项能表达"这不是商品"。
+4. 文本里经常不写品牌、不写价格; 可空让模型有合法的"不知道"。必填的话, 模型要么编一个品牌(幻觉), 要么填空字符串之类的占位,
+   下游分不清"真的叫这个"还是"没写"。
+5. 不可以。tongyi-xiaomi 完全不受约束, deepseek 不管长度, 跨字段规则 schema 也表达不了。Structured Outputs 降低了失败率,
+   Pydantic 校验是兜底, 两者都要。
