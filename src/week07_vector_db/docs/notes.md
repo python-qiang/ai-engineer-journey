@@ -90,3 +90,37 @@ chroma run --path .cache/chroma --port 8000
 服务器开着时, 不要再用 `PersistentClient` 同时写同一个目录(两个进程同时写有损坏风险)。
 
 **VS Code**: 没有找到能确认可用的官方 Chroma 插件。做法: 把上面的 Python 代码放进 `.py` 或 Jupyter Notebook(`.ipynb`), 解释器选 `.venv/bin/python`; 或者用 SQLite 查看插件**只读**打开 `chroma.sqlite3` 看文本和 metadata(看不到向量, 不要改这个文件)。
+
+### 4.1 `chroma run` 之后浏览器打开 localhost:8000 显示 404
+
+不是端口转发失败: 404 是 Chroma 服务自己返回的(能拿到 HTTP 状态码, 说明请求已经到了服务端)。Chroma 服务**只提供 REST API, 没有网页界面**, 根路径 `/` 本来就没有内容。能打开的地址(本机 curl 实测):
+
+| 地址 | 内容 |
+|---|---|
+| `http://localhost:8000/docs/` | Swagger UI(接口文档页面: 可以在网页上直接点按钮调用接口) |
+| `http://localhost:8000/api/v2/heartbeat` | 心跳, 返回一个时间戳, 用来确认服务活着 |
+| `http://localhost:8000/api/v2/tenants/default_tenant/databases/default_database/collections` | 所有 collection 的 JSON |
+
+### 4.2 chroma.sqlite3 里的 21 张表
+
+只读查看结果(2026-12-09): 有用的只有下面几张, 其余是锁、迁移记录、全文检索的内部结构。
+
+| 表 | 存什么 | 行数 |
+|---|---|---|
+| `collections` | 每个 collection 的名字、维度、配置 | 5 |
+| `collection_metadata` | collection 的 metadata(我们写的 embedding_model 等) | 10 |
+| `segments` | 每个 collection 的存储分段(一个存 metadata, 一个存向量) | 10 |
+| `embeddings` | 每条记录一行: 记录 id(`embedding_id` 就是我们的 chunk id)和所属分段 | 123 |
+| `embedding_metadata` | 每条记录的 metadata, **一个字段一行**(键值表); 原文也在这里, key 是 `chroma:document` | 1347 |
+| `embeddings_queue` | 写入日志, `vector` 列是二进制的 float32 向量 | 123 |
+| `embedding_fulltext_search*` | 原文的全文检索索引(SQLite FTS) | - |
+
+向量本身主要在每个 collection 的 UUID 文件夹里(HNSW 索引的二进制文件), 用表格工具看不了。
+所以直接看 sqlite 很难读——一条记录被拆散在好几张表里。想看"一条记录长什么样", 用 `tools/chroma_peek.py`:
+
+```bash
+python tools/chroma_peek.py                                     # 列出所有 collection
+python tools/chroma_peek.py sample_docs__qwen3-vl-embedding 3   # 前 3 条: id、原文、metadata、向量维度和前 8 个数
+```
+
+服务开着时它通过 HTTP 读, 没开时直接读文件, 都是只读。

@@ -36,4 +36,6 @@
 - 终端: Python 里 `chromadb.PersistentClient(path='.cache/chroma')` -> `list_collections()` / `peek()` / `get(where=...)`; 自带 `chroma browse <collection> --path .cache/chroma` 终端浏览界面; `chroma run --path .cache/chroma --port 8000` 启动服务器(只监听本机、无认证, 不要对外开放)
 - VS Code: 没有确认可用的官方插件; 用 `.py` 或 Jupyter Notebook 跑上面的代码(解释器选 `.venv/bin/python`), 或用 SQLite 查看插件只读打开 `chroma.sqlite3`
 - 注意: 服务器开着时不要用 PersistentClient 同时写; collection 名带模型后缀, 换 embedding 模型会自动建新库
+- `chroma run` 之后浏览器打开 `localhost:8000` 显示 404 是正常的: 服务只提供 REST API, 没有网页; 打开 `localhost:8000/docs/` 是接口文档页面(Swagger UI), 可以在网页上调用接口
+- `chroma.sqlite3` 有 21 张表, 一条记录被拆散在 `embeddings`(id)、`embedding_metadata`(metadata 一个字段一行, 原文的 key 是 `chroma:document`)等几张表里, 向量主要在 HNSW 二进制文件里; 想看完整记录用仓库里的 `tools/chroma_peek.py`
 - 完整命令见代码仓库 week07 notes §4
