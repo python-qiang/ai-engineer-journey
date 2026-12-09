@@ -34,9 +34,18 @@
           "*.md",
           "*.json",
           "/tmp/**",
-          "devenv_temp/**"
+          "devenv_temp/**",
+          ".kiro/steering/**",
+          "tools/**"
         ],
         "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".kiro/agents/**"
+        ],
+        "effect": "deny"
       },
       {
         "capability": "shell",
@@ -56,7 +65,10 @@
           "git remote -v*",
           "git fetch*",
           "git push",
-          "git push origin *"
+          "git push origin *",
+          "git pull*",
+          "git stash*",
+          "git rm *"
         ],
         "effect": "allow"
       },
@@ -133,7 +145,12 @@
           "ruff *",
           "node *",
           "npm *",
-          "mkdir *"
+          "mkdir *",
+          "sqlite3 *",
+          "chroma *",
+          "npx *",
+          "uvicorn *",
+          "pkill -f src/week*"
         ],
         "effect": "allow"
       },
