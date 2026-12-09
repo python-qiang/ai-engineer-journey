@@ -397,6 +397,10 @@
     * 核心产出: 四策略对比表(全关/全开/规则router/小模型router)的
       accuracy vs latency vs token —— router 在质量不掉时能省多少成本?
   - 复用 Week 1 参数调优 + stream_chat 的 enable_thinking + 本地 Ollama
+  - 实际完成(2026-12-09): 判分抽成 framework/judging.py(对/错/无效三态); Part 1 在 3 个免费模型上重跑,
+    发现两个 qwen4 模型"关 thinking 也会把推理写进正文", 关了不省钱; Part 2 用 deepseek-v4.1-flash +
+    14 道 holdout, 规则 router 和 qwen2.5:1.5b router 都没打败全关/全开基线(qwen3:4b 关不掉思考, 当不了 router);
+    表 B 加了 Oracle 理论上限行。详见 week02 notes §12.7-12.9
 
 04c Prompt 约束与纯 prompt JSON:
   - 情感分类输出 JSON, 3 种约束强度对比:
