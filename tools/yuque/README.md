@@ -20,6 +20,8 @@
 | 改正文 | `PUT /api/docs/{id}/content {format: "lake", body_asl, save_type: "user", draft_version}`(只支持 lake 格式文档) |
 | 发布 | `PUT /api/docs/{id}/publish {}` |
 | 改标题 | `PUT /api/docs/{id} {title}` |
+| 小记列表 / 单条 | `GET /api/modules/note/notes/NoteController/index`、`.../show?id=` |
+| 删除小记 | `DELETE /api/modules/note/notes/NoteOperateController/batchDelete`, JSON body `{"ids": [...]}`(移到回收站; 2026-12-09 从网页前端代码找到) |
 | 目录操作 | `PUT /api/catalog_nodes {book_id, action, ...}`: `insert`(type, title; 插在最前面)、`edit`(node_uuid, title)、`appendChild`(node_uuid, target_uuid; 移到 target 子节点末尾, 子树一起移动)、`moveAfter`(node_uuid, target_uuid)、`remove`(node_uuid)、`destroy` / `destroyWithChildren`(连同文档删除) |
 
 **教训**: 用"缺参数的请求"试探接口名时, `insert` / `insertAfter` / `append` / `prependChild` / `insertSibling` 不报错, 而是真的插入了"无标题"节点。
@@ -36,6 +38,7 @@
 | `publish_notes.py` | 写入"13 AI Engineer 实战笔记"、理论文档(`theory`)、各理论文档末尾的"实战补充"、生成导航页 |
 | `gloss_docs.py` | 给库里每篇文档的 AI 术语补中文注解(第一次出现时), 写之前把原文存到 `devenv_temp/yuque_backup/before_gloss/`; 术语表在 `tools/gloss.py` |
 | `llm.py` | 模型池: 从 `framework/free_models.py` 动态读取免费额度模型(文本 + 能看图的 omni), 403 / 400 时自动换下一个 |
+| `sync_quick_notes.py` | 每开一个任务文件前跑: 下载全部语雀小记到 `devenv_temp/references/quick_notes/`, 核对后移到语雀回收站(`--dry-run` 只下载) |
 | `content/` | 实战笔记的 Markdown 源文件 |
 
 ## 回滚
