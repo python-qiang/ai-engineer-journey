@@ -1653,6 +1653,39 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - [ ]  给定一个函数，能列出它的调用者和被调用者，并与纯语义检索的结果对比召回差异
 - [ ]  调用关系分三类标注：静态分析能确认的 / 只能推测的 / 无法解析的动态调用（反射、动态属性、依赖注入等）
 
+#### 开课复审（2026-12-09）
+
+**语料换成公开项目 httpx 0.29.0（和本项目 venv 里装的版本一致，BSD-3 许可）**，原中文样例语料保留作回归集：
+- 第 6 周的样例语料只有 6 份文档、23 个 chunk，Hybrid / Rerank 拉不开差距；第 5 周"错误码搜不到"也是因为语料太小没复现
+- httpx 的 23 篇 Markdown 文档 + CHANGELOG（约 18 万字符）有大量标识符（异常类名、环境变量、参数名），能测关键词检索；
+  `httpx/` 源码约 8800 行，第 10 周的调用图和之后的"变更影响分析"都用它，文档和代码来自同一项目、能互相印证
+- 源码只 clone 到 `devenv_temp/references/repos/`（不入库），仓库里只放下载脚本、自己写的题目和标注
+- 工作中的 CPI 文档 / Gerrit 代码**不用**：会发到第三方云 API、会进个人仓库、作品集也没法展示（2026-12-09 和用户确认）
+- 问题中英各一半：中文问题去搜英文文档，顺带测跨语言检索（cross-lingual retrieval），这也是 BM25 最可能失效的地方
+
+**评测集（evaluation set）比原大纲的"10 个问题"大**：约 56 题，分类：同义改写 / 精确标识符 / 否定 / 多跳 / 对比（测 Query Decomposition）/ 资料里没有答案；
+标到 chunk 级证据，dev / test 分开；教练出初稿，题目要人工改写，不能抄 chunk 里的词（否则偏向关键词匹配、高估 BM25）
+
+**开课前核实的工具和额度：**
+- Rerank：`qwen3-vl-rerank` 免费（100 万 token，未用过），只能走 DashScope 原生接口（`/api/v1/services/rerank/text-rerank/text-rerank`，`input.query` / `input.documents` 是对象），
+  支持英文 `instruct`；Ollama 没有 rerank 接口
+- BM25：百炼的稀疏向量要 text-embedding 系列，不在免费额度里，所以本地做（`rank_bm25`，中文加 `jieba` 分词）
+- 本地模型上下文默认 4096，检索内容多了会 400；HyDE / Multi-Query 让调用量翻 3-5 倍，开跑前用 `ensure_quota` 估算
+
+**对技术点的调整（2025-2026 实践）：**
+- §1 Query Rewrite 补"翻译式改写"（中文问题改写成英文再检索，对英文语料最直接）和"否定词改写"（h01）；多跳用**迭代检索**
+  （先检索、读出中间实体、再检索，q08），这是 GraphRAG 思路的轻量版；完整的文本 GraphRAG（实体关系抽取建图）只了解概念——
+  外部材料列的四个难点（抽取不准、范式融合、建图和维护成本）在小语料上不划算。代码的调用图本身就是一张准确的图，北极星块用它做"图检索"
+- §2 Hybrid 补：BM25 分词决定成败（英文标识符如 `ConnectTimeout`、`HTTPX_LOG_LEVEL` 不能被切碎；中英混合）；RRF 之外对比加权融合；
+  记录 BM25 在跨语言问题上的失败
+- §3 Rerank 补：rerank 分数也不能跨模型比较；可选对照"让 LLM 当 reranker"（listwise，按顺序输出编号）的成本和效果
+- §4 缓存：精确匹配缓存实现；semantic cache（语义缓存：相似问题复用答案）只讲概念和风险（相似问题答案不一定相同）
+- 只讲概念不做：ColBERT / late interaction（后期交互）、contextual retrieval（第 6 周 contextual header 已测过，在小语料上没提升）、Agentic RAG（第 12-13 周）
+
+**任务拆分（一次一个文件）：**
+10a 语料与评测集（下载 httpx、切分、出题和标注、两份语料的 dense 基线，先确认 q08 基线）→ 10b Hybrid（BM25 + RRF）→ 10c Rerank →
+10d Query Rewrite（HyDE / Multi-Query / 翻译 / 分解 / 迭代检索）→ 10e 完整 Pipeline（LCEL）+ A/B + 延迟 + 缓存 → 10f 调用图检索（北极星）
+
 #### 本周验收标准
 
 - [ ]  实现了 Query Rewrite、Hybrid Search、Reranking 三大优化
