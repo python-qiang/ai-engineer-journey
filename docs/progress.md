@@ -22,12 +22,11 @@
 
 0. **模型选择（2026-12-09 用户要求）**：云端主力改用 qwen4-max，第二个用 kimi-k3.1-pro；不再用 deepseek-v4.1-flash；
    qwen4-35b-a3b 免费额度只剩约 138K，只用于小规模调用。每个实验开跑前用 `free_models.ensure_quota({模型: 预估 token})` 检查额度。
-   本地弱模型不再用 qwen2.5:1.5b（太弱，结论没有参考价值）。本机的 qwen3:4b 摘要与 qwen3:4b-thinking 相同（359d7dd4bcda），
-   是只会思考的 2507 版：`/api/show` 显示 thinking 只支持 true，Ollama 文档说这种模型 think=false 时"用最低档"，实测推理会写进正文。
-   保持默认（开思考）时 thinking 和正文是分开的（OpenAI 兼容接口的字段名是 `reasoning`，`stream_chat` 已兼容）。
-   CPU 上一次 13-86 秒，只适合少量题；是否拉 qwen3:4b-instruct-2507（非思考版）等用户决定
-   百炼 CLI（`bl`）：`bl usage free` 能直接查免费额度、`bl usage freetier` 管理"用完即停"，可以替代 free_models.py 的无头浏览器抓取；
-   安装要 `npm install -g`、鉴权要 API Key 或 OAuth，默认开遥测（可关），等用户决定是否安装
+   本地弱模型不再用 qwen2.5:1.5b（太弱，结论没有参考价值）。本机有两个 4B：`qwen3:4b`（摘要与 qwen3:4b-thinking 相同，只会思考的 2507 版，
+   think=false 时推理会写进正文；保持默认开思考时 thinking 和正文分开，`stream_chat` 已兼容 Ollama 的 `reasoning` 字段；CPU 上一次 13-86 秒，只跑小样本）
+   和 `qwen3:4b-instruct-2507-q4_K_M`（2026-12-09 拉取，非思考版，可做同尺寸"思考 vs 不思考"对照）
+   百炼 CLI 已装（`bailian-cli@2.21.0`，公网 npm、`--ignore-scripts`；遥测在 `~/.bailian/config.json` 关闭；OAuth 已登录）。
+   `free_models.load_quotas` 现在优先用 `bl usage free`，控制台抓取只作后备；全部免费模型的"用完即停"都是 ON
 1. 开第 10 周前按 coaching-rules 做 review：每个任务文件前先跑 `tools/yuque/sync_quick_notes.py`；
    INDEX.md 里归到第 10 周的 🟡 材料（双路召回、GraphRAG 多跳、`repos/advanced-rag-techniques`）；
    第 5 周 05d 留下的"错误码 / 内部代号在小语料上没复现"要用更大的语料验证；第 8 周失败案例（h01 否定词、q08 多跳）是本周的靶子；
@@ -48,5 +47,5 @@
 
 - 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a、第 9 周 01a-05b 都还没答）
 - 重写 4 个核心函数：余弦、hit@k/MRR、`recursive_split`、`build_context`（见 `self_study_guide.md`）
-- 确认百炼控制台"只用免费额度 / 用完即停"仍然开启
-- 离职前拷走 `devenv_temp/` 和 `.env.dev`（都不在 git 里）；项目结束后退出语雀和阿里云登录，让 cookie 失效
+- 确认百炼控制台"只用免费额度 / 用完即停"仍然开启（2026-12-09 用 `bl usage free` 确认：全部免费模型 Auto-Stop 为 ON）
+- 离职前拷走 `devenv_temp/` 和 `.env.dev`（都不在 git 里）；项目结束后退出语雀和阿里云登录，让 cookie 失效；运行 `bl auth logout` 清掉百炼 CLI 存在 `~/.bailian/oauth/` 的明文凭据

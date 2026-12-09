@@ -1,9 +1,11 @@
 """
 framework/free_models.py - 动态获取百炼"免费额度"里还能用的模型, 让调用方优先用免费模型
 
-数据来源: 用无头浏览器(playwright + 本机已有的 chromium)打开控制台"免费额度"页面, 截获页面自己请求的
-queryFreeTierQuotaAsyn 结果(直接调接口会因为缺少浏览器环境参数被拒绝)。需要 .env.dev 里的 BAILIAN_COOKIE。
-结果缓存在 .cache/free_models.json(6 小时); 拿不到时用 FALLBACK(2026-12-08 手工核对过的清单)。
+数据来源(按顺序尝试): 1) 百炼官方 CLI `bl usage free --all --output json`(2026-12-09 起, 需先 `bl auth login --oauth`);
+2) 用无头浏览器(playwright + 本机已有的 chromium)打开控制台"免费额度"页面, 截获页面自己请求的
+queryFreeTierQuotaAsyn 结果(需要 .env.dev 里的 BAILIAN_COOKIE)。
+结果缓存在 .cache/free_models.json(6 小时); 都拿不到时用 FALLBACK(2026-12-08 手工核对过的清单)。
+quotaTotal 字段表示**剩余**免费 token; 已过期的额度会被过滤掉。
 
 用法:
     from framework.free_models import free_models
@@ -25,14 +27,14 @@ PAGE = "https://bailian.console.aliyun.com/cn-beijing/costing-balance/free-quota
 
 # Preferred order inside each kind; models not listed here are appended by remaining quota.
 PREFERRED = {
-    "text": ["qwen4-max", "kimi-k3.1-pro", "deepseek-v4.1-flash-1017", "qwen4-35b-a3b", "tongyi-xiaomi-analysis-pro",
-             "deepseek-v4.1-flash", "tongyi-xiaomi-analysis-flash"],
+    "text": ["qwen4-max", "kimi-k3.1-pro", "qwen4-35b-a3b", "tongyi-xiaomi-analysis-pro", "tongyi-xiaomi-analysis-flash"],
     "vision": ["qwen3.5-omni-plus", "qwen3.8-omni-flash"],
     "embedding": ["qwen3-vl-embedding"],
     "rerank": ["qwen3-vl-rerank"],
 }
 # Free but not usable for our text tasks: role-play / special-purpose models, and glm-5.4 rejects our request parameters (HTTP 400).
-EXCLUDED = {"glm-5.4", "qwen-flash-character", "decision-model"}
+# deepseek-v4.1-flash(-1017): dropped 2026-12-09 at the user's request (ignores schema length limits, behaves unlike the qwen models).
+EXCLUDED = {"glm-5.4", "qwen-flash-character", "decision-model", "deepseek-v4.1-flash", "deepseek-v4.1-flash-1017"}
 FALLBACK = [{"model": m, "quotaTotal": 1.0} for kind in PREFERRED.values() for m in kind]
 
 
@@ -92,14 +94,43 @@ def fetch_from_console() -> list[dict]:
     return usable
 
 
+def fetch_from_cli() -> list[dict]:
+    """Free quota from the official Bailian CLI (`bl usage free`, needs `bl auth login --oauth` once).
+
+    Returned in the same shape as fetch_from_console: quotaTotal is the REMAINING free tokens.
+    """
+    import shutil
+    import subprocess
+    from datetime import datetime, timezone
+
+    if not shutil.which("bl"):
+        raise RuntimeError("bl (Bailian CLI) not installed")
+    out = subprocess.run(["bl", "usage", "free", "--all", "--output", "json"], capture_output=True, text=True,
+                         timeout=120, check=True).stdout
+    today = datetime.now(timezone.utc).astimezone().date().isoformat()
+    usable = [{"model": r["model"], "quotaTotal": float(r["remaining"]), "quotaInitTotal": float(r["total"]),
+               "expires": r.get("expires"), "autoStop": r.get("autoStop"), "source": "bl"}
+              for r in json.loads(out) if r.get("remaining", 0) > 0 and (r.get("expires") or today) >= today]
+    if not usable:
+        raise RuntimeError("bl usage free returned no usable free quota")
+    return usable
+
+
 def load_quotas(refresh: bool = False) -> list[dict]:
+    """Remaining free quota per model: Bailian CLI first, headless console scraping as the fallback, then cache."""
     if not refresh and CACHE.exists() and time.time() - CACHE.stat().st_mtime < CACHE_TTL:
         return json.loads(CACHE.read_text(encoding="utf-8"))
     try:
-        quotas = fetch_from_console()
-    except Exception as e:  # no cookie, expired cookie, no browser: fall back silently but say so
-        print(f"[free_models] console not reachable ({str(e)[:80]}); using fallback list")
-        return json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else FALLBACK
+        quotas = fetch_from_cli()
+    except Exception as cli_error:  # noqa: BLE001 - any CLI problem falls through to the old path
+        print(f"[free_models] bl CLI not usable ({str(cli_error)[:80]}); trying the console page")
+        quotas = None
+    if quotas is None:
+        try:
+            quotas = fetch_from_console()
+        except Exception as e:  # no cookie, expired cookie, no browser: fall back silently but say so
+            print(f"[free_models] console not reachable ({str(e)[:80]}); using fallback list")
+            return json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else FALLBACK
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(quotas, ensure_ascii=False, indent=1), encoding="utf-8")
     return quotas
