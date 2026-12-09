@@ -5,11 +5,11 @@
 
 ## 当前位置
 
-**Week 4 Section 4（多轮工具调用与 Agent 循环），未开始**
+**Week 4 Section 5（从 Function Calling 到 Agent），未开始**
 
 - Week 4 进行中：开课复审写进大纲（7 个免费模型 + 本地的工具调用探测）；`stream_chat` 新增 `tools` / `tool_choice` /
   `parallel_tool_calls` / `tool_calls`（流式分片按 index 拼接）；`framework/tools.py` 的 `check_tool_protocol`、`tool_schema`、
-  `ToolRegistry`；experiment runner 支持 tools；01a、02a、03a 完成，结论见 week04 notes §0-3
+  `ToolRegistry`；`framework/agent.py` 的 `run_agent`；experiment runner 支持 tools；01a-04a 完成，结论见 week04 notes §0-4
 - **本会话 `git push` 被权限规则拒绝**，01a 起的提交只在本地，需要用户自己 push
 - Week 3 全部完成（2026-12-09）：01a-05a，结论见 week03 notes；`framework/structured.py`（strict schema、extract、
   extract_with_retry）和 `stream_chat` 的 `response_format` 参数是本周新增
@@ -19,9 +19,8 @@
 
 ## 下一步
 
-1. 04a Agent 循环（最大轮数；S4 发现模型会在 dispatcher 重试后继续重试，循环里要能观察到）
-2. 05a 5 个工具的选择准确率与描述优化；Week 4 总结
-3. 可选：04e 留的消融实验；05a 留的两个未验证原因（弱模型复制上一次输出 / 读不懂英文错误信息）
+1. 05a 5 个工具的选择准确率与描述优化；Week 4 总结
+2. 可选：04e 留的消融实验；05a 留的两个未验证原因（弱模型复制上一次输出 / 读不懂英文错误信息）
 
 ## 待用户决定
 
