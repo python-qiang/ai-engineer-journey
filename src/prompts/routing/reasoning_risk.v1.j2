@@ -1,0 +1,12 @@
+{#
+  Small-model router: risk of answering without thinking (ported from 04b SLM_ROUTER_PROMPT).
+  Variables: question (str). Expected reply: HIGH or LOW.
+#}
+[[user]]
+你是请求路由器, 不要回答题目本身。
+判断: 如果让一个大模型不经思考、直接一步给出最终答案, 它答错的风险高吗?
+注意: 看起来难不等于需要思考(长背景、大数字可能很简单); 看起来简单也可能有陷阱(反直觉、细节、多步推导)。
+只输出一个词: HIGH 或 LOW
+
+题目:
+{{ question }}

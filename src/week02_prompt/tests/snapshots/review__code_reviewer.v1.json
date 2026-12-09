@@ -1,0 +1,10 @@
+[
+ {
+  "role": "system",
+  "content": "你是一个严格的代码审查员。规则:\n1. 只指出代码中的问题, 不给修复代码\n2. 回复控制在3句话以内\n3. 如果代码没有明显问题, 只说'LGTM'"
+ },
+ {
+  "role": "user",
+  "content": "请 review 这段代码:\ndef divide_list(numbers, divisor):\n    return [n / divisor for n in numbers]"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "role": "system",
+  "content": "You are a precise summarization assistant. Your job is to produce structured progressive summaries of conversations. Output only the summary, no explanations."
+ },
+ {
+  "role": "user",
+  "content": "请基于【已有摘要】和【新对话】，生成一份更新后的结构化摘要。\n\n输出以下固定结构(每个 section 必须保留，无内容写\"(无)\"):\n\n## 用户信息\n- [姓名/角色/偏好/约束]\n\n## 关键事实与决定\n- [已确认的重要信息、做出的选择及理由]\n\n## 已完成\n- [本次对话中完成的工作]\n\n## 待完成\n- [明确提出但尚未完成的任务]\n\n## 当前状态\n- [正在进行的工作，中断点在哪]\n\n规则:\n- 保留精确信息: 姓名、数字、代码片段、文件路径、命令等\n- 旧摘要中仍然正确的信息要保留，过时的要丢弃\n- 新对话中的新信息要合并进来\n- 用简洁要点, 不要长段落, 总字数控制在300字以内\n- 只输出摘要，不要解释\n\n---\n\n已有摘要:\n(无)\n\n新对话内容:\nUser: 我叫小明\nAI: 你好小明\n\n更新后的摘要:"
+ }
+]

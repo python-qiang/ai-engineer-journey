@@ -31,7 +31,8 @@ ai-engineer-journey/
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
 ├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
 ├── src/
-│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、rag、experiment 等
+│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、rag、experiment、prompts 等
+│   ├── prompts/                   # Prompt 模板库(Jinja2, <类别>/<名字>.v<版本>.j2)
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
 │   │   └── docs/                  # Week 1 学习笔记
 │   ├── week02_prompt/             # Prompt工程与对话管理
@@ -94,7 +95,7 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 2 Section 2: 多轮对话实现 (CLI, token追踪, session管理)
 - [x] Week 2 Section 3: 上下文窗口管理策略 (滑动窗口, 摘要压缩, 动态prompt+token预算)
 - [x] Week 2 Section 4: Prompt Behavior Control (04a 少样本, 04b 推理控制与路由, 04c 纯 prompt JSON, 04d Prompt Cache, 04e 实验 runner)
-- [ ] Week 2 Section 5: Prompt as Code
+- [x] Week 2 Section 5: Prompt as Code (05a Jinja2 模板, 05b 模板库 + parity/snapshot 测试 + Micro-Eval)
 
 > 2026-12 起因团队 Month 1 学习任务，临时转入 RAG（第 5-8 周），上面两节暂停。详见 `docs/cross_week_deferrals.md` 的 D3。
 

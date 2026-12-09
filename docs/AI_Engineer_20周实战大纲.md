@@ -460,6 +460,11 @@
 任务4：建立至少 5 个模板的 prompt library
 ```
 
+**实际完成情况（2026-12-09）：** 2 个任务文件，结果见 `src/week02_prompt/docs/notes.md` §17-18。
+- 05a：`framework/prompts.py`（模板放 `src/prompts/<类别>/<名字>.v<版本>.j2`，`[[system]]`/`[[user]]`/`[[assistant]]` 分隔行切成 messages，开 StrictUndefined）；intent v1/v2；演示了漏传变量报错和 SSTI（服务端模板注入）
+- 05b：7 个模板（都移植自 01a/03b/04a/04b/04c/第 8 周），4 个 parity 测试（移植后和原 prompt 逐字相同）+ 7 个 snapshot 测试；Micro-Eval 用 04e 的 runner
+- 发现：v2 在写它时参考过的测试题上提升 2-3 条，在没见过的边界题上只提升约 0.5 条；第一份 holdout 太简单，三个版本都满分，什么也区分不了
+
 #### 本周验收标准
 
 - [x]  能手写一个支持多轮对话的命令行聊天程序
@@ -468,7 +473,7 @@
 - [x]  能用纯 prompt 控制输出格式, 理解其概率性局限
 - [x]  完成 Prompt Cache 排版实验, 观测到缓存命中
 - [x]  写出 Mini Experiment Runner, 能用数据对比 prompt 版本
-- [ ]  建立了自己的 Prompt 模板库（至少 5 个模板）
+- [x]  建立了自己的 Prompt 模板库（至少 5 个模板）
 - [ ]  每次 API 调用都能看到 Token 消耗和费用
 
 ---

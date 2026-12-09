@@ -1,0 +1,42 @@
+{#
+  Progressive structured summary of old conversation rounds (ported from common/sessions.py, 03b).
+  Variables: existing_summary (str, "(无)" when empty), new_conversations (str), max_chars (int)
+#}
+[[system]]
+You are a precise summarization assistant. Your job is to produce structured progressive summaries of conversations. Output only the summary, no explanations.
+[[user]]
+请基于【已有摘要】和【新对话】，生成一份更新后的结构化摘要。
+
+输出以下固定结构(每个 section 必须保留，无内容写"(无)"):
+
+## 用户信息
+- [姓名/角色/偏好/约束]
+
+## 关键事实与决定
+- [已确认的重要信息、做出的选择及理由]
+
+## 已完成
+- [本次对话中完成的工作]
+
+## 待完成
+- [明确提出但尚未完成的任务]
+
+## 当前状态
+- [正在进行的工作，中断点在哪]
+
+规则:
+- 保留精确信息: 姓名、数字、代码片段、文件路径、命令等
+- 旧摘要中仍然正确的信息要保留，过时的要丢弃
+- 新对话中的新信息要合并进来
+- 用简洁要点, 不要长段落, 总字数控制在{{ max_chars }}字以内
+- 只输出摘要，不要解释
+
+---
+
+已有摘要:
+{{ existing_summary }}
+
+新对话内容:
+{{ new_conversations }}
+
+更新后的摘要:
