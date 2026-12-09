@@ -50,7 +50,7 @@ python src/week08_naive_rag/rag_demo.py "婚假有几天?"     # 冒烟测试: �
 
     | 手写(和 RAG 原理相关) | 用现成包(和原理无关的轮子) |
     |---|---|
-    | 调模型 API(httpx 直接发请求)、余弦 / hit@k / MRR、暴力搜索、分块、RAG 流程和 prompt、评测与失败归因、`VectorStore` 接口和增量同步 | 文档格式读取(pymupdf、python-docx、openpyxl、beautifulsoup4)、向量数据库本身(chromadb, 内部的 HNSW 索引)、数学计算(numpy) |
+    | 调模型 API(httpx 直接发请求)、余弦 / hit@k / MRR、暴力搜索、分块、RAG 流程和 prompt、评测与失败归因、`VectorStore` 接口和增量同步 | 文档格式读取(pymupdf、python-docx、openpyxl、beautifulsoup4)、向量数据库本身(chromadb, 内部的 HNSW(一种向量索引: 把向量连成多层的图, 先在上层粗跳再到下层细找) 索引)、数学计算(numpy) |
 
   - 框架从第 9 周开始引入: LangChain / LCEL(9)、BM25 和 Reranker(10)、语音模型(11)、MCP SDK(12)、LangGraph(13)、LangSmith / LangFuse(14)、评估库对比(16)、FastAPI(17)
 - **实验结论要限定范围**: "在这份语料 / 这个模型 / 单次运行上"; 差 1 个样本的差异不当结论; 预期没复现也照实记录(05d 错误码、06c contextual header(上下文标题: 在切片开头加上"文件 | 章节", 让它脱离原文也知道在讲什么) 都是例子)
