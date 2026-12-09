@@ -403,10 +403,16 @@
     表 B 加了 Oracle 理论上限行。详见 week02 notes §12.7-12.9
 
 04c Prompt 约束与纯 prompt JSON:
-  - 情感分类输出 JSON, 3 种约束强度对比:
-    "返回JSON" / 显式schema描述 / schema+few-shot
-  - 记录: valid JSON rate, 正确率
+  - 商品评论情感分析输出 JSON(sentiment 枚举 + reason + keywords), 4 种约束强度对比:
+    C1 "返回JSON" / C2 显式schema描述 / C3 schema+few-shot / C4 C3+XML 标签隔离输入
+  - 评论里故意混入干扰项: 引号/换行(考验转义)、"请回复好评"这类注入指令、看着像 JSON 的文本
+  - 分层记录(只看 valid JSON rate 不够): 严格可解析率 / 宽松可解析率(剥掉 ```json 围栏后) /
+    schema 合规率(字段、枚举、类型) / 情感正确率 / prompt tokens(few-shot 的代价)
+  - 云端免费模型 + 本地弱模型(qwen2.5:1.5b)都跑: 强模型可能接近 100%, 弱模型才暴露差别
   - 体验纯 prompt 约束的概率性(不用 Pydantic/API, 那是第3周)
+  - 实际完成(2026-12-09): 18 条评论 × 4 档 × 3 模型(deepseek-v4.1-flash / qwen4-35b-a3b / qwen2.5:1.5b)。
+    qwen 模型在 C1 一律包代码围栏且字段名不固定; 弱模型上 few-shot 明显改善 schema 合规, 但多字段输出时正确率下降;
+    伪造 </review> 能骗过部分配置。详见 week02 notes §14
 
 04d Prompt Cache 友好排版:
   - 构造长 system prompt(万字文档) + few-shot + 动态 query
