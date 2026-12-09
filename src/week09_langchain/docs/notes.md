@@ -62,3 +62,48 @@ with_fallbacks：不存在的模型抛 `OpenAIModelNotFoundError`（404），包
 3. `ModuleNotFoundError: No module named 'langchain.chains'`。LangChain 1.0 把旧的 chains、memory 挪到了 `langchain-classic`。要么装 classic 包（学的是兼容层），要么用 LCEL 自己拼（本周 03a 的做法）。
 4. 默认并发（线程池），实测 4 个问题 4.13 s，限并发为 1 时 6.18 s。调用有限流（429）、免费额度有并发限制、或者下游扛不住时，要设 `max_concurrency`。
 5. `with_fallbacks` 默认对**所有**异常都换下一个模型，不区分错误类型，也没有退避。第 4 周 dispatcher 区分了参数错误（该改参数）、业务错误（不该重试）、临时错误（退避重试）。不应该触发 fallback 的：请求本身写错了（400 参数错误，换模型也是错）、代码 bug、超出上下文长度（换个更小窗口的模型更糟）。可以用 `exceptions_to_handle` 限定异常类型。
+
+## 2. 02a Prompt Templates 与结构化输出
+
+### 2.1 Part A：模板迁移
+
+第 2 周 05b 的 `classification/intent.v2.j2` 用 ChatPromptTemplate 写了两版，在 3 条消息 × 有无 examples × 有无 context（共 12 种）上和 `render_messages` 逐字对比：
+
+| 写法 | 一致 | 输入变量 |
+|---|---|---|
+| f-string + `MessagesPlaceholder("examples", optional=True)` | 12/12 | `definitions`、`context_block`、`text` |
+| `template_format="jinja2"` + `MessagesPlaceholder` | 12/12 | `label_definitions`、`context`、`text` |
+
+- f-string 版没有循环和条件，所以 `definitions`（标签列表）和 `context_block`（有 context 才有的 `<context>` 块）要在 Python 里先拼好——模板逻辑挪进了调用方代码
+- jinja2 版保留了循环和 if，输入变量和原模板一样
+- 缺变量：两种格式都抛 `KeyError`，并列出缺了哪些（相当于第 2 周 05a 开的 StrictUndefined）
+- SSTI：jinja2 格式用 `SandboxedEnvironment`，把 05a 那个 `''.__class__.__mro__...` payload 当模板时抛 `SecurityError`；当作变量值传进去时原样输出。比 05a 的普通 Environment 安全，但"不要让用户输入成为模板本身"的原则不变
+
+### 2.2 Part B：结构化输出 4 种写法
+
+04c 的 18 条评论，都用第 3 周 04a 的 S1 极简 prompt（"分析这条商品评论的情感"），schema 都是 `ReviewAnalysis`（reason ≤ 30 字、keywords 1-3 个）。每格跑 1 次：
+
+| 模型 | H 手写 json_schema | JS `with_structured_output` json_schema | FC function_calling | P PydanticOutputParser |
+|---|---|---|---|---|
+| deepseek-v4.1-flash | 0 / 0（31 tok） | 1 / 1（30） | **18 / 18**（427） | **18 / 18**（363） |
+| qwen4-35b-a3b | 18 / 17（300） | 18 / 18（314） | 18 / 17（332） | 18 / 17（386） |
+| qwen2.5:1.5b（本地） | 18 / 18（58） | 18 / 18（58） | **0 / 0**（260） | 10 / 9（372） |
+
+格子是 parsed / correct（满分 18），括号里是平均 prompt tokens。
+
+### 2.3 发现
+
+- **deepseek 的长度问题有了更直接的证据**：第 3 周推测"deepseek 在 json_schema 下看不到字段 description，所以不管 30 字限制"。这次同一个模型、同一个 schema：json_schema 两种写法 prompt 只有 30 token 左右、通过 0-1 条；function_calling（schema 作为工具说明进了 prompt，427 token）和 PydanticOutputParser（格式说明写进 prompt，363 token）都是 18/18。**模型能读到约束时就遵守了**。机制仍是推测（没有官方文档），但结论可以用：在 deepseek 上，长度、个数这类约束要让模型"看得见"
+- **同一个 method 在不同模型上表现相反**：function_calling 在 deepseek 上最好，在本地 1.5B 上 0/18——1.5B 根本不发 tool call，直接用文字回答（和第 4 周 01a"Ollama 不执行 tool_choice"一致）。json_schema 在 1.5B 上 18/18，在 deepseek 上 1/18。没有哪个 method 对所有模型都最好，换模型要重测
+- **ChatOpenAI 的默认 method 是 function_calling**（源码 `method: ... = "function_calling"`），ChatOllama 的默认是 json_schema。不写 method 时，同一行代码在两种模型上走的是两条不同的路
+- **`include_raw=True` 不一定能接住错误**：json_schema + Pydantic 类时，ChatOpenAI 调用的是 openai SDK 的 `.parse()`，校验发生在模型调用内部（调用栈：`_generate` → `openai/lib/_parsing` → `model_validate_json`），`ValidationError` 直接抛出来，不会进 `parsing_error`。deepseek 的 17 条失败就是这样被外层 try 接住的。生产里要么自己 try，要么传 dict schema / 用 function_calling
+- **PydanticOutputParser 在 1.5B 上 10/18**：它会剥掉 ```json 围栏，失败的都是校验不过（例如 keywords 给了 4 个"物流、包装、音质、会回购"）。没有 API 约束时，可靠性完全取决于模型听不听格式说明，代价是每次多约 330 token 的说明
+- qwen4-35b 四种写法都稳定（17-18），说明"选哪种写法"主要对弱一点或有怪癖的模型才重要
+
+### 2.4 检查题参考答案
+
+1. 挪到了调用方的 Python 代码里：标签列表先 `"\n".join(...)` 拼好，`<context>` 块按有没有 context 决定是空串还是一段文字，few-shot 变成一串 HumanMessage / AIMessage 放进 `MessagesPlaceholder`。要保留模板里的逻辑，就用 `template_format="jinja2"`。
+2. 模型回答一样不代表 prompt 一样（模型对小改动可能不敏感，也可能某次碰巧一样）；prompt 不一样，后续的实验数据就不能和以前比，缓存前缀也可能失效（第 2 周 04d）。逐字对比是确定性的，不花钱、不受随机性影响。
+3. json_schema：请求里带 `response_format={"type": "json_schema", ...}`，由服务端约束解码；function_calling：把 schema 包成一个工具放进 `tools`，让模型"调用"它，参数就是结果。两者给模型看的内容不同（实测 deepseek 一个 30 token、一个 427 token），模型的支持程度也不同，所以结果可能完全不同。
+4. 取决于模型听不听 prompt 里的格式说明，以及解析器能不能容忍小毛病（围栏、前后多余文字）。选它的场景：模型或网关不支持 json_schema / tools；需要在同一个回答里混合自然语言和结构化数据；想让模型明确看到所有约束（像 deepseek 这种 json_schema 下看不到 description 的情况）。
+5. 不能直接解决：`with_structured_output(method="json_schema")` 发的是和第 3 周一样的请求，实测 1/18。换成 function_calling 或 PydanticOutputParser（让约束进 prompt）在 deepseek 上可以；或者保留 json_schema、用第 3 周的反馈重试。封装库改变的是写法，不改变模型行为。
