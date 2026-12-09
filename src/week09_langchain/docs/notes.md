@@ -198,3 +198,67 @@ callbacks（`config={"callbacks": [handler]}`）：不改链就能拿到检索�
 3. 手动把要长期记住的事实写进 system prompt。代价：要决定哪些是"长期事实"（人工或再调一次模型提取）；system prompt 每轮都带，事实越多每轮越贵；事实过时了要有办法更新或删除（第 2 周 `/forget`）。
 4. 它按 4 个字符 1 个 token 估算，中文大约 1-1.5 个字符就是 1 个 token，实测只估出真实值的 42%。用它截到"200 token"实际发了 431 个，预算严重超支，长对话里可能超出上下文窗口或成本失控。
 5. 删掉（middleware）：状态小，后续每轮的存储和序列化都便宜，"模型看到的"和"存下来的"一致，不容易混。不删（Session 水位线）：原始对话可以审计、调试、换一种压缩策略重算摘要，也能做 `/pins` 这种回看；代价是存储更大，要区分"完整记录"和"本轮发送的视图"。
+
+## 5. 05a 框架的边界
+
+### 5.1 同一个 bug，手写 vs LCEL
+
+| bug | 版本 | 异常 | traceback 帧数 | 其中 src/ 的帧 | 报错信息点名了问题 |
+|---|---|---|---|---|---|
+| B1 模板变量名写错 | 手写 | KeyError `'query'` | 2 | 2 | 是 |
+| | LCEL | KeyError："missing variables {'query'}. Expected: [...] Received: [...]" | 8 | 2 | 是，而且列出了期望和实际 |
+| B2 拼资料时缺 metadata 字段 | 手写 | KeyError `'page'` | 4 | 4 | 是 |
+| | LCEL | KeyError `'page'` | 16 | 4 | 是 |
+| B3 期望 JSON，模型回了文字 | 手写 | JSONDecodeError "Expecting value: line 1 column 1" | 5 | 2 | 否 |
+| | LCEL | OutputParserException "Invalid json output: 出差住宿标准因…" | 8 | 2 | 否，但附上了模型原文 |
+
+- LCEL 的调用栈是手写的 2-4 倍，多出来的都是框架帧（invoke → 线程池 → callback → coerce）。**属于本项目的帧数一样**，最深的那一帧都直接指到出错的行，所以只要从下往上找第一个 `src/` 帧，定位并不难
+- 报错信息上 LCEL 反而更友好：B1 列出了期望和实际收到的变量，B3 把模型原文放进了异常。手写版要自己写这些
+- 真正难调的是 bug 不报错的情况（第 4 周"百炼不校验工具协议"那一类），框架和手写都帮不上，只能靠可观测性
+
+### 5.2 astream_events
+
+03a 的 RAG 链跑一次产生 370 个事件：chain 开始 / 结束各 14 个（每个 `assign`、`RunnableLambda`、`RunnableBranch` 都算一个 chain）、chain_stream 281 个、chat_model_stream 53 个、retriever / prompt / parser 各一对。从事件时间算出：检索 0.08 s，模型 3.40 s。不改链就能得到每一步的耗时，这是框架相对手写最实在的收益之一；第 14 周会把这些事件接到追踪系统。
+
+### 5.3 Workflow vs Agent（第 4 周的办公工具，qwen4-35b-a3b，每题 2 次）
+
+| 问题 | 方式 | 完成 | 模型调用 | 平均 token |
+|---|---|---|---|---|
+| 小明的蓝牙耳机到哪了（符合写死的流程） | Workflow | 2/2 | 2 | 414 |
+| | Agent | 2/2 | 3 | 3687 |
+| 小明有几个订单、分别什么状态（要列表） | Workflow | 0/2 | 2 | 542 |
+| | Agent | 2/2 | 2 | 1898 |
+| 退款多久到账 + Bob 退款了没（要查知识库） | Workflow | 0/2 | 2 | 612 |
+| | Agent | 2/2 | 2 | 2058 |
+
+Workflow = LCEL 写死的"抽关键词 → search_orders → 取第一个订单查详情 → 回答"；Agent = 第 4 周的 `run_agent`。
+
+- **流程符合时，Workflow 便宜得多**：414 vs 3687 token，约 1/9。Agent 每一轮都要带上 4 个工具的说明和全部历史
+- **Workflow 第一题是"碰巧"对的**：关键词"蓝牙耳机"搜出 2 个订单（小明的和 Bob 的），流程取第一个，正好是小明的。换个数据顺序就会答成 Bob 的物流，而且不会报错。写死的流程不仅处理不了没想到的问题，在想到的问题上也可能悄悄出错
+- **流程不符时，Workflow 直接失败**：问"有几个订单"，它只查第一个，回答"我只能看到小明的一个订单"；问退款时效，流程里没有知识库这一步，只回答了 Bob 的订单
+- 这对应小记《Agent 技术演进》里的说法：Workflow 可预测，但上限是设计者想到的路径；Agent 灵活，但更贵、更难预测。LangGraph（第 13 周）的思路是由人画流程图，在需要判断的节点让模型决定
+
+### 5.4 LangChain 使用决策表（基于本周实测，只对 1.5.x）
+
+| 场景 | 建议 | 理由 |
+|---|---|---|
+| 调用模型、切换云端 / 本地模型 | 用（`ChatOpenAI` / `ChatOllama`） | 01a：接口统一、带 usage、开销 < 1 ms |
+| prompt 模板 | 用 `ChatPromptTemplate`，复杂逻辑用 jinja2 格式 | 02a：逐字一致；jinja2 有沙箱 |
+| 结构化输出 | 用 `with_structured_output`，但**每个模型单独测 method**，必要时自己 try | 02a：同一 method 在不同模型上 0/18 到 18/18；`include_raw` 接不住 json_schema 的校验错误 |
+| 线性的 RAG / 处理流水线 | 用 LCEL + 自定义 Retriever 包装自己的检索 | 03a：行为和手写完全一致，自带 batch 并发、callbacks、astream_events |
+| 项目特有的约束（embedding 模型检查、去重、增量同步） | 手写，包成 LangChain 接口 | 03a：langchain_chroma 不知道这些约束 |
+| 0.x 的一行式高层 API（`create_retrieval_chain`、各种 Memory） | 不用 | 1.0 已挪进 langchain-classic；它们只是几行 LCEL |
+| 对话记忆 | 现在自己维护 messages + `trim_messages`；Agent 场景等第 13 周用 LangGraph checkpointer | 04a：`RunnableWithMessageHistory` 已弃用；默认 token 估算对中文偏低一半 |
+| 需要模型动态决定步骤的任务 | Agent（第 4 周手写 / 第 12 周 `create_agent`） | 05a：Workflow 处理不了没设计的路径 |
+| 步骤固定、量大、要省钱 | Workflow（LCEL） | 05a：同一任务 token 约 1/9 |
+| 错误重试、fallback | 用框架的 `with_fallbacks` 时限定 `exceptions_to_handle` | 01a：默认任何异常都换模型 |
+
+替代方案（只列出，不动手）：LlamaIndex（偏 RAG：索引、检索、查询引擎），Haystack（偏生产级 pipeline），以及完全手写。
+
+### 5.5 检查题参考答案
+
+1. 信息本身 LCEL 更好懂（B1 列出了期望和实际的变量），但调用栈深 2-4 倍。深是因为每个组件都包在 `Runnable.invoke` 里，中间还有 config 传递、callback 管理、线程池（batch / RunnableParallel），这些帧都在栈里。定位方法：从栈底往上找第一个自己代码的帧。
+2. 能看到链里每个组件（chain、retriever、prompt、chat_model、parser）的开始、结束和流式分片事件，带名称、输入输出和时间。生产环境用事件 / callbacks：不用改业务代码，能统一发到追踪系统，开关方便；print 要改代码，格式不统一，也不会进监控。
+3. 写死的流程只查第一个订单，"有几个"需要列表而不是详情。要支持它，就得加一个"判断问的是单个还是列表"的分支——而判断本身又要靠模型或规则。改完之后还会有下一个没想到的问法（比如同时问订单和政策），这就是 Workflow 的上限。
+4. 可预测（每次走同样的步骤，容易测试和审计）、便宜（本周实测 token 约 1/9）、延迟稳定、出错范围可控（不会突然去调一个有副作用的工具）。大部分企业场景的问题类型是有限的，用 Workflow 覆盖主路径、少量开放问题交给 Agent 或人工，是常见做法。
+5. 参考答案（没有唯一答案）：模型调用、prompt 模板、结构化输出、线性的检索流水线用 LangChain（接口统一、可观测性好）；代码切分（第 6 周 AST）、调用图分析（第 10 周）、证据和置信度标注、embedding 一致性检查这些项目核心逻辑手写，包成 Retriever / Runnable 接入；"分析影响范围"这种步骤不固定的任务用 Agent / LangGraph，权限和审批（第 13、15 周）自己控制。理由：核心逻辑是作品集的价值所在，要看得懂、能替换；通用的样板代码交给框架。
