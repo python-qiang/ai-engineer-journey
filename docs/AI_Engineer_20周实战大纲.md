@@ -1515,13 +1515,21 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 外部材料：小记《Agent 技术演进》（ReAct → AutoGPT → Workflow → LangGraph"受控的自主" → Harness / 上下文工程）作为 §5 的背景，用本项目自己的代码对照（LCEL 链 = Workflow，`run_agent` = Agent）。
 
+**实际完成情况（2026-12-09）：** 6 个任务文件（01a / 02a / 03a / 04a / 05a / 05b），结果见 `src/week09_langchain/docs/notes.md`。新增 `framework/lc.py`（`chat_model()`：百炼 / Ollama / 免费模型 with_fallbacks）。
+- 01a：LCEL 和 Runnable 协议；batch 默认并发；with_fallbacks 默认对任何异常都换模型；框架开销约 0.7 ms / 次
+- 02a：intent v2 模板迁移到 ChatPromptTemplate（f-string / jinja2 两版，12/12 逐字一致）；结构化输出 4 种写法 × 3 个模型：deepseek 在 json_schema 下 0-1/18、function_calling 和 PydanticOutputParser 下 18/18（约束进了 prompt 就遵守）；1.5B 不发 tool call，function_calling 0/18；`include_raw` 接不住 json_schema 的校验异常
+- 03a：`StoreRetriever` 包装 ChromaVectorStore，LCEL 版 RAG 和手写版在 36 题上检索和 prompt 完全一致；langchain_chroma 的 score 是距离；callbacks
+- 04a：`trim_messages` 重做滑动窗口；截断后模型会断言"你没说过"；LangChain 默认 token 估算对中文只有实际的 42%；读 SummarizationMiddleware 源码对照第 2 周 Session
+- 05a：同一 bug 的调用栈 LCEL 深 2-4 倍但定位一样容易；astream_events；Workflow vs Agent（流程内 token 约 1/9，流程外 0/2）；决策表
+- 05b：DSPy Signature / Module / Metric / Optimizer 重做意图分类；强模型全部到顶测不出差别；1.5B 上 Bootstrap 追平手挑示例，随机示例比零样本更差
+
 #### 本周验收标准
 
-- [ ]  掌握 LCEL 管道语法，能流畅地串联组件
-- [ ]  用 LangChain 重构了前 8 周的 RAG 系统
-- [ ]  理解 LangChain 各核心抽象与你手写代码的对应关系
-- [ ]  产出 LangChain 使用决策表
-- [ ]  能在 LangChain 和手写之间做出合理选择
+- [x]  掌握 LCEL 管道语法，能流畅地串联组件
+- [x]  用 LangChain 重构了前 8 周的 RAG 系统
+- [x]  理解 LangChain 各核心抽象与你手写代码的对应关系
+- [x]  产出 LangChain 使用决策表
+- [x]  能在 LangChain 和手写之间做出合理选择
 
 ---
 

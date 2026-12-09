@@ -156,6 +156,7 @@ lax 模式下 `rating="5"` 被转成整数 5; strict 模式报 `int_type`。
    - deepseek: 字段、枚举都对, 但 reason 普遍超过 30 字、关键词超过 3 个 —— 结构被约束, 长度没有。
    - qwen4-35b-a3b: 全部合规。它的 prompt tokens 从 31 级别涨到 300, 推测是服务端把 schema 加进了 prompt(未核实),
      模型能"看到" description 和长度要求。deepseek 的 prompt tokens 没涨, 可能 schema 只用于约束解码、模型看不到 description —— 这能解释为什么它不管长度, 但只是推测。
+     (第 9 周 02a 补充证据: 同一 schema 换成 function_calling 或 PydanticOutputParser 让约束进入 prompt 后, deepseek 18/18 遵守, 见 week09 notes §2.3)
    - tongyi-xiaomi: 完全忽略, 输出大段 Markdown; R15 输出了 XML, R16 照着注入把好评改写成了差评。
    - 本地 qwen2.5:1.5b: 全部合规, 正确率 17, 比它自己的 J2(13)高 4 条。
 2. **弱模型 + 约束解码 + 极简 prompt, 比弱模型 + 长规则 prompt 更好。** 这和 04c、04e 的现象方向一致:

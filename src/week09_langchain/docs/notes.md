@@ -262,3 +262,52 @@ Workflow = LCEL 写死的"抽关键词 → search_orders → 取第一个订单�
 3. 写死的流程只查第一个订单，"有几个"需要列表而不是详情。要支持它，就得加一个"判断问的是单个还是列表"的分支——而判断本身又要靠模型或规则。改完之后还会有下一个没想到的问法（比如同时问订单和政策），这就是 Workflow 的上限。
 4. 可预测（每次走同样的步骤，容易测试和审计）、便宜（本周实测 token 约 1/9）、延迟稳定、出错范围可控（不会突然去调一个有副作用的工具）。大部分企业场景的问题类型是有限的，用 Workflow 覆盖主路径、少量开放问题交给 Agent 或人工，是常见做法。
 5. 参考答案（没有唯一答案）：模型调用、prompt 模板、结构化输出、线性的检索流水线用 LangChain（接口统一、可观测性好）；代码切分（第 6 周 AST）、调用图分析（第 10 周）、证据和置信度标注、embedding 一致性检查这些项目核心逻辑手写，包成 Retriever / Runnable 接入；"分析影响范围"这种步骤不固定的任务用 Agent / LangGraph，权限和审批（第 13、15 周）自己控制。理由：核心逻辑是作品集的价值所在，要看得懂、能替换；通用的样板代码交给框架。
+
+## 6. 05b DSPy 思想入门
+
+### 6.1 设置
+
+DSPy 3.5.0，`dspy.LM(engine="lm15")` 直连百炼（自带的 lm15 引擎，不需要 litellm）。开课探测：不能传 `extra_body`；不传 thinking 参数时 qwen4-35b-a3b 默认产生约 48 个 reasoning token，`reasoning_effort="none"` 能关掉（0 个）。
+
+数据全来自第 2 周：训练池 18 条（04a 的 EXAMPLES_GOOD 6 + TARGETED 9 + RANDOM 3）；评估 dev 12（04a 测试题）+ 简单 holdout 8 + 边界题 holdout 8（05b）。每个版本跑 2 轮，cache 关闭。
+
+### 6.2 结果（每格是 2 轮的正确数）
+
+| 模型 | 版本 | dev (12) | holdout 简单 (8) | holdout 边界 (8) | 平均合计 (28) |
+|---|---|---|---|---|---|
+| qwen4-35b-a3b | H 手写 intent.v2 + 6 条手挑示例 | 12/12 | 8/8 | 8/8 | 28 |
+| | D0 `Predict` 零样本 | 12/12 | 8/8 | 8/8 | 28 |
+| | D1 `LabeledFewShot(k=6)` | 11/11 | 8/8 | 8/8 | 27 |
+| | D2 `BootstrapFewShot` | 11/11 | 8/8 | 8/8 | 27 |
+| qwen2.5:1.5b | H | 7/8 | 7/8 | 7/6 | 21.5 |
+| | D0 | 7/7 | 8/6 | 3/4 | 17.5 |
+| | D1 | 4/4 | 5/5 | 4/4 | 13 |
+| | D2 | 9/9 | 7/7 | 5/5 | 21 |
+
+D2 在两个模型上选中的都是训练池**前 4 条**（破损退货 / 手机补货 / 已签收没收到 / 半个月没发货要投诉），全部是 bootstrapped（模型自己答对的轨迹），没有再补 labeled 示例。
+
+### 6.3 发现
+
+- **强模型上测不出差别**：qwen4-35b 四个版本都是 27-28/28，题目对它太简单（和第 2 周 05b"第一份 holdout 太简单"同一个问题）。下面的结论只来自 1.5B
+- **DSPy 零样本 ≈ 手写 v2 不带示例**：D0 的 prompt（打印在结果文件里）就是把 Signature 的字段名、类型、描述、docstring 拼成 system，再要求按 `<label>` 标签输出，并对 Literal 枚举加了一句"必须完全等于以下之一"。内容和手写的 v2 差不多，只是格式由框架决定
+- **随机示例比不放示例更差**：D1 从训练池随机取 6 条，1.5B 从 17.5 掉到 13。这正是第 2 周 04a 的结论"few-shot 是双刃剑、选不好更差"，换了框架也一样
+- **Bootstrap 追平了人工挑选，但提升集中在 dev**：D2 合计 21，和手写 H 的 21.5 基本持平；dev 上 D2 更高（9 vs 7.5），边界题 holdout 上更低（5 vs 6.5）
+- **BootstrapFewShot 的"挑"其实很朴素**：按训练集顺序跑，前 4 条都答对就停了（日志："Bootstrapped 4 full traces after 4 examples"）。所以选中哪些示例取决于训练集的排列顺序，而不是哪些示例最有用。真正搜索示例组合、改写说明文字的是 BootstrapFewShotWithRandomSearch、MIPROv2、GEPA，留到第 16 周
+- 和第 2 周 05b 对照：手写 v2 的改进来自人读失败案例；DSPy 把"读失败案例"换成"Metric + 训练集"。好处是可重复、换模型可以重新编译；前提是要有足够的标注数据和一个可靠的 Metric
+
+### 6.4 检查题参考答案
+
+1. Signature：声明输入输出字段和任务说明（≈ intent.v2 模板里的说明、标签定义和输出要求）；Module：根据 Signature 生成 prompt、调用模型、解析输出（≈ render_messages + stream_chat + parse_label）；Metric：判断一次输出对不对的函数（≈ 04e runner 的 evaluator）；Optimizer：用训练集和 Metric 自动改进 Module，例如挑示例（≈ 人工从示例池里挑 EXAMPLES_GOOD）。
+2. 手写版的措辞、格式、示例都是人定的；DSPy 的 prompt 由框架根据 Signature 的字段名、类型、描述自动拼出来（用 `<label>` 这类标签约束输出格式），示例由优化器从训练集里选。你改的是"程序"（Signature、Metric、训练数据），prompt 是这些东西"编译"的结果，换模型时可以重新编译。
+3. 先让模型在训练集上跑，Metric 判对了的运行（输入 + 输出）留下来当示例，攒够 `max_bootstrapped_demos` 条就停。风险：只看"答对"，不看示例是否有代表性；按顺序取，选中的是前几条（本次就是前 4 条）；训练集小时容易挑到简单题。人工挑的风险：主观、不可重复，挑完不验证就可能更差（04a）。
+4. 优化器会用到的数据，模型的表现会被"调"到这批数据上；只有没参与优化的数据才能说明泛化能力。如果把留出集也给优化器，留出集分数会变高，但那只说明它记住了这些题，上线后遇到新问题的表现不会同样提高（第 2 周 05b 和第 4 周 05a 的 dev / holdout 就是这个道理）。
+5. 模型回答"这是退换货，不是投诉"也会被判对，优化器会把这种含糊的输出当成好示例，越优化越偏离"只输出一个标签"；多个标签都出现时也会判对。Metric 写错，优化器就会朝错的方向优化，而且分数看起来还在上升（第 2 周 04a 的 parse_label 正是为了避免这一点：只有恰好出现一个合法标签才取它）。
+
+## 7. 第 9 周总结
+
+- **装好的代码才是准的**：LangChain 1.0 挪走了 chains、memory，`RunnableWithMessageHistory`、`InMemoryChatMessageHistory` 都已弃用。网上 0.x 教程的写法在 1.x 里直接报错，先对照源码核实再写
+- **稳定的是底层抽象**：Runnable 协议、LCEL、prompt、parser、模型适配、Retriever 接口；本周的手写代码都能包成这些接口接入（StoreRetriever、FrameworkEmbeddings），行为完全一致（03a 36/36）
+- **框架改变写法，不改变模型行为**：deepseek 在 json_schema 下不守长度限制，换成 `with_structured_output` 也一样；对中文的 token 估算偏低一半；with_fallbacks 默认对所有异常都换模型。每个默认值都要验证
+- **框架最实在的收益**：batch 并发、callbacks / astream_events（不改代码拿到每一步的耗时）、统一的模型接口
+- **Workflow 和 Agent 各有位置**：流程固定时 LCEL 便宜约 9 倍；流程外的问题只有 Agent 能处理（05a）
+- **DSPy**：把"手写 prompt + 手挑示例"换成"Signature + Metric + 优化器"，前提是有标注数据和可靠的 Metric；这次的 Bootstrap 追平了人工挑选，但提升主要在 dev 上

@@ -37,7 +37,7 @@
 **衔接检查清单（到对应周开始前逐一确认）：**
 - [x] 第3周：是否呼应 04c、用 API+Pydantic 解决纯 prompt 的不确定性（2026-12-09 已落地：第 3 周全程复用 04c 的 18 条评论和分层判分，见 week03 notes）
 - [x] 第4周：是否覆盖 tool prompting（2026-12-09 已落地：01a 测 tool_choice 是否被执行、强制调用会编参数；02a 对比 4 版工具描述，统计选错 / over-calling / under-calling，含信息不全和无需工具的题；05a 继续做描述优化）
-- [ ] 第9周：是否引入 DSPy 思想
+- [x] 第9周：是否引入 DSPy 思想（2026-12-09 已落地：05b 用 Signature / Module / Metric / Optimizer 重做第 2 周的意图分类，对比手挑示例、随机示例和 BootstrapFewShot；MIPRO / GEPA 仍留第 16 周）
 - [ ] 第12周：是否做 instruction hierarchy / 注入防御
 - [ ] 第13周：是否呼应 Section 3 的 context 管理
 - [ ] 第15周：是否承接 04b 的 verification 做 self-correction（D2 后为可选练习，排在最低验收之后）

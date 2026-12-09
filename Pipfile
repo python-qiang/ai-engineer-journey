@@ -21,6 +21,7 @@ langchain-openai = "==1.8.8"
 langchain-ollama = "==1.2.0"
 langchain-chroma = "==1.2.0"
 langchain = "==1.5.3"
+dspy = "==3.5.0"
 
 [dev-packages]
 playwright = "==1.65.3"
