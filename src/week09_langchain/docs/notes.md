@@ -107,3 +107,41 @@ with_fallbacks：不存在的模型抛 `OpenAIModelNotFoundError`（404），包
 3. json_schema：请求里带 `response_format={"type": "json_schema", ...}`，由服务端约束解码；function_calling：把 schema 包成一个工具放进 `tools`，让模型"调用"它，参数就是结果。两者给模型看的内容不同（实测 deepseek 一个 30 token、一个 427 token），模型的支持程度也不同，所以结果可能完全不同。
 4. 取决于模型听不听 prompt 里的格式说明，以及解析器能不能容忍小毛病（围栏、前后多余文字）。选它的场景：模型或网关不支持 json_schema / tools；需要在同一个回答里混合自然语言和结构化数据；想让模型明确看到所有约束（像 deepseek 这种 json_schema 下看不到 description 的情况）。
 5. 不能直接解决：`with_structured_output(method="json_schema")` 发的是和第 3 周一样的请求，实测 1/18。换成 function_calling 或 PydanticOutputParser（让约束进 prompt）在 deepseek 上可以；或者保留 json_schema、用第 3 周的反馈重试。封装库改变的是写法，不改变模型行为。
+
+## 3. 03a 用 LCEL 重写第 8 周的 RAG
+
+### 3.1 实现
+
+- `StoreRetriever(BaseRetriever)`：包装第 7 周的 `ChromaVectorStore`，保留 rag_query 的"多取 2k 条再去重取 k 条"；相似度放进 `Document.metadata["score"]`
+- 链：`RunnablePassthrough.assign(docs=retriever).assign(message=RunnableBranch(没文档 → None, 生成)).assign(answer=...)`，输入 `{"question"}`，输出里同时有 docs（来源）、message（usage）、answer
+- 拼资料复用 `framework/rag.py` 的 `build_context`（Document 转回 SearchResult），prompt 复用 `PROMPTS["strict"]`
+
+### 3.2 结果（embedding qwen3-vl-embedding，23 个 chunk，生成 qwen4-35b-a3b，k=5，单次运行）
+
+| 指标 | 结果 |
+|---|---|
+| 检索到的 chunk id 和顺序完全相同 | 36/36 |
+| prompt tokens 完全相同 | 36/36 |
+| answer_correct：手写 / LCEL | 35/36 / 34/36 |
+
+两处差异都不是链的问题：
+- q01 手写版答"三个工作日"、LCEL 版答"3 个工作日"，判分器按"三个工作日"字面匹配，判错了后者——第 8 周的关键词判分对数字写法敏感
+- q08（多跳：8000 元找谁审批 → 研发部总监是谁）两版都只答到"部门总监"，说不出名字。第 8 周用 qwen3.7-text-embedding-flash 在 k=5 时能答对；换成 qwen3-vl-embedding 后第二跳的文档没被召回（推测，本周没重查检索排名）
+
+langchain_chroma.Chroma 打开同一个 collection：
+- 不去重时 top-5 和 ChromaVectorStore 10/10 一致
+- `similarity_search_with_score` 返回的是**距离**（0.166、0.235，越小越近），`similarity_search_with_relevance_scores` 才是相似度（0.834，和我们的 score 一样）。同一个类两个方法分数方向相反，设阈值前先确认是哪个
+- `as_retriever(search_kwargs={"filter": {"year": 2024}})` 能用 metadata 过滤
+- 换成本地 embeddinggemma（768 维）去查 2560 维的 collection：Chroma 报维度不匹配。但这只是**维度**检查；两个维度相同的不同模型混用不会报错，只会返回没有意义的结果（第 5 周 05c e5）。ChromaVectorStore 把模型名写进 collection metadata 并在打开时比对，langchain_chroma 不知道这条约束
+
+callbacks（`config={"callbacks": [handler]}`）：不改链就能拿到检索结果、prompt 长度、usage。这是第 14 周可观测性的雏形。
+
+代码量：手写 `rag_query + build_context` 29 行（另有 stream_chat），LCEL 版 `StoreRetriever + to_results + build_lcel_rag` 25 行（还复用了 build_context）。**行数没省多少**——原大纲"应该只需要 20 行"的前提是用 `create_retrieval_chain` 和 LangChain 自带的向量库类，而那样会丢掉去重、模型检查和第 8 周调好的 prompt 格式。
+
+### 3.4 检查题参考答案
+
+1. 它是 RunnableParallel：同一个输入（问题字符串）同时送进两个分支，一个检索并格式化成资料，一个原样传过去，合成 `{"context", "question"}` 交给 prompt。去掉 question，prompt 模板缺变量，抛 KeyError。
+2. `prompt | model | parser` 每一步只把自己的输出交给下一步，检索结果在 prompt 那一步就被消耗掉了，最后只剩字符串。本任务用 `RunnablePassthrough.assign` 往 dict 里逐个加字段（docs → message → answer），原来的字段一直保留到输出。
+3. embedding 模型和维度一致性检查（只剩 Chroma 自带的维度检查，同维度不同模型不会报错）；collection 名里带模型名、换模型自动建新索引；按文件哈希的增量同步；去重。这些都是项目自己的约束，通用的类不会知道。
+4. 不一样。`similarity_search_with_score` 返回 cosine 距离（越小越相似），ChromaVectorStore 的 score 是 1 - 距离（越大越相似）。`similarity_search_with_relevance_scores` 和我们的一样。设阈值时如果拿错了方法，"大于 0.7"会变成过滤掉最相关的结果。
+5. RunnableLambda(print) 要改链的结构，而且只能看到链传给它的那个值；callbacks 不改链，挂在调用时的 config 上，能收到每个组件（retriever、模型、parser）的开始 / 结束事件和元数据（usage、耗时），换一个 handler 就能把日志换成发到追踪系统。可观测性要求"不改业务代码就能开关"，所以用 callbacks。
