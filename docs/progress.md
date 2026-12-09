@@ -10,7 +10,6 @@
 - Week 4 全部完成（2026-12-09）：01a-05a，结论和本周总结见 week04 notes（§6 是总结）；新增 `stream_chat` 的 `tools` /
   `tool_choice` / `parallel_tool_calls` / `tool_calls`（流式分片按 index 拼接）、`framework/tools.py`（`check_tool_protocol`、
   `tool_schema`、`ToolRegistry`）、`framework/agent.py`（`run_agent`），experiment runner 支持 tools
-- **本会话 `git push` 被权限规则拒绝**，Week 4 的提交（`0f90796` 起）只在本地，需要用户自己 push
 - Week 3 全部完成（2026-12-09）：01a-05a，结论见 week03 notes；`framework/structured.py`（strict schema、extract、
   extract_with_retry）和 `stream_chat` 的 `response_format` 参数是本周新增
 - Week 2 全部完成（2026-12-09）：04c-05b 的结论见 week02 notes §14-18
@@ -35,7 +34,6 @@
 
 ## 用户自己的待办（不阻塞教练推进）
 
-- `git push`：本会话 push 被权限规则拒绝，Week 4 的提交在本地
 - 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a 都还没答）
 - 重写 4 个核心函数：余弦、hit@k/MRR、`recursive_split`、`build_context`（见 `self_study_guide.md`）
 - 确认百炼控制台"只用免费额度 / 用完即停"仍然开启
