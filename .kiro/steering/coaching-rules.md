@@ -27,6 +27,9 @@
    - 分流内容在本周落地后, 回到该 md 标记"已落地"并简述实际做法
    - 同时查 `devenv_temp/references/INDEX.md`(本地, 不入库), 看该周有没有未读材料;
      读完更新状态和去向。外部材料只当线索, 吸收时用自己的实验验证, 原文不进仓库
+   - **每开一个任务文件前**, 先跑 `python tools/yuque/sync_quick_notes.py`: 把语雀小记全部下载到
+     `devenv_temp/references/quick_notes/`, 核对后移到语雀回收站(用户 2026-12-09 长期授权, 不用再问)。
+     新小记按 INDEX.md 的规则登记归类; 和当前任务相关的当场读并吸收
 
 5. **参考, 不照搬(重要心态):**
    - 过往的规划和 `cross_week_deferrals.md` 是**高价值参考**, 不是照搬清单
