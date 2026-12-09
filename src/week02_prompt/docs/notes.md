@@ -1043,3 +1043,42 @@ qwen2.5:1.5b, 04c 的 18 条评论, 每个版本 3 轮(两次运行合计看到�
    结果只回升约 1 条, 说明字段数不是主要原因。
 5. 把 C2s 的规则原样挪进 user 消息、不用 system prompt(只改"规则放在哪"这一个因素);
    如果它回到 C1 的水平, 就是"有 system prompt"导致的。也可以反过来, 给 C1 加一段只写"你是情感分析器"的 system prompt。
+
+---
+
+## 17. 05a 用 Jinja2 把 prompt 写成模板(2026-12-09)
+
+### 17.1 做了什么
+
+- `framework/prompts.py`: 模板放在 `src/prompts/<类别>/<名字>.v<版本>.j2`; `render()` 渲染成文本,
+  `render_messages()` 按 `[[system]]` / `[[user]]` / `[[assistant]]` 分隔行切成 messages 数组
+- `intent.v1.j2`: 04a 的 zero-shot 意图分类, 标签列表可传入, 有 context 才渲染 `<context>` 块
+- `intent.v2.j2`: 加标签定义和一条多意图规则, few-shot 示例按需展开成多轮 user/assistant
+- 依赖: `jinja2==3.1.6`(pipenv 安装, 固定版本)
+
+### 17.2 几个容易踩的坑(都在 demo 和测试里验证过)
+
+1. **默认的未定义变量是空字符串。** 不开 StrictUndefined 时漏传 `text`, prompt 里"客户消息："后面是空的,
+   模型照样会回一个标签, 程序不报错。开了之后直接 `UndefinedError: 'text' is undefined`。
+2. **StrictUndefined 下 `{% if context %}` 也会报错**, 可选变量要写 `{% if context is defined and context %}`。
+3. **不开 trim_blocks / lstrip_blocks, `{% %}` 所在的行会留下空行。** 测试里专门检查了渲染结果没有空行。
+4. **用户输入只能当变量, 不能当模板。** 客户消息 `这个多少钱 {{ 7 * 7 }}` 作为变量传入时原样保留;
+   `Template(user_text).render()` 会算出 `49` —— 能算乘法就能访问更危险的对象,
+   这类漏洞叫 SSTI(server-side template injection, 服务端模板注入)。
+
+### 17.3 排版和前面的结论保持一致
+
+- 标签定义、规则、few-shot 都是静态内容, 放在前面; context 和客户消息是动态内容, 放在最后一条 user 消息里(04d)
+- context 用 `<context>` 标签包起来, 和客户消息分开(04c)
+
+### 17.4 检查题参考答案(05a 文末)
+
+1. 渲染出一个缺了关键信息的 prompt, 模型仍然给出一个看起来正常的回答, 程序不报错, 问题只能等到效果变差才被发现。
+   报错是立刻、明确地失败, 修起来最便宜。
+2. StrictUndefined 下, 对未定义变量做任何操作(包括判断真假)都会报错; `is defined` 是专门检查"有没有定义"的测试, 不会触发报错。
+3. 多轮消息让示例和真实请求的格式完全一样(模型看到的就是"用户问 → 助手答"), 对弱模型更容易模仿, 也不会把示例误当成规则;
+   写在 system 里更短、结构简单, 适合示例很多或只是想说明格式的情况。两种都是静态内容, 都应该放在动态内容之前。
+4. Jinja2 只解析模板本身, 变量的值是作为普通字符串插进去的, 不会再被解析一次。把用户输入当作模板源码渲染
+   (`Template(user_text)`)才会执行它, 后果是用户可以在服务端执行表达式, 读取配置甚至执行代码。
+5. context(如订单状态)每次请求都不同, 是动态内容; 放进 system 开头会让整个前缀无法缓存(04d)。
+   放在 user 消息里、客户消息之前, 模型先读到背景再读到问题。

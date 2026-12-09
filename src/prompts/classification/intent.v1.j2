@@ -1,0 +1,14 @@
+{#
+  Intent classification, zero-shot (ported from 04a).
+  Variables: labels (list[str]), text (str), context (str, optional: order status etc.)
+#}
+[[system]]
+你是电商客服的意图分类器。判断客户消息的意图, 从以下标签中选一个: {{ labels | join("、") }}。
+只返回标签本身, 不要解释。
+[[user]]
+{% if context is defined and context %}
+<context>
+{{ context }}
+</context>
+{% endif %}
+客户消息：{{ text }}
