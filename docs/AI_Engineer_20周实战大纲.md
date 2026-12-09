@@ -430,6 +430,9 @@
   - 支持多个 prompt 版本 A/B 对比
   - 输出: accuracy / latency / tokens / cost
   - 把前面 04a-04c 的重复实验逻辑抽进来, 体会"为什么需要抽象"
+  - 实际完成(2026-12-09): `framework/experiment.py`(Variant / run_experiment / summarize / print_report / save,
+    支持 repeats 和三态判分); 用它在 qwen2.5:1.5b 上把 04c 重复 3 轮并加对照组 C2s。
+    结论: C1 优于 C2 是真实差距, 但字段数和任务说明位置都不是主要原因。详见 week02 notes §16
 ```
 
 **明确不做（分流到后续周次）：** Pydantic/JSON Schema/Structured Outputs API（第3周）、Tool prompting（第4周）、DSPy/GEPA/Meta-prompting（第9周+）、完整 Evaluation 框架/LLM-as-Judge/Ragas（第16周）、Prompt Injection 深入（第12/15周）。
@@ -459,12 +462,12 @@
 
 #### 本周验收标准
 
-- [ ]  能手写一个支持多轮对话的命令行聊天程序
-- [ ]  实现了至少两种上下文窗口管理策略
-- [ ]  掌握 Reasoning Control（think 开关/budget/verification/何时不推理）并有对比实验数据
-- [ ]  能用纯 prompt 控制输出格式, 理解其概率性局限
-- [ ]  完成 Prompt Cache 排版实验, 观测到缓存命中
-- [ ]  写出 Mini Experiment Runner, 能用数据对比 prompt 版本
+- [x]  能手写一个支持多轮对话的命令行聊天程序
+- [x]  实现了至少两种上下文窗口管理策略
+- [x]  掌握 Reasoning Control（think 开关/budget/verification/何时不推理）并有对比实验数据
+- [x]  能用纯 prompt 控制输出格式, 理解其概率性局限
+- [x]  完成 Prompt Cache 排版实验, 观测到缓存命中
+- [x]  写出 Mini Experiment Runner, 能用数据对比 prompt 版本
 - [ ]  建立了自己的 Prompt 模板库（至少 5 个模板）
 - [ ]  每次 API 调用都能看到 Token 消耗和费用
 
