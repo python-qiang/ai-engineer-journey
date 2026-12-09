@@ -811,6 +811,10 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 工具返回的内容同样不可信（可能被注入指令，即 indirect prompt injection 间接提示注入），本周只在 notes 里记一个例子，防护留到第 12/15 周。
 
+**实际完成情况（进行中）：** 结果见 `src/week04_function_calling/docs/notes.md`。
+- 01a：Part A 手动握手；Part B tool_choice × 8 个模型（tongyi-xiaomi 和本地 1.5B 不执行 tool_choice，强制调用时 5 个模型都编了参数）；Part C 百炼对 3 种协议错误都不报错，`check_tool_protocol` 都能查出
+- 02a：§2 的练习改成 4 个容易混淆的办公工具（`office_tools.py`）+ 24 题（5 类）× 4 版描述 × 4 个模型。强模型上 bare 版的失败几乎全在参数（无 enum 时填中文状态），边界句子在这份题上测不出作用；schema 写了 maximum 50 仍有模型填 100；本地 1.5B 主要是嘴上说查、实际不调
+
 #### 本周验收标准
 
 - [ ]  能完整画出 Function Calling 的时序图并解释每一步

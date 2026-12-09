@@ -5,11 +5,12 @@
 
 ## 当前位置
 
-**Week 4 Section 2（工具描述的 JSON Schema），未开始**
+**Week 4 Section 3（手写工具调度器），未开始**
 
 - Week 4 进行中：开课复审写进大纲（7 个免费模型 + 本地的工具调用探测）；`stream_chat` 新增 `tools` / `tool_choice` /
-  `parallel_tool_calls` / `tool_calls`（流式分片按 index 拼接）；`framework/tools.py` 的 `check_tool_protocol`；
-  01a 完成，结论见 week04 notes §0-1
+  `parallel_tool_calls` / `tool_calls`（流式分片按 index 拼接）；`framework/tools.py` 的 `check_tool_protocol`、`tool_schema`；
+  experiment runner 支持 tools；01a、02a 完成，结论见 week04 notes §0-2
+- **本会话 `git push` 被权限规则拒绝**，01a 起的提交只在本地，需要用户自己 push
 - Week 3 全部完成（2026-12-09）：01a-05a，结论见 week03 notes；`framework/structured.py`（strict schema、extract、
   extract_with_retry）和 `stream_chat` 的 `response_format` 参数是本周新增
 - Week 2 全部完成（2026-12-09）：04c-05b 的结论见 week02 notes §14-18
@@ -18,8 +19,7 @@
 
 ## 下一步
 
-1. 02a 工具 schema 与描述质量（tool prompting：选对工具 / 过度调用 / 漏调用，含无需工具和歧义题）
-2. 03a 注册表 + dispatcher：按失败类型处理错误（参数 / 业务 / 临时 / 有副作用），工具参数校验复用 `framework/structured.py`
+1. 03a 注册表 + dispatcher：按失败类型处理错误（参数 / 业务 / 临时 / 有副作用），工具参数校验复用 `framework/structured.py`
 3. 04a Agent 循环；05a 5 个工具的选择准确率与描述优化
 4. 可选：04e 留的消融实验；05a 留的两个未验证原因（弱模型复制上一次输出 / 读不懂英文错误信息）
 

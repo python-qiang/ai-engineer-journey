@@ -7,6 +7,7 @@ per-variant metrics. Deliberately small: no caching, no parallelism, no plugins.
     evaluator(content, item) -> dict
         must contain "correct": True / False / None (None = invalid, cannot judge);
         any other bool values (e.g. "strict_json") are reported as rates.
+    Variants with `tools` (week 4) call evaluator(content, item, tool_calls) instead, and records keep tool_calls.
 """
 
 import json
@@ -30,21 +31,29 @@ class Variant:
     url: str = beijing_openai_base_http_api_url
     enable_thinking: bool = False
     response_format: dict | None = None
+    tools: list[dict] | None = None
+    tool_choice: str | dict | None = None
 
 
 def _call(variant, item, evaluator):
     record = {"variant": variant.name, "model": variant.model, "content": None, "prompt_tokens": None,
               "completion_tokens": None, "error": None, "metrics": {}}
     start = time.time()
+    tool_calls = [] if variant.tools else None
     try:
         content, usage, _ = stream_chat(variant.build_messages(item), model=variant.model, url=variant.url,
                                         enable_thinking=variant.enable_thinking, print_content=False,
-                                        response_format=variant.response_format)
+                                        response_format=variant.response_format, tools=variant.tools,
+                                        tool_choice=variant.tool_choice, tool_calls=tool_calls)
         record["content"] = content
         if usage:
             record["prompt_tokens"] = usage.get("prompt_tokens")
             record["completion_tokens"] = usage.get("completion_tokens")
-        record["metrics"] = evaluator(content, item)
+        if tool_calls is None:
+            record["metrics"] = evaluator(content, item)
+        else:
+            record["tool_calls"] = tool_calls
+            record["metrics"] = evaluator(content, item, tool_calls)
     except (RuntimeError, httpx.HTTPError) as e:
         record["error"] = f"{type(e).__name__}: {str(e)[:200]}"
     record["latency"] = time.time() - start
