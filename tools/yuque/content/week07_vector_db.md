@@ -29,3 +29,11 @@
 
 在 collection 上建 vector 类型搜索索引(字段路径、维度、相似度), 查询用 `$vectorSearch`(queryVector、limit、numCandidates、filter)。
 好处是业务数据和向量在同一个库里。自建(非 Atlas)版本是否支持、需要什么组件, 用之前要查最新文档。
+
+## 5. 怎么查看本地的 Chroma 库
+
+- 安装: `pipenv install chromadb==1.5.9`, 嵌入式运行(跟着 Python 程序一起跑, 不用启动服务), 数据在项目 `.cache/chroma/`(`chroma.sqlite3` 存文本和 metadata, UUID 文件夹存 HNSW 索引)
+- 终端: Python 里 `chromadb.PersistentClient(path='.cache/chroma')` -> `list_collections()` / `peek()` / `get(where=...)`; 自带 `chroma browse <collection> --path .cache/chroma` 终端浏览界面; `chroma run --path .cache/chroma --port 8000` 启动服务器(只监听本机、无认证, 不要对外开放)
+- VS Code: 没有确认可用的官方插件; 用 `.py` 或 Jupyter Notebook 跑上面的代码(解释器选 `.venv/bin/python`), 或用 SQLite 查看插件只读打开 `chroma.sqlite3`
+- 注意: 服务器开着时不要用 PersistentClient 同时写; collection 名带模型后缀, 换 embedding 模型会自动建新库
+- 完整命令见代码仓库 week07 notes §4

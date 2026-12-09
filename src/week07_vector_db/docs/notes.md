@@ -55,3 +55,38 @@
 - 好处: 业务数据和向量放在同一个库里, 不用额外维护向量库; metadata 过滤直接用 MongoDB 的查询能力
 - 自建(非 Atlas)的 MongoDB 是否支持向量检索、需要什么版本和组件, 我不确定, 需要确认
 - 对我们的代码: 只需要实现一个新的 VectorStore 子类(见上面第 6 题)
+
+## 4. 怎么查看本地的 Chroma 库(2026-12-08)
+
+- **安装方式**: `pipenv install chromadb==1.5.9`, 装在项目 `.venv/` 里; **嵌入式**(embedded: 数据库跟着 Python 程序一起运行, 不需要启动服务, 类似 SQLite)
+- **数据位置**: `.cache/chroma/`(git 忽略, 可删, 会自动重建)。`chroma.sqlite3` 存文本和 metadata(元数据: 出处信息); 每个 collection 一个 UUID 文件夹, 存 HNSW 向量索引
+- **collection 命名**: 默认模型改成 qwen3-vl-embedding 后, collection 名会带上模型名(`sample_docs__qwen3-vl-embedding`); 不带后缀的 `sample_docs` / `sample_docs_120` / `sample_docs_480` / `naive_pipeline` 是第 7-8 周用收费模型 qwen3.7-text-embedding-flash 建的, 删掉后重跑老实验会再花钱
+
+**终端**(进入项目目录, direnv 自动激活 .venv):
+
+```bash
+# 1. Python 直接看(已验证)
+python -c "
+import chromadb
+c = chromadb.PersistentClient(path='.cache/chroma')
+for col in c.list_collections():
+    print(col.name, col.count(), col.metadata)
+col = c.get_collection('sample_docs__qwen3-vl-embedding')
+print(col.peek(2)['documents'])
+print(col.get(where={'format': 'xlsx'})['documents'])
+"
+# 相似度查询用项目封装(会自动用同一个模型算查询向量)
+python -c "
+from framework.vector_store import ChromaVectorStore
+for r in ChromaVectorStore('sample_docs').search('婚假有几天', k=3):
+    print(round(r.score, 3), r.chunk.metadata['source'], r.chunk.text[:40])
+"
+# 2. 自带的终端浏览界面(命令和参数已确认存在, 界面未实际打开过)
+chroma browse sample_docs__qwen3-vl-embedding --path .cache/chroma
+# 3. 启动成服务器(别的程序要通过网络访问时才用); 默认只监听 localhost、没有认证, 不要改成 0.0.0.0
+chroma run --path .cache/chroma --port 8000
+```
+
+服务器开着时, 不要再用 `PersistentClient` 同时写同一个目录(两个进程同时写有损坏风险)。
+
+**VS Code**: 没有找到能确认可用的官方 Chroma 插件。做法: 把上面的 Python 代码放进 `.py` 或 Jupyter Notebook(`.ipynb`), 解释器选 `.venv/bin/python`; 或者用 SQLite 查看插件**只读**打开 `chroma.sqlite3` 看文本和 metadata(看不到向量, 不要改这个文件)。
