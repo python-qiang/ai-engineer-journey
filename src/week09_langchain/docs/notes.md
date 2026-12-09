@@ -145,3 +145,56 @@ callbacks（`config={"callbacks": [handler]}`）：不改链就能拿到检索�
 3. embedding 模型和维度一致性检查（只剩 Chroma 自带的维度检查，同维度不同模型不会报错）；collection 名里带模型名、换模型自动建新索引；按文件哈希的增量同步；去重。这些都是项目自己的约束，通用的类不会知道。
 4. 不一样。`similarity_search_with_score` 返回 cosine 距离（越小越相似），ChromaVectorStore 的 score 是 1 - 距离（越大越相似）。`similarity_search_with_relevance_scores` 和我们的一样。设阈值时如果拿错了方法，"大于 0.7"会变成过滤掉最相关的结果。
 5. RunnableLambda(print) 要改链的结构，而且只能看到链传给它的那个值；callbacks 不改链，挂在调用时的 config 上，能收到每个组件（retriever、模型、parser）的开始 / 结束事件和元数据（usage、耗时），换一个 handler 就能把日志换成发到追踪系统。可观测性要求"不改业务代码就能开关"，所以用 callbacks。
+
+## 4. 04a 对话历史在 1.x 怎么做
+
+### 4.1 结果（qwen4-35b-a3b，8 轮脚本对话，第 1 轮给出名字 / 预算 / 过敏，第 8 轮问回来；单次运行）
+
+| 策略 | 第 8 轮记住几个事实 | 每轮发送的历史条数 | 第 8 轮 prompt tokens | 8 轮合计 |
+|---|---|---|---|---|
+| full | 3/3 | 0, 2, 4 … 14 | 1029 | 4430 |
+| 最近 2 轮（`trim_messages(token_counter=len, max_tokens=4)`） | 0/3 | 0, 2, 4, 4 … 4 | 363 | 2156 |
+| token 预算 200（第 1 周 tokenizer 计数） | 0/3 | 0, 2, 2, 2, 2, **0**, 2, 2 | 190 | 1242 |
+| 最近 2 轮 + 事实放进 system | 3/3 | 同"最近 2 轮" | 380 | 2395 |
+
+同一份 16 条消息（1228 个字符）的 token 数：
+
+| 计数方式 | 结果 | 占 API 实际值 |
+|---|---|---|
+| `count_tokens_approximately`（LangChain 默认，4 字符 ≈ 1 token） | 386 | 42% |
+| `framework.tokens`（第 1 周的 qwen tokenizer） | 897 | 97% |
+| API `usage.input_tokens` | 922 | — |
+
+用估算计数截到"200 token"，实际保留了 431 个真实 token，超出一倍多。
+
+其他：
+- `messages_to_dict` → JSON → `messages_from_dict` 往返完全一致，续聊能答出"小明"
+- `RunnableWithMessageHistory` 能用，但发出 `LangChainDeprecationWarning: ... Use LangGraph's built-in persistence instead`；连它配套的 `InMemoryChatMessageHistory` 也标着"deprecated in LangChain 1.6.4"
+- `SummarizationMiddleware` 默认保留最近 20 条，摘要 prompt 分 SESSION INTENT / SUMMARY / ARTIFACTS / NEXT STEPS 四节，摘要以一条 HumanMessage（"Here is a summary of the conversation to date"）插回去，旧消息用 `RemoveMessage(REMOVE_ALL_MESSAGES)` 从 Agent 状态里删掉
+
+### 4.2 发现
+
+- **截断后模型不会说"我忘了"，而是说"你没说过"**：最近 2 轮和 token 预算两种策略，第 8 轮都回答"您在本次对话中并未提供过这些信息"。对用户来说这是一个错误的断言。第 2 周的滑动窗口专门加了一条"[N rounds of history omitted]"提示，就是为了让模型知道前面有被省略的内容；`trim_messages` 不会加这句
+- **按 token 截可能整轮都放不下**：第 6 轮时最近一轮（上一个问题 + 一段较长的回答）就超过了 200 token，`start_on="human"` 又不允许从 AI 回复开头，结果这一轮一条历史都没发
+- **"事实放进 system"代替 pinned 有效**：只多了 17 个 token（363 → 380），3 个事实全部记住。代价是要有人（或模型，第 2 周的 `_extract_memory`）决定哪些算"长期事实"
+- **LangChain 默认的 token 估算对中文偏低一半以上**（42%），用它做预算会严重超支；中文场景要换成真实 tokenizer 或模型自带的计数
+- 设计对照（读 SummarizationMiddleware 源码）：
+
+| | 第 2 周 Session（summary 策略） | SummarizationMiddleware |
+|---|---|---|
+| 触发 | 攒够 threshold 轮或超过 token 预算 | `trigger`：消息条数 / token 数 / 上下文窗口比例 |
+| 保留最近 | `_KEEP_RECENT = 2` 轮 | `keep` 默认 20 条消息 |
+| 摘要结构 | 用户信息 / 关键事实 / 已完成 / 待完成 / 当前状态 | SESSION INTENT / SUMMARY / ARTIFACTS / NEXT STEPS |
+| 摘要放哪 | system 消息（带 Checkpoint 前缀） | 一条 HumanMessage |
+| 原始消息 | 永不删除，水位线标记处理到哪 | 从 Agent 状态里删掉，替换成摘要 |
+| 工具消息 | 第 2 周还没有工具 | 切分点避开 AI(tool_calls) / ToolMessage 对（第 4 周的协议问题） |
+
+两者思路基本一样（触发阈值 + 保留最近 + 结构化摘要），说明第 2 周参考 Codex / Kiro 得出的设计和框架的选择一致。差别在"原始消息删不删"：删掉省状态体积，但事后无法审计、无法换一种策略重算；不删要多存一份数据。第 13 周用 LangGraph 时再看 checkpointer 能不能两者兼得。
+
+### 4.4 检查题参考答案
+
+1. 不记得。链是无状态的，每次 `invoke` 都是独立的请求；"记忆"就是你自己维护的 messages 列表，每轮通过 `MessagesPlaceholder("history")` 塞进 prompt。存在你的变量、文件或数据库里（以后是 LangGraph 的 checkpointer）。
+2. `token_counter=len` 时每条消息算 1，`max_tokens=4` 就是保留最后 4 条消息 = 最近 2 轮（问 + 答）。`start_on="human"` 保证截出来的第一条是用户消息，不会以一条孤立的 AI 回复开头（模型看到没有问题的回答会困惑；有工具调用时还会破坏 tool_calls / tool 的配对）。
+3. 手动把要长期记住的事实写进 system prompt。代价：要决定哪些是"长期事实"（人工或再调一次模型提取）；system prompt 每轮都带，事实越多每轮越贵；事实过时了要有办法更新或删除（第 2 周 `/forget`）。
+4. 它按 4 个字符 1 个 token 估算，中文大约 1-1.5 个字符就是 1 个 token，实测只估出真实值的 42%。用它截到"200 token"实际发了 431 个，预算严重超支，长对话里可能超出上下文窗口或成本失控。
+5. 删掉（middleware）：状态小，后续每轮的存储和序列化都便宜，"模型看到的"和"存下来的"一致，不容易混。不删（Session 水位线）：原始对话可以审计、调试、换一种压缩策略重算摘要，也能做 `/pins` 这种回看；代价是存储更大，要区分"完整记录"和"本轮发送的视图"。
