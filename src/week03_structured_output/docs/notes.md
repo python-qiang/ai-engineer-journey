@@ -62,3 +62,31 @@ lax 模式下 `rating="5"` 被转成整数 5; strict 模式报 `int_type`。
 4. loc 告诉你是哪个字段(嵌套时是完整路径), type 是机器可读的错误类别, 便于统计和分支处理。
    反馈给模型时发 loc + msg(人能看懂的说明), 必要时附上它的原始输出, 让它知道改哪里、怎么改。
 5. 差别在手写检查没有"关键词不能重复"这条规则(见 1.3)。Pydantic 版更可信, 因为规则写在模型里, 不依赖每个调用方记得检查。
+
+## 2. 02a JSON Schema
+
+### 2.1 做了什么
+
+- 手写 `WEATHER_SCHEMA`(含枚举和 0-100 范围)和 `ORDER_SCHEMA`(含商品数组、可空的 coupon), 再写对应的 Pydantic 模型
+- 用 `jsonschema==4.26.0`(原来是间接依赖, 现在固定版本)和 Pydantic 分别校验 5 条订单数据
+- `framework/structured.py` 的 `to_strict_json_schema()`: 所有 object 的字段都进 required、加 `additionalProperties: false`、去掉 default
+
+### 2.2 发现
+
+1. **两份 schema 写法不同, 约束相同。** Pydantic 多了 title, 把枚举和嵌套对象放进 `$defs` 用 `$ref` 引用,
+   可选字段写成 `anyOf [string, null]` 加 `default: null`。4 条只涉及类型、范围、长度、多余字段的数据, 两边结论完全一致。
+2. **跨字段规则只有 Pydantic 能查。** "总价 20 但 3 件 × 10 元 = 30"这条, schema 校验通过, Pydantic 的 model_validator 报错。
+   API 即使保证了 schema, 业务上错的数据照样能通过。
+3. **strict 转换后可选字段必须显式写 null。** coupon 进了 required, 但类型仍允许 null —— 模型不能省略这个字段,
+   没有优惠券时要输出 `"coupon": null`。
+
+### 2.3 检查题参考答案(02a 文末)
+
+1. 发给 API 的是 JSON Schema(一段 JSON)。Pydantic 负责两头: 发请求前用 `model_json_schema()` 生成 schema,
+   收到回答后用 `model_validate` 校验并转成 Python 对象。
+2. 在 description 里写清楚取值范围和含义("1-5 的整数, 5 表示最满意"), 再加 minimum / maximum。
+   仍然要校验: 有的模型会忽略约束(开课探测里的 tongyi-xiaomi), 而且范围对了不代表含义对了。
+3. 不会。两份 schema 描述的约束相同时, 校验结果相同(本次 4 条数据两边结论一致); 写法差异不影响含义。
+4. strict 模式下, 模型按 schema 逐个 token 生成(constrained decoding, 约束解码), 字段必须都确定存在, 才能保证输出的结构固定;
+   可选字段改成"必填但可以为 null", coupon 变成 `anyOf [string, null]` 并进了 required, 模型没有优惠券时要输出 `"coupon": null`。
+5. 说明 schema 只能检查形状, 检查不了业务规则。要。schema 保证"能解析、字段齐", Pydantic 保证"数据在业务上说得通"。
