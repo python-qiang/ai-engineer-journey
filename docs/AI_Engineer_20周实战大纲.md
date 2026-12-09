@@ -1495,6 +1495,26 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 任务4：总结一份"LangChain 使用决策表"：什么场景用什么方案
 ```
 
+#### 开课复审（2026-12-09）
+
+装了 `langchain==1.5.3`、`langchain-core==1.9.2`、`langchain-openai==1.8.8`、`langchain-ollama==1.2.0`、`langchain-chroma==1.2.0`（pipenv 固定版本，带进来 `langgraph==1.3.0`），先对照**装好的代码**核实 API，不凭印象：
+
+- **LangChain 1.0（2025 年）做了一次大拆分**：`langchain.chains`、`langchain.memory` 在 1.x 里已经不存在（import 报错），`create_retrieval_chain`、`create_stuff_documents_chain`、`ConversationBufferMemory` / `SummaryMemory` / `WindowMemory` 这些都挪到了 `langchain-classic`（旧代码兼容包）。`langchain` 包本身只剩 `agents` / `chat_models` / `tools`，核心是 `create_agent` + middleware（中间件：在模型调用、工具调用前后插入逻辑）
+- **`RunnableWithMessageHistory` 也已标记 deprecated（弃用）**：源码里写着 since 1.3.3、2.0 移除，"Use LangGraph's built-in persistence instead"。对话记忆的正式方案是 LangGraph 的 checkpointer（检查点，第 13 周）
+- 仍然是一等公民的：`langchain-core` 的 Runnable 协议（invoke / stream / batch）、LCEL 的 `|`、`ChatPromptTemplate` / `MessagesPlaceholder`、output parser、`with_structured_output`、`BaseRetriever`、`trim_messages`
+- 冒烟测试：`ChatOpenAI(base_url=百炼, extra_body={"enable_thinking": False})` 和 `ChatOllama` 都能跑通 invoke / stream / batch，`usage_metadata` 里有 token 数
+
+所以原大纲 §3 的 `create_retrieval_chain`、§4 的三种 Memory 类**不再学**（学了也是在学兼容包）；只在 notes 里记一句"旧教程里的这些类去哪了"。调整后：
+
+- §1 + §5 的读源码：LCEL 和 Runnable 协议，`|` 到底构造了什么；同一条链切换云端 / 本地
+- §2：`ChatPromptTemplate` 重写第 2 周 05b 的模板（和 Jinja 版逐字对比）；结构化输出三种写法（`with_structured_output` / `PydanticOutputParser` / 第 3 周手写的 `extract()`）在 04c 的 18 条评论上对比
+- §3：自定义 `BaseRetriever` 包装第 7 周的 `ChromaVectorStore`（保留模型保护和去重），用 LCEL 重写第 8 周的 `rag_query`，在第 8 周的 36 题上和手写版对比答案与 token
+- §4 改成"对话历史在 1.x 怎么做"：`MessagesPlaceholder` + 自己维护 messages（第 2 周的 Session）+ `trim_messages` 对照第 2 周的滑动窗口；演示一次 `RunnableWithMessageHistory` 的弃用警告
+- §5：框架的边界——同一个 bug 在手写版和 LCEL 版里各怎么定位（callbacks / `astream_events`）；Workflow vs Agent（LCEL 是写死的流程，第 4 周的 `run_agent` 是模型决定下一步）；决策表
+- **DSPy 思想**（`cross_week_deferrals.md` 分流过来）：单独一个任务，用 Signature → Module → Metric 重写第 2 周 04a 的意图分类，和手挑的 few-shot 比；自动优化器（GEPA 等）仍留到第 16 周
+
+外部材料：小记《Agent 技术演进》（ReAct → AutoGPT → Workflow → LangGraph"受控的自主" → Harness / 上下文工程）作为 §5 的背景，用本项目自己的代码对照（LCEL 链 = Workflow，`run_agent` = Agent）。
+
 #### 本周验收标准
 
 - [ ]  掌握 LCEL 管道语法，能流畅地串联组件
