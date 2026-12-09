@@ -631,13 +631,20 @@
 - §4 的 refusal 换成"无法提取时怎么表达"：schema 里设计 `status` / 可空字段，而不是依赖厂商的 refusal 字段（百炼是否返回 refusal 未核实）
 - 校验重试的通用函数放进 `framework/structured.py`，第 4 周工具参数校验会复用
 
+**实际完成情况（2026-12-09）：** 5 个任务文件（01a / 02a / 03a / 04a / 05a），结果见 `src/week03_structured_output/docs/notes.md`。
+- 01a：`review_models.py`；用 Pydantic 重判 04c 的 213 条可解析输出，和手写检查 212 条一致，多抓到一条重复关键词
+- 02a：手写 schema vs Pydantic 生成；`framework/structured.py` 的 `to_strict_json_schema`
+- 03a：JSON Mode 在生效的模型上把可解析率拉到 100%，但字段名照样乱；tongyi-xiaomi 完全忽略
+- 04a：`extract()`；deepseek 执行结构但不执行长度约束；本地 1.5B 模型用 json_schema + 极简 prompt 比用长规则 prompt 准确率高 4 条；无关文本没有 status 字段时会编出一个"天气"商品
+- 05a：`extract_with_retry()`；deepseek 反馈重试把 3/18 救到 18/18，原样重发 0 条；1.5B 模型读不懂反馈、原样复制上一次输出
+
 #### 本周验收标准
 
-- [ ]  能熟练使用 Pydantic 定义复杂数据模型
-- [ ]  能手写 JSON Schema 并理解其与 Pydantic 的对应关系
-- [ ]  掌握 JSON Mode 和 Structured Outputs 的区别与使用场景
-- [ ]  实现了带重试机制的结构化输出提取函数
-- [ ]  建立了"校验 → 重试 → 降级"的完整防御链
+- [x]  能熟练使用 Pydantic 定义复杂数据模型
+- [x]  能手写 JSON Schema 并理解其与 Pydantic 的对应关系
+- [x]  掌握 JSON Mode 和 Structured Outputs 的区别与使用场景
+- [x]  实现了带重试机制的结构化输出提取函数
+- [x]  建立了"校验 → 重试 → 降级"的完整防御链
 
 ---
 

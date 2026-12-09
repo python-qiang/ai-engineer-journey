@@ -35,7 +35,7 @@
 | KV-Cache 内部原理(K/V tensor / PagedAttention / cache eviction) | **不进入应用主线** | S4 只做应用层的"cache-friendly 排版"(观测 cached_tokens)，不碰 Transformer 内部 | 如未来想深入，属于 LLM Serving/Infra 方向，不在 AI 应用工程主线 |
 
 **衔接检查清单（到对应周开始前逐一确认）：**
-- [ ] 第3周：是否呼应 04c、用 API+Pydantic 解决纯 prompt 的不确定性
+- [x] 第3周：是否呼应 04c、用 API+Pydantic 解决纯 prompt 的不确定性（2026-12-09 已落地：第 3 周全程复用 04c 的 18 条评论和分层判分，见 week03 notes）
 - [ ] 第4周：是否覆盖 tool prompting
 - [ ] 第9周：是否引入 DSPy 思想
 - [ ] 第12周：是否做 instruction hierarchy / 注入防御
