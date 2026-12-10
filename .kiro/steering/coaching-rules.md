@@ -117,6 +117,12 @@
 - 有 dev / test 的实验: dev 阶段只对 dev 题调用模型和打分, 不碰 test 题; 开跑前按"缓存里没有的调用量"估算额度再 ensure_quota
 - 加一种优化之前, 先看上一阶段还有没有提升空间(如召回在 top-k 是否已饱和), 没有空间就不加, 把"没有收益"也记成结论
 
+## 环境限制(2026-12-10 第 11 周)
+
+- 公司网络(Ericsson 安全策略)屏蔽了百炼存放结果文件的 OSS 域名(dashscope-result-*.oss-*.aliyuncs.com):
+  需要下载结果 URL 或上传 oss:// 临时文件的接口(录音文件识别 filetrans、TTS 结果 URL 等)都用不了。
+  改用流式接口(SSE / WebSocket)或 chat 接口; 不要尝试绕过屏蔽
+
 ## Git Push 前检查
 
 每次 push 前检查:

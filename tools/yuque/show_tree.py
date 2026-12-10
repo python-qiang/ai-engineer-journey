@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from yuque import Yuque  # noqa: E402
+from yuque import Yuque
 
 
 def tree(nodes: list[dict]) -> list[tuple[int, dict]]:

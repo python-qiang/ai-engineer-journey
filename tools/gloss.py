@@ -81,7 +81,7 @@ PROTECTED = re.compile(
     r"|<!--.*?-->"  # html comment
     r"|(?m:^#[^\n]*$)"  # heading line
     r"|(?m:^\|[ \-|:]+\|$)",  # table separator
-    re.S,
+    re.DOTALL,
 )
 
 
@@ -107,7 +107,7 @@ def add_glosses(text: str, already: str = "") -> tuple[str, list[str]]:
     added = []
     for regex, gloss, case_sensitive in GLOSSARY:
         pattern = re.compile(
-            BEFORE + "(?:" + regex + ")" + AFTER, 0 if case_sensitive else re.I
+            BEFORE + "(?:" + regex + ")" + AFTER, 0 if case_sensitive else re.IGNORECASE
         )
         if already and _first_free_match(already, pattern):
             continue

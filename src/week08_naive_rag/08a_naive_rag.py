@@ -109,7 +109,7 @@ def e2():
     )
     for qid, kind, rank, r_ok, d_ok, text in rows:
         print(
-            f"{qid:<5}{kind:<14}{str(rank):>14}{'ok' if r_ok else 'X':>6}{'ok' if d_ok else 'X':>8}  {text}"
+            f"{qid:<5}{kind:<14}{rank!s:>14}{'ok' if r_ok else 'X':>6}{'ok' if d_ok else 'X':>8}  {text}"
         )
     answerable = sum(1 for q in questions if q["evidence"])
     print(f"\nretrieval hit@5: {retrieved_ok}/{answerable}")

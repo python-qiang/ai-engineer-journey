@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from yuque import Yuque  # noqa: E402
+from yuque import Yuque
 
 BOOK_ID = 68612956
 LOG = (

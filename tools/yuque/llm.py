@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from framework.free_models import free_models  # noqa: E402
+from framework.free_models import free_models
 
 TEXT_MODELS = free_models("text")
 VISION_MODELS = free_models("vision")

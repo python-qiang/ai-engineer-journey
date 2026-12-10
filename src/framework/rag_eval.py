@@ -59,7 +59,7 @@ def judge_triad(result: RagAnswer, model: str = DEFAULT_MODEL) -> dict:
     raw, _, _ = stream_chat(
         [{"role": "user", "content": prompt}], model=model, print_content=False
     )
-    match = re.search(r"\{.*\}", raw, re.S)
+    match = re.search(r"\{.*\}", raw, re.DOTALL)
     try:
         data = json.loads(match.group(0)) if match else {}
     except json.JSONDecodeError:

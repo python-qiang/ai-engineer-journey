@@ -1,8 +1,11 @@
 """
 写入"13 AI Engineer 实战笔记"、在理论文档末尾追加"实战补充"、生成"00 知识库导航"。
 
-可以重复运行: 实战笔记按标题查找, 存在就整篇更新; 已经有"实战补充"的文档不再追加。
-用法: python tools/yuque/publish_notes.py notes | supplements | nav
+可以重复运行: 默认只创建语雀上还没有的文档, 已有的不动(避免覆盖语雀上的手动修改);
+要更新某一篇已有文档, 用 update-note / update-theory 加标题里的一段文字。已经有"实战补充"的文档不再追加。
+用法: python tools/yuque/publish_notes.py notes | theory | supplements | nav
+      python tools/yuque/publish_notes.py update-note "第 10 周"
+      python tools/yuque/publish_notes.py update-theory "多模态 RAG"
 """
 
 import re
@@ -10,9 +13,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from show_tree import tree  # noqa: E402
-from supplements import SUPPLEMENTS  # noqa: E402
-from yuque import Yuque  # noqa: E402
+from show_tree import tree
+from supplements import SUPPLEMENTS
+from yuque import Yuque
 
 BOOK_ID = 68612956
 BOOK_URL = "https://www.yuque.com/u26340578/lvgyg9"
@@ -99,13 +102,15 @@ def node_by_title(yq: Yuque, title: str) -> dict | None:
     return next((n for n in yq.catalog() if n["title"] == title), None)
 
 
-def publish_notes(yq: Yuque) -> None:
+def publish_notes(yq: Yuque, update: str | None = None) -> None:
+    """Create missing practice notes; with update=<text>, rewrite only existing notes whose title contains it."""
     root = node_by_title(yq, NOTES_ROOT)
     for title, body in week_notes():
         existing = node_by_title(yq, title)
         if existing:
-            yq.set_markdown(existing["doc_id"], body)
-            print("updated", title)
+            if update and update in title:
+                yq.set_markdown(existing["doc_id"], body)
+                print("updated", title)
         else:
             doc = yq.create_doc(title, body)
             uuid = next(n["uuid"] for n in yq.catalog() if n.get("doc_id") == doc["id"])
@@ -171,13 +176,16 @@ def publish_nav(yq: Yuque) -> None:
     print("navigation updated")
 
 
-def publish_theory(yq: Yuque, title: str, source: str, folder: str) -> None:
-    """Create or update a theory doc from tools/yuque/content/<source> inside the given catalog folder."""
+def publish_theory(
+    yq: Yuque, title: str, source: str, folder: str, update: bool = False
+) -> None:
+    """Create a theory doc from tools/yuque/content/<source> in the given folder; an existing one is only rewritten with update=True."""
     body = (CONTENT / source).read_text(encoding="utf-8").split("\n", 1)[1]
     existing = node_by_title(yq, title)
     if existing:
-        yq.set_markdown(existing["doc_id"], body)
-        print("updated", title)
+        if update:
+            yq.set_markdown(existing["doc_id"], body)
+            print("updated", title)
         return
     doc = yq.create_doc(title, body)
     uuid = next(n["uuid"] for n in yq.catalog() if n.get("doc_id") == doc["id"])
@@ -239,9 +247,12 @@ THEORY_DOCS = [
 ]
 
 
-def publish_theories(yq: Yuque) -> None:
+def publish_theories(yq: Yuque, update: str | None = None) -> None:
+    """Create missing theory docs; with update=<text>, rewrite only those whose title contains it."""
     for title, source, folder in THEORY_DOCS:
-        publish_theory(yq, title, source, folder)
+        publish_theory(
+            yq, title, source, folder, update=bool(update) and update in title
+        )
 
 
 if __name__ == "__main__":
@@ -253,5 +264,10 @@ if __name__ == "__main__":
         "theory": publish_theories,
         "update-supplements": lambda yq: publish_supplements(yq, update=True),
     }
-    for command in sys.argv[1:]:
-        commands[command](client)
+    args = sys.argv[1:]
+    if args and args[0] in ("update-note", "update-theory"):
+        target = publish_notes if args[0] == "update-note" else publish_theories
+        target(client, update=args[1])
+    else:
+        for command in args:
+            commands[command](client)

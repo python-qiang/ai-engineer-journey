@@ -96,7 +96,7 @@ def fetch_from_console() -> list[dict]:
             return
         try:
             data = resp.json()["data"]["DataV2"]["data"]["data"]
-        except Exception:
+        except (ValueError, KeyError, TypeError):
             return
         for q in (
             (data or {}).get("freeTierQuotas", []) if isinstance(data, dict) else []
@@ -180,11 +180,12 @@ def load_quotas(refresh: bool = False) -> list[dict]:
         )
         quotas = None
     if quotas is None:
+        from playwright.sync_api import Error as PlaywrightError
+
         try:
             quotas = fetch_from_console()
-        except (
-            Exception
-        ) as e:  # no cookie, expired cookie, no browser: fall back silently but say so
+        except (KeyError, RuntimeError, OSError, PlaywrightError) as e:
+            # no cookie, expired cookie, no browser: fall back silently but say so
             print(
                 f"[free_models] console not reachable ({str(e)[:80]}); using fallback list"
             )

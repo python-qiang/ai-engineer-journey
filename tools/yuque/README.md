@@ -35,7 +35,7 @@
 | `show_tree.py` | 打印当前目录树(只读) |
 | `reorganize.py` | 阶段 A: 重排目录(只动目录, 不改正文; 副本移到 99 归档) |
 | `localize.py` | 阶段 B/C: 截图生成"图片要点"、英文为主的文档改写成中文、标题中文化; 结果缓存, 可断点续跑 |
-| `publish_notes.py` | 写入"13 AI Engineer 实战笔记"、理论文档(`theory`)、各理论文档末尾的"实战补充"、生成导航页 |
+| `publish_notes.py` | 写入"13 AI Engineer 实战笔记"、理论文档(`theory`)、各理论文档末尾的"实战补充"、生成导航页。默认只创建还没有的文档; 改已有的一篇用 `update-note` / `update-theory` 加标题片段 |
 | `gloss_docs.py` | 给库里每篇文档的 AI 术语补中文注解(第一次出现时), 写之前把原文存到 `devenv_temp/yuque_backup/before_gloss/`; 术语表在 `tools/gloss.py` |
 | `llm.py` | 模型池: 从 `framework/free_models.py` 动态读取免费额度模型(文本 + 能看图的 omni), 403 / 400 时自动换下一个 |
 | `sync_quick_notes.py` | 每开一个任务文件前跑: 下载全部语雀小记到 `devenv_temp/references/quick_notes/`, 核对后移到语雀回收站(`--dry-run` 只下载) |

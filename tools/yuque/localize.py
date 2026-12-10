@@ -22,9 +22,9 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).parent))
-from llm import chat, vision  # noqa: E402
-from show_tree import tree  # noqa: E402
-from yuque import Yuque  # noqa: E402
+from llm import chat, vision
+from show_tree import tree
+from yuque import Yuque
 
 BOOK_ID = 68612956
 WORK = Path(__file__).resolve().parents[2] / "devenv_temp" / "yuque_backup"
@@ -180,7 +180,9 @@ def chinese_titles(titles: list[str]) -> dict[str, str]:
         mapping.update(
             {
                 k: v
-                for k, v in json.loads(re.search(r"\{.*\}", raw, re.S).group(0)).items()
+                for k, v in json.loads(
+                    re.search(r"\{.*\}", raw, re.DOTALL).group(0)
+                ).items()
                 if k in batch
             }
         )
@@ -221,7 +223,10 @@ def main():
                 result = markdown
             else:
                 result = localize_markdown(markdown) if markdown.strip() else markdown
-        except Exception as e:  # keep going; failures are listed at the end
+        except (
+            RuntimeError,
+            httpx.HTTPError,
+        ) as e:  # keep going; failures are listed at the end
             print(f"  FAILED {doc_id} {old_title}: {e}")
             continue
         (LOCALIZED / f"{doc_id}.md").write_text(

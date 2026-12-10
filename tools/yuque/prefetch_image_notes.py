@@ -5,8 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from localize import IMAGE_RE, docs_under, image_note  # noqa: E402
-from yuque import Yuque  # noqa: E402
+from localize import IMAGE_RE, docs_under, image_note
+from yuque import Yuque
 
 if __name__ == "__main__":
     yq = Yuque(68612956)

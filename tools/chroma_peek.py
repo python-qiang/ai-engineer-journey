@@ -22,7 +22,7 @@ def connect():
         client.heartbeat()
         print("(connected to the running server at http://localhost:8000)\n")
         return client
-    except Exception:
+    except ValueError:  # chromadb raises ValueError when no server answers
         print(f"(no server running; reading files in {DB_PATH})\n")
         return chromadb.PersistentClient(path=str(DB_PATH))
 

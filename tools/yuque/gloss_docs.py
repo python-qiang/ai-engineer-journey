@@ -12,8 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from gloss import add_glosses  # noqa: E402
-from yuque import Yuque  # noqa: E402
+from gloss import add_glosses
+from yuque import Yuque
 
 BOOK_ID = 68612956
 WORK = Path(__file__).resolve().parents[2] / "devenv_temp" / "yuque_backup"
