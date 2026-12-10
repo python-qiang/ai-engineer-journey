@@ -7,9 +7,11 @@
 
 **Week 12（Agent 与 MCP）全部完成（2026-12-10）：12a-12g；下一个是 Week 13 LangGraph（开课前先复审大纲第 13 周）**
 
-- **额度告急（2026-12-10，Week 12 之后）**：能做 tool calling 的免费模型只剩 kimi-k3.1-pro 约 20 万、glm-5.4 约 45 万（开思考，很费）、
-  qwen4-max 约 18.7 万、qwen4-35b-a3b 约 13.8 万；qwen3-vl-rerank 约 11.9 万。第 13 周开课前要和用户商量：
-  继续只用免费额度（实验规模要大幅缩小，多用 ScriptedModel 和本地 Ollama），还是另想办法
+- **额度与模型（2026-12-10 用户确认）**：**质量第一**，不为省 token 缩小实验；额度不够时先说明缺口、和用户商量。
+  Week 12 之后能做 tool calling 的免费模型：kimi-k3.1-pro 约 20 万、glm-5.4 约 45 万（开思考，很费）、qwen4-max 约 18.7 万、
+  qwen4-35b-a3b 约 13.8 万、deepseek-v4.1-flash-1017 约 98 万；qwen3-vl-rerank 约 11.9 万。
+  用户在找其他平台的免费额度：接入新平台前先按第 3、4 周的做法探测兼容性（结构化输出、tool_choice、流式 tool_calls、thinking 参数），
+  差异记进 notes，不默认它和百炼一样
 - 12g（2026-12-10）：`tool_pool.py`（143 个工具的池子）；原计划的 60 个工具档省掉了（kimi 额度不够）。本周总结在 week12 notes §8
 
 - 复审（2026-12-10）：复审块和任务拆分（12a-12g）在大纲第 12 周；装了 `mcp==1.30.0`、`langchain-mcp-adapters==0.3.2`
@@ -68,7 +70,9 @@
 
 ## 下一步
 
-0. **模型选择（2026-12-09 用户要求）**：云端主力改用 qwen4-max，第二个用 kimi-k3.1-pro；不再用 deepseek-v4.1-flash；
+0. **模型选择（2026-12-09 用户要求，2026-12-10 补充）**：云端主力改用 qwen4-max，第二个用 kimi-k3.1-pro；
+   deepseek-v4.1-flash 系列可以用（之前少用是因为实验和百炼文档发现它的参数和 qwen 系列不一样、不太好用），由教练按实验需要评估，
+   用之前先核对百炼文档里它的参数差异；
    qwen4-35b-a3b 免费额度只剩约 138K，只用于小规模调用。每个实验开跑前用 `free_models.ensure_quota({模型: 预估 token})` 检查额度。
    本地弱模型不再用 qwen2.5:1.5b（太弱，结论没有参考价值）。本机有两个 4B：`qwen3:4b`（摘要与 qwen3:4b-thinking 相同，只会思考的 2507 版，
    think=false 时推理会写进正文；保持默认开思考时 thinking 和正文分开，`stream_chat` 已兼容 Ollama 的 `reasoning` 字段；CPU 上一次 13-86 秒，只跑小样本）

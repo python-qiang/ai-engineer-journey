@@ -116,12 +116,19 @@
   RAG 的提升看"闭卷答不出的题"
 - 有 dev / test 的实验: dev 阶段只对 dev 题调用模型和打分, 不碰 test 题; 开跑前按"缓存里没有的调用量"估算额度再 ensure_quota
 - 加一种优化之前, 先看上一阶段还有没有提升空间(如召回在 top-k 是否已饱和), 没有空间就不加, 把"没有收益"也记成结论
+- 质量第一(2026-12-10 用户确认): 先保证结论正确, 尤其是第一次学某个主题时; 不为省 token 砍对照组、样本或模型。
+  额度不够时先说明缺口、和用户商量, 不默认缩小实验
+- Agent 实验先用 1 道题试跑, 确认 token 和会不会撞上限再放量; 上限用 ToolCallLimitMiddleware(exit_behavior="continue"),
+  让模型到上限后还能用已有信息作答, 不要空手结束
+- 评 Agent 的答案要看有没有工具证据(轨迹): 只看关键词会把凭记忆答的、格式对但出处编造的回答判对
 
 ## 环境限制(2026-12-10 第 11 周)
 
 - 公司网络(Ericsson 安全策略)屏蔽了百炼存放结果文件的 OSS 域名(dashscope-result-*.oss-*.aliyuncs.com):
   需要下载结果 URL 或上传 oss:// 临时文件的接口(录音文件识别 filetrans、TTS 结果 URL 等)都用不了。
   改用流式接口(SSE / WebSocket)或 chat 接口; 不要尝试绕过屏蔽
+- 公司 npm 源(Artifactory)里没有官方 MCP server 的 npm 包; 不去公网 npm 下载, 优先用 PyPI 上的 Python 实现(pipenv 固定版本)
+- 本机 Kiro CLI 的 `mcp add` 要先拉公司 MCP registry, 目前解析失败; 不手改 .kiro/settings/mcp.json 绕过, 需要时由用户找管理员
 
 ## Git Push 前检查
 

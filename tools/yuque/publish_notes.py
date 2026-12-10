@@ -95,6 +95,17 @@ def week_notes() -> list[tuple[str, str]]:
                 ),
             ),
         ),
+        (
+            "第 12 周 Agent 与 MCP(create_agent / MCP 协议与 Server / 安全 / Skills / 工具路由)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week12_agent_mcp/docs/notes.md").read_text(
+                    encoding="utf-8"
+                ),
+            ),
+        ),
     ]
 
 
@@ -243,6 +254,26 @@ THEORY_DOCS = [
         "问: 语音识别和语音问答怎么选型、怎么评估?",
         "theory_speech_pipeline.md",
         "08 多模态",
+    ),
+    (
+        "问: MCP 和 Function Calling 是什么关系? 协议里有什么、部署时要注意什么?",
+        "theory_mcp_protocol.md",
+        "Agent 与 MCP",
+    ),
+    (
+        "问: Agent 接第三方工具 / MCP server 有哪些安全风险? 怎么防?",
+        "theory_agent_security.md",
+        "Agent 与 MCP",
+    ),
+    (
+        "问: Skill 是什么? Skill 和工具多了怎么办, 按需加载和工具路由怎么选?",
+        "theory_skills_tool_routing.md",
+        "Agent 与 MCP",
+    ),
+    (
+        "问: 评估 Agent 时为什么不能只看最终答案?",
+        "theory_agent_eval_trajectory.md",
+        "09 可观测性、评估与 Harness(待补充)",
     ),
 ]
 
