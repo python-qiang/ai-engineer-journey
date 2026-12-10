@@ -110,6 +110,14 @@ REFUSAL = [
     "没有相关",
     "not found",
     "does not exist",
+    # added in week 13 13a: correct refusals phrased differently were graded wrong (week12 notes §1.2)
+    "没有内置",
+    "未内置",
+    "不内置",
+    "不提供",
+    "没有提供",
+    "没有任何",
+    "没有。",
 ]
 
 

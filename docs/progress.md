@@ -5,7 +5,16 @@
 
 ## 当前位置
 
-**Week 12（Agent 与 MCP）全部完成（2026-12-10）：12a-12g；下一个是 Week 13 LangGraph（开课前先复审大纲第 13 周）**
+**Week 13（LangGraph）进行中：13a 完成，下一个是 13b（分支与并行）**
+
+- 复审（2026-12-10）：复审块和任务拆分（13a-13f）在大纲第 13 周。`langgraph==1.3.0` 是第 9 周随 langchain 装进来的；13c 要装 `langgraph-checkpoint-sqlite==3.1.3`
+- **模型与额度（2026-12-10 13a 之后）**：方舟 kimi 只剩约 5 万，不再用。本周量大的实验用 `scnet/SCNet-Max`（关思考，约 5960 万，每天签到会加，**没有自动停止**，每次 ensure_quota 要 `SCNET_TOKEN` Cookie 有效，失效了请用户刷新），
+  结论用 `ark/glm-5.4`（关思考，约 34 万）交叉验证。方舟其他：deepseek-v4-pro 约 32.5 万、deepseek-v4.1-flash 约 15.8 万、doubao-seed-2.1-pro 约 26.7 万、deepseek-v4-flash 约 41 万。
+  百炼：deepseek-v4.1-flash-1017 约 98 万、glm-5.4 约 44.6 万、kimi 约 19.7 万、qwen4-max 约 18.7 万；**qwen3-vl-rerank 只剩约 6.6 万，不再用**
+- search_docs 的重排（00，2026-12-10）：`react_graph.DOCS_RERANKER = "ark/doubao-seed-2.1-lite"`（每次新查询约 1.7K token，剩约 26 万）；不够时换 `ark/deepseek-v4-flash`（效果接近）。见 week13 notes §0
+- 13a（2026-12-10）：`react_graph.py`（手写 ReAct 图，后面复用）；12a 的拒答短语表补全后重判，week12 notes §1.2 改了两个数。见 week13 notes §1
+
+**Week 12（Agent 与 MCP）全部完成（2026-12-10）：12a-12g**
 
 - **额度与模型（2026-12-10 用户确认）**：**质量第一**，不为省 token 缩小实验；额度不够时先说明缺口、和用户商量。
   Week 12 之后能做 tool calling 的免费模型：kimi-k3.1-pro 约 20 万、glm-5.4 约 45 万（开思考，很费）、qwen4-max 约 18.7 万、

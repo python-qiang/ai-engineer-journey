@@ -12,6 +12,7 @@ One Action Multiple Surface(同一个业务函数, 多种入口): 这里只写�
 找不到符号时抛 BusinessError(第 4 周的"业务失败": 告诉模型, 不重试), 并附上最接近的候选名。
 """
 
+import os
 import threading
 from functools import cache
 from typing import Any
@@ -22,11 +23,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from framework.callgraph import CONFIRMED, INFERRED, UNRESOLVED, CallGraph
 from framework.embeddings import embed_many
 from framework.hybrid import top_indices
-from framework.rerank import rerank_scores
+from framework.rerank import RERANK_MODEL, listwise_rerank, rerank_scores
 from framework.tools import BusinessError
 from week10_advanced_rag.corpus import build_chunks, ensure_repo
 
 SEARCH_DEPTH = 10
+# week 13: qwen3-vl-rerank's free quota ran low; DOCS_RERANKER=<chat model> switches to LLM listwise rerank
+DOCS_RERANKER = os.environ.get("DOCS_RERANKER", RERANK_MODEL)
 MAX_SOURCE_LINES = 60
 MAX_LIST = 15
 _lock = threading.Lock()
@@ -90,13 +93,18 @@ def search_docs(query: str, top_k: int = 3) -> list[dict]:
         chunks, matrix = _doc_index()
         vector = np.array(embed_many([query])[0])
     candidates = top_indices(matrix @ (vector / np.linalg.norm(vector)), SEARCH_DEPTH)
-    scores = rerank_scores(query, [chunks[i].text for i in candidates])
-    ranked = sorted(zip(scores, candidates), key=lambda p: -p[0])[:top_k]
+    texts = [chunks[i].text for i in candidates]
+    if DOCS_RERANKER == RERANK_MODEL:
+        scores = rerank_scores(query, texts)
+        ranked = sorted(zip(scores, candidates), key=lambda p: -p[0])[:top_k]
+    else:
+        order = listwise_rerank(query, texts, DOCS_RERANKER)
+        ranked = [(None, candidates[i]) for i in order[:top_k]]
     return [
         {
             "source": chunks[i].metadata.get("source"),
             "section": chunks[i].metadata.get("section"),
-            "score": round(score, 3),
+            **({} if score is None else {"score": round(score, 3)}),
             "text": chunks[i].text,
         }
         for score, i in ranked

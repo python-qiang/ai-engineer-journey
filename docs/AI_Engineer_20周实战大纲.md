@@ -2178,6 +2178,41 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 - [ ]  有 A/B/C 三方案对比表，并写出"产品最终采用哪种架构、为什么"
 
+#### 开课复审（2026-12-10）
+
+装的是 `langgraph==1.3.0`（第 9 周随 langchain 带进来的，`langgraph-checkpoint==4.3.2`），API 对照**装好的源码**核实。和原大纲的差别：
+
+- **人工介入的推荐写法是在节点里调用 `interrupt()`**，恢复用 `Command(resume=...)`；`interrupt_before` / `interrupt_after`（静态断点）仍可用（据教练对官方文档的了解，主要用于调试；本机源码里没有这句话）。两种都要配 checkpointer（检查点保存器）和 `thread_id`。**恢复时节点从头重新执行**（`interrupt()` 的 docstring 原话），所以 `interrupt()` 之前不能放有副作用的操作
+- `MemorySaver` 现在叫 `InMemorySaver`（旧名是别名）；SQLite 后端是单独的包 `langgraph-checkpoint-sqlite`（13c 再装，3.1.3 兼容当前版本）
+- 节点除了返回状态更新，还能返回 `Command(goto=..., update=...)`，在节点里决定下一步；`Send` 用于运行时决定扇出几个并行分支（map-reduce）
+- 节点级的 `RetryPolicy`、`TimeoutPolicy`、`CachePolicy`：原 §4/§5 的"错误处理节点""重试 3 次"先用它们，自己写错误节点只处理重试后仍失败的情况
+- 状态字段的 reducer（归并函数，如 `Annotated[list, add_messages]`）决定多个节点写同一个字段时怎么合并，并行节点必须用
+- `get_state_history` + 从旧 checkpoint 重放（time travel，时间回溯），原大纲没有
+- Store（跨 thread 的长期记忆）和 checkpointer（单个 thread 的状态）是两回事；承接 `cross_week_deferrals.md` 的"Context Engineering 系统化"，也对应小记 891264 "硬切窗口 + 外部记忆"的说法（待验证）
+- Functional API（`@entrypoint` / `@task`）只了解，本周用 Graph API
+
+**和北极星的对接**：原 §5 的"研究助手"改成"变更影响报告"：规划 → 逐步查代码（第 12 周的 `codebase_tools`）→ 汇总 → 人工确认 → 写报告，同时完成 `cross_week_deferrals.md` 分流过来的 **Plan-and-Execute（先规划再执行）vs ReAct** 对比。Multi-Agent A/B/C 实验用同一批任务。
+
+**外部材料**（只当线索，结论以本项目实验为准）：
+- 小记 94179460：Router / Sequence / Supervisor / Hierarchical / Peer-to-Peer 五种架构，称 Supervisor 最常见；B、C 方案都属于 Supervisor
+- 小记 307264：多 Agent 并行带来等待和上下文切换成本；389696：多个 Agent 共用一个工具时的冲突与池化（第 12 周的 MCP Server 是否并发安全，13f 顺带看）
+- 小记 187136：MCP 连工具、A2A 连 Agent；A2A 仍只作拓展阅读
+- 教练所知的两篇 2025 年文章（未在本机核实原文）：Anthropic 介绍多 Agent 研究系统时说多 Agent 的 token 约是普通对话的 15 倍；Cognition 的 "Don't Build Multi-Agents" 认为子 Agent 之间丢上下文会导致结论冲突。13f 用自己的数据检验
+
+**模型**：方舟 kimi-k3.1-pro 只剩约 5 万（2026-12-10 查询）。其他可用免费额度：方舟 glm-5.4 / deepseek-v4.1-flash / doubao-seed-2.1-pro / deepseek-v4-pro 各约 50 万，SCNet-Max 约 3000 万（12-17 到期，无自动停止），百炼 deepseek-v4.1-flash-1017 约 98 万。13a 先用第 12 周 12a 的 12 道题给候选模型做一次 agent 试跑，选出本周主力模型。
+
+**任务拆分**（一个文件一个任务）：
+- 13a 从 while 循环到状态图：手写 StateGraph（State、reducer、Node、条件边、循环）重做第 4 周 run_agent，和 create_agent 的图对照；Mermaid 可视化；stream_mode；候选模型试跑
+- 13b 分支与并行：路由函数 vs `Command`；按问题类型分流（Router 工作流）vs 让 Agent 自己决定；`Send` 并行查多个数据源；`RetryPolicy` 和错误节点
+- 13c Checkpoint 与人工介入：`interrupt()` 审批有副作用的工具（批准 / 修改参数 / 拒绝后换方案）；SqliteSaver 跨进程恢复；`get_state_history` 和时间回溯；和 12d 的 HumanInTheLoopMiddleware 对照
+- 13d 状态、记忆与上下文：第 2 周 Section 3 的滑动窗口 / 摘要压缩做成图里的节点；thread 内状态 vs Store 长期记忆；长任务上"摘要压缩"vs"硬切窗口 + 外部记忆"对比
+- 13e 子图与 Plan-and-Execute：检索子图 + 工具子图组成"变更影响报告"；Plan-and-Execute vs ReAct 在同一批任务上比完成率、证据、token
+- 13f Multi-Agent A/B/C：Single / Orchestrator + Research / + Verifier，指标见上面北极星对齐；写出产品架构结论
+
+**实际完成情况（进行中）：** 结果见 `src/week13_langgraph/docs/notes.md`。
+- 准备（00）：qwen3-vl-rerank 额度不够，search_docs 改用方舟 doubao-seed-2.1-lite listwise 重排，在 10a 评测集上不比专用 reranker 差
+- 13a：`react_graph.py` 手写图，和 create_agent 消息序列一致；reducer、stream_mode、普通线程池丢 LangGraph 上下文的坑。12a 的题在 10 个候选配置上全部 12/12（到顶），按额度选 SCNet-Max 为主、方舟 glm-5.4 交叉验证；修了 12a 拒答判分的漏洞
+
 #### 本周验收标准
 
 - [ ]  掌握 LangGraph 的 State、Node、Edge、Conditional Edge

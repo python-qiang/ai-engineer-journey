@@ -62,6 +62,9 @@ PROVIDERS = {
             "glm-5.4": "glm-5-4-261123",
             "deepseek-v4.1-flash": "deepseek-v4-1-flash-261017",
             "doubao-seed-2.1-pro": "doubao-seed-2-1-pro-260915",
+            "deepseek-v4-pro": "deepseek-v4-pro-ga-260813",
+            "deepseek-v4-flash": "deepseek-v4-flash-ga-260731",
+            "doubao-seed-2.1-lite": "doubao-seed-2-1-lite-260915",
         },
     ),
     "scnet": Provider(
