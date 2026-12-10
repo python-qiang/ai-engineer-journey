@@ -144,3 +144,68 @@ sequenceDiagram
 3. Tools 由模型决定调用（如 `get_callers`）；Resources 由应用决定读取（如 IDE 把当前打开文件的 `source://...` 附进上下文）；Prompts 由用户选择（如在客户端菜单里选"解释调用者"模板，填一个函数名）
 4. 手写客户端在真正的回复前收到了一行 `debug: echo hi`，不是 JSON；SDK 客户端跳过了它。HTTP transport 下每条消息是独立的 HTTP 响应或 SSE 事件，进程的 stdout 不在协议通道里，就没有这个问题（但日志仍然不该混进响应体）
 5. 服务端回它自己支持的版本（这个 SDK 回最新的 2025-11-25）。客户端检查这个版本自己是否支持：支持就按这个版本继续，不支持就断开
+
+## 3. 12c：代码库 MCP Server
+
+`codebase_server.py`：6 个只读工具 + `save_report`（唯一会写磁盘的工具，只能写到 `devenv_temp/reports/`）+ 资源 `httpx://version`、`callgraph://stats`、`source://{qualname}` + 提示词模板 `impact_report`。业务函数一行没改，MCP 这层包装大约 100 行。
+
+### 3.1 写 server 时踩到的点
+
+- **参数描述**：FastMCP 从函数签名生成 schema。这里用 12a 的 Pydantic 参数模型生成签名（`Annotated[类型, Field(...)]`），描述和约束（如 `top_k` 1-5）都带上了，三种入口看到的参数定义一致
+- **outputSchema 只对有类型的返回值生成**：返回值注解写裸 `dict` 时没有 outputSchema，`structuredContent` 也是空的；改成 `dict[str, Any]` 或 `list[dict]` 后才有。结构化结果是给程序用的（如 UI 画影响范围图），模型读的仍然是 `content` 里的文本
+- **tool annotations**：6 个只读工具标 `readOnlyHint=True, idempotentHint=True, openWorldHint=False`；`save_report` 标 `destructiveHint=True`（会覆盖同名文件）。规范 2025-11-25 版的原话：注解都是 hints，"Clients should never make tool use decisions based on ToolAnnotations received from untrusted servers"
+
+### 3.2 三种入口的工具定义大小
+
+同样 6 个工具，换算成 function calling 格式（o200k_base 估算，qwen / kimi 的分词器会不同）：
+
+| 入口 | token |
+|---|---|
+| ToolRegistry（第 4 周） | 887 |
+| LangChain | 851 |
+| MCP 的 inputSchema 转成 function calling | 964（多了每个字段的 `title`） |
+| MCP `tools/list` 原始条目（含 outputSchema、annotations） | 1389 |
+
+客户端把 MCP 工具交给模型时，只需要 name / description / inputSchema，outputSchema 和 annotations 不进 prompt。所以用 MCP 不会明显增加模型的上下文开销，多出来的约 9% 是 `title` 字段（12d 用实际 usage 再核对一次）。
+
+### 3.3 Streamable HTTP：有会话 vs 无会话
+
+用 httpx 手写请求（`Accept: application/json, text/event-stream`，`MCP-Protocol-Version: 2025-11-25`）：
+
+| 场景 | 结果 |
+|---|---|
+| stateful：initialize | 200，SSE 格式回复，响应头带 `Mcp-Session-Id` |
+| notifications/initialized | 202，无正文 |
+| tools/list 不带会话 id | 400 "Bad Request: Missing session ID"（响应头里还附了一个新的会话 id，SDK 的行为，规范没要求） |
+| tools/list 带会话 id | 200 |
+| **server 重启后用旧 id** | **404 "Session not found"**：会话只在原进程的内存里 |
+| DELETE 结束会话后再用 | 404 |
+| stateless：不 initialize 直接 tools/list / tools/call | 200，没有会话 id，每个请求独立处理 |
+
+这就是外部材料《MCP 高并发》说的问题：stateful 模式下会话在某个实例的内存里，请求被负载均衡到别的实例（或实例重启）就是 404。办法是会话粘滞（sticky session，同一会话固定到同一实例）、把会话状态外置（Redis 等），或者像这个 server 一样本来就不需要会话、直接用 stateless。本 server 的工具都是"一问一答"，不需要会话；需要 server 主动推送通知、sampling、elicitation 时才必须有会话。
+
+### 3.4 接入 Kiro CLI（没做成）
+
+`kiro-cli mcp add --scope workspace ...` 报错 "Failed to fetch registry data: Failed to parse registry JSON ... Registry contains invalid data. Contact your administrator"：本机的 Kiro CLI 配置了公司的 MCP registry（注册表），add 时要先拉取注册表，注册表数据解析失败，整个命令就失败了（registry 是否同时限制只能添加注册表里的 server，没有核实）。这归管理员管，没有手动改 `.kiro/settings/mcp.json` 去绕过（和第 11 周对待 OSS 域名屏蔽的态度一样）。端到端验证改由 SDK 客户端（Part A）和 12d 的 langchain-mcp-adapters 完成。
+
+在不受限的环境里，workspace 级配置大致是下面这样（用 `direnv exec` 启动，API Key 不写进配置文件）：
+
+```json
+{
+  "mcpServers": {
+    "httpx-codebase": {
+      "command": "direnv",
+      "args": ["exec", "<repo>", "<repo>/.venv/bin/python", "<repo>/src/week12_agent_mcp/codebase_server.py"],
+      "env": {"PYTHONPATH": "<repo>/src"}
+    }
+  }
+}
+```
+
+### 3.5 "讲给我听"参考答案
+
+1. 给客户端（以及通过客户端给用户）看的：客户端可以对 `destructiveHint=True` 的工具先弹确认，对只读工具直接执行。不能靠它保证安全，注解是 server 自己填的，恶意或写错的 server 可以把删除工具标成只读。客户端要按"这个 server 我信不信"来决定，真正的限制要在 server 端做（如 `save_report` 只能写到固定目录）
+2. 本机、一个用户、跟着客户端启停的工具用 stdio：简单、不开端口。多人共用、部署在服务器上、要和客户端分开扩缩容的用 Streamable HTTP。给团队共用就选 HTTP，要补认证（OAuth 2.1 或公司的 SSO）、按用户控制权限（能不能用 `save_report`）、限流和日志，并且不能只监听 127.0.0.1 了，需要放在网关后面
+3. 旧 id 返回 404 Session not found，因为会话只存在于旧进程的内存里。负载均衡时请求可能落到别的实例上，那个实例的内存里没有这个会话，结果一样是 404。所以要么粘滞路由，要么把会话外置，要么用 stateless
+4. 省掉了会话的建立和维护（不用先 initialize，不用带 id），任何实例都能处理任何请求，扩容和重启都不受影响。失去的是依赖会话的能力：server 主动发通知（如 `listChanged`、进度）、sampling、elicitation，以及跨请求的状态
+5. 价值不在省 token，而在解耦和复用：工具写一次，任何支持 MCP 的客户端（Kiro、Claude、Cursor、自己的 agent）都能直接用，不用每个应用各写一遍包装；工具可以由另一个团队独立开发、部署、升级；协议还统一了资源、提示词模板、能力协商这些 function calling 没有的东西

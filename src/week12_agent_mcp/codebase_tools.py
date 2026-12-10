@@ -14,6 +14,7 @@ One Action Multiple Surface(同一个业务函数, 多种入口): 这里只写�
 
 import threading
 from functools import cache
+from typing import Any
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
@@ -120,7 +121,7 @@ def find_symbol(name: str) -> list[dict]:
     ]
 
 
-def read_source(qualname: str) -> dict:
+def read_source(qualname: str) -> dict[str, Any]:
     d = _definition(qualname)
     lines = d.source.splitlines()
     shown = [
@@ -158,7 +159,9 @@ def get_callees(qualname: str) -> list[dict]:
     return rows
 
 
-def get_impact(qualname: str, depth: int = 2, include_inferred: bool = False) -> dict:
+def get_impact(
+    qualname: str, depth: int = 2, include_inferred: bool = False
+) -> dict[str, Any]:
     _definition(qualname)
     labels = (CONFIRMED, INFERRED) if include_inferred else (CONFIRMED,)
     hops = _graph().impact(qualname, depth=depth, labels=labels)

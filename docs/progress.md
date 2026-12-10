@@ -5,13 +5,15 @@
 
 ## 当前位置
 
-**Week 12（Agent 与 MCP）进行中（2026-12-10）：12a、12b 完成；下一个是 12c（FastMCP 写代码库 MCP Server，接入 Kiro CLI）**
+**Week 12（Agent 与 MCP）进行中（2026-12-10）：12a-12c 完成；下一个是 12d（agent 通过 langchain-mcp-adapters 用两个 MCP Server + 人工审批）**
 
 - 复审（2026-12-10）：复审块和任务拆分（12a-12g）在大纲第 12 周；装了 `mcp==1.30.0`、`langchain-mcp-adapters==0.3.2`
   （mcp 已有 2.3.0，但 adapters 要求 `<2.0.0`）。工具换成 httpx 的代码库工具（`src/week12_agent_mcp/codebase_tools.py`），`adapters.py` 包装
 - 12a（2026-12-10）：create_agent vs 第 4 周 run_agent，见 week12 notes §1。**新发现可用的免费模型 glm-5.4**（额度 100 万、几乎没用过，只能开思考，
   tool calling 正常）；12a 之后 kimi-k3.1-pro 约 69 万、glm-5.4 约 90.8 万、qwen3-vl-rerank 约 18.2 万（12a 用了约 3.6 万），qwen4-max 本任务没用（约 37.5 万）
 - 12b（2026-12-10）：手写 JSON-RPC，不花额度；SDK 和规范的两处不一致见 week12 notes §2
+- 12c（2026-12-10）：`codebase_server.py`（stdio / Streamable HTTP / stateless）。**本机 Kiro CLI 的 `mcp add` 因公司 MCP registry 解析失败用不了**，
+  没有手改配置绕过；需要的话用户可以问管理员。见 notes §3
 
 **Week 11（多模态）全部完成（2026-12-10）：11a-11d**
 
