@@ -5,11 +5,12 @@
 
 ## 当前位置
 
-**Week 10（Advanced RAG）进行中：10a 完成，下一个是 10b Hybrid（BM25 + RRF）**
+**Week 10（Advanced RAG）进行中：10a、10b 完成，下一个是 10c Rerank（`qwen3-vl-rerank`）**
 
 - 10a（2026-12-09）：语料换成 httpx 0.29.0（clone 到 `devenv_temp/references/repos/`，不入库），`src/week10_advanced_rag/corpus.py`
   和 56 题评测集；dense 基线和发现见 week10 notes §1。复审块和任务拆分（10a-10f）在大纲第 10 周末尾
-- 10b 要装 `rank_bm25` 和 `jieba`（pipenv 固定版本）；对比的重点是 hit@1 / MRR 和中文问题，标识符题 dense 已经 1.00
+- 10b（2026-12-10）：装了 `rank-bm25==0.2.2`、`jieba==0.42.1`；`framework/hybrid.py`。融合只在 dense 占大头（加权 α=0.7）时
+  多 1 道题，等权 RRF 反而更差；中文问题是语言问题，留给 10d 翻译式改写。10c rerank 的输入用 dense 或 α=0.7 的前 20-50 名，见 notes §2
 
 - 2026-12-09 读百炼和 Ollama 文档后回头复查了第 1-9 周：改了 `stream_chat`（本地模型改发 `max_tokens` / `reasoning_effort`，
   新增 `extra_body`），补了第 1-5 周 notes 的"和官方文档对照"段落，04b 新增 Part 3（reasoning_effort / thinking_budget）。
@@ -35,7 +36,7 @@
    和 `qwen3:4b-instruct-2507-q4_K_M`（2026-12-09 拉取，非思考版，可做同尺寸"思考 vs 不思考"对照）
    百炼 CLI 已装（`bailian-cli@2.21.0`，公网 npm、`--ignore-scripts`；遥测在 `~/.bailian/config.json` 关闭；OAuth 已登录）。
    `free_models.load_quotas` 现在优先用 `bl usage free`，控制台抓取只作后备；全部免费模型的"用完即停"都是 ON
-1. 第 10 周按大纲复审块的拆分推进：10b Hybrid → 10c Rerank（`qwen3-vl-rerank`）→ 10d Query Rewrite → 10e Pipeline → 10f 调用图；
+1. 第 10 周按大纲复审块的拆分推进：10c Rerank（`qwen3-vl-rerank`）→ 10d Query Rewrite → 10e Pipeline → 10f 调用图；
    每个任务文件前先跑 `tools/yuque/sync_quick_notes.py`；靶子是多跳、冲突（CHANGELOG）、中文问题，以及回归集的 q08
 2. `repos/advanced-rag-techniques`（INDEX 里 🟡）在 10c / 10d 时对照看一下
 3. 可选：04e 留的消融实验；第 3 周 05a 留的两个未验证原因（弱模型复制上一次输出 / 读不懂英文错误信息）；
@@ -57,7 +58,7 @@
 
 ## 用户自己的待办（不阻塞教练推进）
 
-- 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a、第 9 周 01a-05b 都还没答）
+- 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a、第 9 周 01a-05b、第 10 周 10a-10b 都还没答）
 - 重写 4 个核心函数：余弦、hit@k/MRR、`recursive_split`、`build_context`（见 `self_study_guide.md`）
 - 确认百炼控制台"只用免费额度 / 用完即停"仍然开启（2026-12-09 用 `bl usage free` 确认：全部免费模型 Auto-Stop 为 ON）
 - 离职前拷走 `devenv_temp/` 和 `.env.dev`（都不在 git 里）；项目结束后退出语雀和阿里云登录，让 cookie 失效；运行 `bl auth logout` 清掉百炼 CLI 存在 `~/.bailian/oauth/` 的明文凭据

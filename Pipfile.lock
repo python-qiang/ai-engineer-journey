@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "4aa215715ccd88aa0ba6647158f8a4c48874e178fc84a6fac09819c35066f558"
+            "sha256": "0b107c1d7e26e6e737c37df009e91496b190dcae2b83c68d897ccfcf074b7f1e"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -1022,6 +1022,13 @@
             ],
             "markers": "python_version >= '3.10'",
             "version": "==7.1.0"
+        },
+        "jieba": {
+            "hashes": [
+                "sha256:055ca12f62674fafed09427f176506079bc135638a14e23e25be909131928db2"
+            ],
+            "index": "pypi",
+            "version": "==0.42.1"
         },
         "jinja2": {
             "hashes": [
@@ -3027,6 +3034,14 @@
             "index": "pypi",
             "markers": "python_version >= '3.8'",
             "version": "==0.3.0"
+        },
+        "rank-bm25": {
+            "hashes": [
+                "sha256:096ccef76f8188563419aaf384a02f0ea459503fdf77901378d4fd9d87e5e51d",
+                "sha256:7bd4a95571adadfc271746fa146a4bcfd89c0cf731e49c3d1ad863290adbe8ae"
+            ],
+            "index": "pypi",
+            "version": "==0.2.2"
         },
         "referencing": {
             "hashes": [

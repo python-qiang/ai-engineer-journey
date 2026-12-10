@@ -18,6 +18,7 @@
 - **本地模型**: Ollama (qwen3:4b, qwen2.5:1.5b)
 - **云端 API**: 阿里云百炼 (OpenAI 兼容格式, qwen3.7-plus)
 - **框架**: LangChain 1.5 (langchain-core / -openai / -ollama / -chroma), DSPy 3.5
+- **检索**: Chroma, rank-bm25 + jieba (BM25 关键词检索)
 - **后续**: LangGraph, FastAPI, Next.js, MCP
 
 ## 项目结构
@@ -32,7 +33,7 @@ ai-engineer-journey/
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
 ├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
 ├── src/
-│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、rag、experiment、prompts、structured、tools、agent、lc 等
+│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、hybrid、rag、experiment、prompts、structured、tools、agent、lc 等
 │   ├── prompts/                   # Prompt 模板库(Jinja2, <类别>/<名字>.v<版本>.j2)
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
 │   │   └── docs/                  # Week 1 学习笔记
@@ -45,7 +46,7 @@ ai-engineer-journey/
 │   ├── week07_vector_db/          # Chroma 向量库
 │   ├── week08_naive_rag/          # Naive RAG、失败案例集、rag_demo.py
 │   ├── week09_langchain/          # LangChain 1.x: LCEL、模板与结构化输出、LCEL 版 RAG、对话历史、框架边界、DSPy 入门
-│   ├── week10_advanced_rag/       # Advanced RAG: httpx 语料与 56 题评测集(corpus.py), Hybrid / Rerank / Query Rewrite / 调用图(进行中)
+│   ├── week10_advanced_rag/       # Advanced RAG: httpx 语料与 56 题评测集(corpus.py), Hybrid(10b) / Rerank / Query Rewrite / 调用图(进行中)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
@@ -110,4 +111,4 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 8: 组装 Naive RAG（08a 全链路 + 来源引用, 08b 失败案例集, 08c 简单优化与评估报告, rag_demo.py 命令行 Demo）
 - [x] Month 1 团队交付：Demo + 技术总结与分享材料（`docs/month1_rag_share.md`）
 - [x] Week 9: LangChain 1.x 与 LCEL (01a Runnable 协议, 02a 模板与结构化输出, 03a LCEL 版 RAG, 04a 对话历史, 05a 框架边界与 Workflow vs Agent, 05b DSPy 入门)
-- [ ] Week 10: Advanced RAG (10a 语料与评测集 ✅, 10b-10f 进行中)
+- [ ] Week 10: Advanced RAG (10a 语料与评测集 ✅, 10b Hybrid BM25 + 融合 ✅, 10c-10f 进行中)

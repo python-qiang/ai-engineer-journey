@@ -1690,6 +1690,9 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 10a（2026-12-09）：`corpus.py` + 56 题评测集；查出并改写了 4 道照抄原文的英文题（改写后 dense 基线也掉了约 1 成）；
   dense 基线 hit@5 dev 0.79 / test 0.79、hit@10 0.88 / 0.92；标识符题 hit@5 = 1.00（错误码类失败仍没复现），
   弱点是多跳、冲突（CHANGELOG 那条），其次是中文问题；回归集 h01 已能召回、q08 第二跳排第 8。修了 `parse_markdown` 把代码块注释当标题的 bug。详见 week10 notes §1
+- 10b（2026-12-10）：`framework/hybrid.py`（4 档分词、BM25Index、RRF、加权融合）。BM25 单独 dev hit@5 0.62 vs dense 0.79，中文问题最差；
+  等权 RRF 比纯 dense 差，dense 占 0.7 的加权融合在 dev / test 各多 1 道题；中文回归集上 RRF 把 hit@5 补到 1.00、q08 第 8 → 第 3；
+  加了"只给标识符"的探针，dense 也能进前 3，错误码类失败仍没复现。详见 week10 notes §2
 
 #### 本周验收标准
 
