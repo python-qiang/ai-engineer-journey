@@ -1980,6 +1980,44 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - [ ]  写出至少 1 个能被 Agent 自主发现并加载的 Skill
 - [ ]  有全量 prompt vs 按需加载的 token / 效果对比数据
 
+#### 开课复审（2026-12-10）
+
+装了 `mcp==1.30.0`、`langchain-mcp-adapters==0.3.2`（pipenv 固定版本）。PyPI 上 mcp 已经到 2.3.0，但 adapters 0.3.2 要求 `mcp<2.0.0`，所以用 1.x 最后一版；2.x 的变化等 adapters 跟上再看。先对照**装好的代码**核实：
+
+- **`create_react_agent` 已弃用**：`langgraph.prebuilt.create_react_agent` 标了 `LangGraphDeprecatedSinceV10`，LangChain 1.x 的正式写法是 `langchain.agents.create_agent` + middleware（中间件）。
+  装好的 middleware 里和本周直接相关的有：`ToolCallLimitMiddleware` / `ModelCallLimitMiddleware`（对应第 4 周的 max_iterations）、`ToolRetryMiddleware` / `ToolErrorMiddleware`（工具失败处理）、
+  `HumanInTheLoopMiddleware`（人工审批）、`LLMToolSelectorMiddleware`（工具多时先让模型挑几个）
+- **MCP 协议版本**：SDK 1.30.0 的最新版本是 `2025-11-25`，支持 `2024-11-05` / `2025-03-26` / `2025-06-18` / `2025-11-25`，initialize 时双方协商版本。
+  Transport（传输层）是 stdio 和 **Streamable HTTP**；原大纲写的"SSE（HTTP 远程）"在 2025-03-26 版已被 Streamable HTTP 取代（SDK 里仍保留，只为兼容旧客户端）
+- MCP 除了 Server 端的 Tools / Resources / Prompts，还有 Client 端能力（sampling 让 server 借用客户端的模型、elicitation 让 server 向用户追问、roots 告诉 server 可访问的目录），本周只讲概念
+- Kiro CLI 自带 `kiro-cli mcp add/list/status`，可以直接做"外部客户端调用我的 server"的验收，不需要 Claude Desktop
+
+外部材料（只当线索，数字都未核实）：
+- 《Agent 三大思考范式》：ReAct / Plan-and-Execute / Reflection 常组合使用；多 Agent 是编排方式，不是第四种范式。本周只做 ReAct，Plan-and-Execute 放到第 13 周用 LangGraph 做
+- 《Skill 过多命中率断崖》：工具 / Skill 变多时选择准确率下降；四种对策是写清触发和不触发场景、progressive disclosure（渐进式披露）、语义路由（先检索出相关工具再交给模型）、拿不准时反问。文中的 80% → 13.6% 要用自己的实验验证
+- 《意图识别与路由》：Function Call / 提示词分类 / RAG 分类 / 微调四种方案，和上一条的工具路由是同一个问题；对照 04b 的 router
+- 《MCP 高并发》：MCP 有会话（`Mcp-Session-Id`），不能像无状态 HTTP 那样随便负载均衡；状态外置或粘滞路由。本周只演示 stateful vs stateless 的区别，部署留第 17 周
+- 《Coding Agent 演进》：One Action Multiple Surface（同一个业务函数同时给 UI 和 MCP 调用），所以本周的工具先写成普通函数，再分别包装成 LangChain 工具和 MCP 工具
+
+调整：
+- **工具换成北极星产品的代码库工具**：原大纲的"查询数据库（SQLite）""搜索文档"改为对 httpx 0.29.0（第 10 周的语料）的 `search_docs`（dense top-20 → rerank）、`find_symbol`、`get_callers` / `get_callees` / `get_impact`（第 10 周 10f 的调用图）、`read_source`。
+  业务函数写一次，第 4 周 ToolRegistry、LangChain、MCP 三种包装复用
+- §1 对比对象明确为第 4 周的 `run_agent`：同一组工具、同一组题，比答案、步数、token
+- §3 / §4 先用手写 JSON-RPC（对 stdio 子进程收发原始消息）看协议本身，再用 SDK；和第 1 周"不用 SDK 发 HTTP"同一个思路
+- §5 的安全部分承接 `cross_week_deferrals.md` 分流来的 **instruction hierarchy（指令层级：system > user > 工具返回内容）/ trust boundary（信任边界）**：
+  tool poisoning（工具描述里藏指令）和工具结果里的 indirect prompt injection（间接提示注入），加上第 11 周 11a 留下的图片注入；只做攻击复现和轻量防护（结果加隔离标记、副作用工具人工审批、最小权限），护栏工程留第 15 周
+- 开源 MCP Server 用官方的 filesystem server（npx 运行，只给 httpx 仓库目录的只读权限）；GitHub MCP Server 需要 token 和外网，不用
+- Agent Skills（北极星对齐）和"工具太多怎么选"分成两个任务
+
+任务拆分（一个任务一个文件）：
+- 12a：`create_agent` + 代码库工具（`@tool`、Pydantic 参数、异步工具、错误处理），和第 4 周 `run_agent` 对比
+- 12b：手写 JSON-RPC 走一遍 MCP 生命周期（initialize → initialized → tools/list → tools/call → resources → prompts → 错误）
+- 12c：用 FastMCP 写代码库 MCP Server（tools + resources + prompts、tool annotations、structured output），stdio 和 Streamable HTTP 两种跑法，接入 Kiro CLI
+- 12d：Agent 通过 `langchain-mcp-adapters` 同时用两个 MCP Server（自己的 + 官方 filesystem），对比直接 function calling 的开销；高风险工具人工审批
+- 12e：MCP 安全：tool poisoning、工具结果注入、图片注入的复现和防护
+- 12f：Agent Skills：`SKILL.md` + 按需加载，对比全量 prompt 的 token 和效果
+- 12g：工具变多时的选择：全量 / LLM 预选 / embedding 语义路由，在不同工具数量下的准确率和 token
+
 #### 本周验收标准
 
 - [ ]  能用 LangChain 构建带多工具的 ReAct Agent
