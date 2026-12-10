@@ -59,17 +59,34 @@ from framework.free_models import free_models
 
 CLOUD_MODELS = ("deepseek-v4.1-flash", "qwen4-35b-a3b", "tongyi-xiaomi-analysis-flash")
 JSON_OBJECT = {"type": "json_object"}
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week03"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week03"
+)
 
 
 def variants_for(model):
     url = {"url": ollama_base_url} if model == LOCAL_WEAK_MODEL else {}
     return [
-        Variant("P0: C1, no JSON Mode", lambda item: task04c.build_c1(item["review"]), model, **url),
-        Variant("J1: C1 + JSON Mode", lambda item: task04c.build_c1(item["review"]), model,
-                response_format=JSON_OBJECT, **url),
-        Variant("J2: C2 + JSON Mode", lambda item: task04c.build_c2(item["review"]), model,
-                response_format=JSON_OBJECT, **url),
+        Variant(
+            "P0: C1, no JSON Mode",
+            lambda item: task04c.build_c1(item["review"]),
+            model,
+            **url,
+        ),
+        Variant(
+            "J1: C1 + JSON Mode",
+            lambda item: task04c.build_c1(item["review"]),
+            model,
+            response_format=JSON_OBJECT,
+            **url,
+        ),
+        Variant(
+            "J2: C2 + JSON Mode",
+            lambda item: task04c.build_c2(item["review"]),
+            model,
+            response_format=JSON_OBJECT,
+            **url,
+        ),
     ]
 
 
@@ -81,7 +98,10 @@ if __name__ == "__main__":
     models = [m for m in CLOUD_MODELS if m in free] + [LOCAL_WEAK_MODEL]
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     out_path = RESULTS_DIR / "03a_json_mode.md"
-    results = {m: run_experiment(f"JSON Mode on {m}", DATASET, variants_for(m), evaluate) for m in models}
+    results = {
+        m: run_experiment(f"JSON Mode on {m}", DATASET, variants_for(m), evaluate)
+        for m in models
+    }
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
         print(f"\n\n{'#' * 70}")
         print(f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}")
@@ -92,7 +112,11 @@ if __name__ == "__main__":
         for result in results.values():
             print_report(result)
             for r in result["records"]:
-                if r["error"] or not r["metrics"].get("schema_ok") or r["metrics"]["correct"] is not True:
+                if (
+                    r["error"]
+                    or not r["metrics"].get("schema_ok")
+                    or r["metrics"]["correct"] is not True
+                ):
                     shown = r["error"] or r["content"]
                     print(f"- {r['variant']} R{r['item'] + 1}: {shown[:110]!r}")
     save(results, RESULTS_DIR / "03a_records.json")

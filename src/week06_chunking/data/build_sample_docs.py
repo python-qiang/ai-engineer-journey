@@ -22,26 +22,64 @@ LINE_HEIGHT = 18
 HANDBOOK_PAGES = [
     [
         ("h1", "第一章 考勤与工作时间"),
-        ("p", "公司实行标准工时制, 工作时间为周一至周五 9:00 至 18:00, 中午 12:00 至 13:00 为午休时间。"),
-        ("p", "员工每日需要在 OA 系统中完成上下班打卡。迟到 30 分钟以内且每月不超过 3 次的, 不影响当月绩效; 超过 3 次的, 由部门负责人进行谈话提醒。"),
-        ("p", "因公外出无法打卡的, 应当在当天通过 OA 系统提交外出说明, 经直属上级审批后视为正常出勤。"),
+        (
+            "p",
+            "公司实行标准工时制, 工作时间为周一至周五 9:00 至 18:00, 中午 12:00 至 13:00 为午休时间。",
+        ),
+        (
+            "p",
+            "员工每日需要在 OA 系统中完成上下班打卡。迟到 30 分钟以内且每月不超过 3 次的, 不影响当月绩效; 超过 3 次的, 由部门负责人进行谈话提醒。",
+        ),
+        (
+            "p",
+            "因公外出无法打卡的, 应当在当天通过 OA 系统提交外出说明, 经直属上级审批后视为正常出勤。",
+        ),
         ("h1", "第二章 假期"),
-        ("p", "员工享有带薪年假。年假天数根据累计工作年限确定, 具体标准见下表。年假申请需要至少提前三个工作日在 OA 系统中提交, 由直属上级审批。"),
+        (
+            "p",
+            "员工享有带薪年假。年假天数根据累计工作年限确定, 具体标准见下表。年假申请需要至少提前三个工作日在 OA 系统中提交, 由直属上级审批。",
+        ),
     ],
     [
-        ("table", [["累计工作年限", "年假天数"], ["满 1 年不满 10 年", "5 天"], ["满 10 年不满 20 年", "10 天"], ["满 20 年及以上", "15 天"]]),
-        ("p", "当年未休完的年假, 可以顺延至次年 3 月 31 日前使用, 逾期作废, 不折算为工资。"),
-        ("p", "病假需要提供二级及以上医院出具的病假证明。连续病假 3 天以内由直属上级审批, 超过 3 天需要人力资源部备案。"),
-        ("p", "员工依法登记结婚的, 享受婚假 3 天; 符合国家规定的, 另享受地方规定的延长婚假。婚假应在结婚登记之日起一年内休完。"),
+        (
+            "table",
+            [
+                ["累计工作年限", "年假天数"],
+                ["满 1 年不满 10 年", "5 天"],
+                ["满 10 年不满 20 年", "10 天"],
+                ["满 20 年及以上", "15 天"],
+            ],
+        ),
+        (
+            "p",
+            "当年未休完的年假, 可以顺延至次年 3 月 31 日前使用, 逾期作废, 不折算为工资。",
+        ),
+        (
+            "p",
+            "病假需要提供二级及以上医院出具的病假证明。连续病假 3 天以内由直属上级审批, 超过 3 天需要人力资源部备案。",
+        ),
+        (
+            "p",
+            "员工依法登记结婚的, 享受婚假 3 天; 符合国家规定的, 另享受地方规定的延长婚假。婚假应在结婚登记之日起一年内休完。",
+        ),
         ("h1", "第三章 远程办公"),
-        ("p", "经直属上级批准, 员工每周可以远程办公 1 天。远程办公期间应保持即时通讯工具在线, 并按时参加线上会议。涉及客户现场或实验室设备的岗位不适用远程办公。"),
+        (
+            "p",
+            "经直属上级批准, 员工每周可以远程办公 1 天。远程办公期间应保持即时通讯工具在线, 并按时参加线上会议。涉及客户现场或实验室设备的岗位不适用远程办公。",
+        ),
     ],
     [
         ("h1", "第四章 费用审批"),
-        ("p", "单笔报销金额在 5000 元以下的, 由部门经理审批; 5000 元及以上的, 需要部门总监审批; 50000 元及以上的, 还需要财务总监审批。"),
+        (
+            "p",
+            "单笔报销金额在 5000 元以下的, 由部门经理审批; 5000 元及以上的, 需要部门总监审批; 50000 元及以上的, 还需要财务总监审批。",
+        ),
         ("p", "各部门总监名单以 IT 支持知识库中的组织架构页面为准。"),
         ("h1", "第五章 离职"),
-        ("p", "员工主动离职的, 试用期内应提前 3 天、转正后应提前 30 天以书面形式通知公司。离职前需要完成工作交接, 并归还电脑、门禁卡等公司资产。"),
+        (
+            "p",
+            "员工主动离职的, 试用期内应提前 3 天、转正后应提前 30 天以书面形式通知公司。离职前需要完成工作交接, 并归还电脑、门禁卡等公司资产。",
+        ),
         ("p", "离职员工的最后一个月工资, 在完成全部交接手续后的下一个发薪日发放。"),
     ],
 ]
@@ -62,9 +100,16 @@ def draw_table(page: pymupdf.Page, rows: list[list[str]], top: float) -> float:
     left, col_w, row_h = 72, 220, 22
     for r, row in enumerate(rows):
         for c, cell in enumerate(row):
-            rect = pymupdf.Rect(left + c * col_w, top + r * row_h, left + (c + 1) * col_w, top + (r + 1) * row_h)
+            rect = pymupdf.Rect(
+                left + c * col_w,
+                top + r * row_h,
+                left + (c + 1) * col_w,
+                top + (r + 1) * row_h,
+            )
             page.draw_rect(rect, color=(0, 0, 0), width=0.8)
-            page.insert_text((rect.x0 + 6, rect.y0 + 15), cell, fontname=FONT, fontsize=10)
+            page.insert_text(
+                (rect.x0 + 6, rect.y0 + 15), cell, fontname=FONT, fontsize=10
+            )
     return top + len(rows) * row_h + 14
 
 
@@ -73,8 +118,20 @@ def build_handbook_pdf(path: Path) -> None:
     total = len(HANDBOOK_PAGES)
     for number, blocks in enumerate(HANDBOOK_PAGES, start=1):
         page = doc.new_page(width=595, height=842)
-        page.insert_text((72, 40), "示例科技 员工手册 2024 版    内部资料 请勿外传", fontname=FONT, fontsize=8, color=(0.4, 0.4, 0.4))
-        page.insert_text((260, 815), f"第 {number} 页 共 {total} 页", fontname=FONT, fontsize=8, color=(0.4, 0.4, 0.4))
+        page.insert_text(
+            (72, 40),
+            "示例科技 员工手册 2024 版    内部资料 请勿外传",
+            fontname=FONT,
+            fontsize=8,
+            color=(0.4, 0.4, 0.4),
+        )
+        page.insert_text(
+            (260, 815),
+            f"第 {number} 页 共 {total} 页",
+            fontname=FONT,
+            fontsize=8,
+            color=(0.4, 0.4, 0.4),
+        )
         y = 90
         for kind, content in blocks:
             if kind == "h1":
@@ -101,7 +158,9 @@ def build_scanned_pdf(path: Path) -> None:
     pixmap = page.get_pixmap(dpi=100, colorspace=pymupdf.csGRAY)
     scanned = pymupdf.open()
     target = scanned.new_page(width=595, height=842)
-    target.insert_image(target.rect, stream=pixmap.tobytes(output="jpg", jpg_quality=60))
+    target.insert_image(
+        target.rect, stream=pixmap.tobytes(output="jpg", jpg_quality=60)
+    )
     scanned.save(path, deflate=True)
 
 
@@ -109,20 +168,35 @@ def build_travel_docx(path: Path) -> None:
     d = docx.Document()
     d.add_heading("示例科技 差旅报销制度(2024 版)", level=1)
     d.add_heading("一、适用范围", level=2)
-    d.add_paragraph("本制度适用于公司全体正式员工因公出差产生的交通、住宿和餐饮费用。实习生出差参照本制度执行, 但需要额外由导师审批。")
+    d.add_paragraph(
+        "本制度适用于公司全体正式员工因公出差产生的交通、住宿和餐饮费用。实习生出差参照本制度执行, 但需要额外由导师审批。"
+    )
     d.add_heading("二、住宿标准", level=2)
     d.add_paragraph("员工出差住宿按目的地城市等级执行以下每晚限额, 超出部分由个人承担:")
     table = d.add_table(rows=1, cols=2)
     table.style = "Table Grid"
-    table.rows[0].cells[0].text, table.rows[0].cells[1].text = "城市等级", "每晚住宿限额"
-    for tier, limit in [("一线城市(北京、上海、广州、深圳)", "500 元"), ("二线城市", "350 元"), ("其他城市", "250 元")]:
+    table.rows[0].cells[0].text, table.rows[0].cells[1].text = (
+        "城市等级",
+        "每晚住宿限额",
+    )
+    for tier, limit in [
+        ("一线城市(北京、上海、广州、深圳)", "500 元"),
+        ("二线城市", "350 元"),
+        ("其他城市", "250 元"),
+    ]:
         cells = table.add_row().cells
         cells[0].text, cells[1].text = tier, limit
     d.add_heading("三、发票与报销时限", level=2)
-    d.add_paragraph("所有报销必须提供合规的增值税发票, 电子发票需要上传 PDF 原件。出差结束后 30 天内提交报销申请, 逾期不予受理。")
-    d.add_paragraph("报销通过青鸾报销系统提交, 审批流程按员工手册第四章的金额权限执行。")
+    d.add_paragraph(
+        "所有报销必须提供合规的增值税发票, 电子发票需要上传 PDF 原件。出差结束后 30 天内提交报销申请, 逾期不予受理。"
+    )
+    d.add_paragraph(
+        "报销通过青鸾报销系统提交, 审批流程按员工手册第四章的金额权限执行。"
+    )
     d.add_heading("四、交通", level=2)
-    d.add_paragraph("出差优先乘坐高铁二等座; 单程超过 6 小时或有紧急任务的, 经部门经理批准可以乘坐飞机经济舱。市内交通凭票据实报销。")
+    d.add_paragraph(
+        "出差优先乘坐高铁二等座; 单程超过 6 小时或有紧急任务的, 经部门经理批准可以乘坐飞机经济舱。市内交通凭票据实报销。"
+    )
     d.save(path)
 
 

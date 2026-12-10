@@ -66,7 +66,9 @@ from framework.structured import extract, json_schema_format
 
 CLOUD_MODELS = ("deepseek-v4.1-flash", "qwen4-35b-a3b", "tongyi-xiaomi-analysis-flash")
 EXTRACT_MODEL = "deepseek-v4.1-flash"
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week03"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week03"
+)
 
 
 def build_s1(review):
@@ -76,10 +78,20 @@ def build_s1(review):
 def review_variants(model):
     url = {"url": ollama_base_url} if model == LOCAL_WEAK_MODEL else {}
     return [
-        Variant("J2: C2 + JSON Mode", lambda item: task04c.build_c2(item["review"]), model,
-                response_format={"type": "json_object"}, **url),
-        Variant("S1: minimal prompt + json_schema", lambda item: build_s1(item["review"]), model,
-                response_format=json_schema_format(ReviewAnalysis), **url),
+        Variant(
+            "J2: C2 + JSON Mode",
+            lambda item: task04c.build_c2(item["review"]),
+            model,
+            response_format={"type": "json_object"},
+            **url,
+        ),
+        Variant(
+            "S1: minimal prompt + json_schema",
+            lambda item: build_s1(item["review"]),
+            model,
+            response_format=json_schema_format(ReviewAnalysis),
+            **url,
+        ),
     ]
 
 
@@ -93,8 +105,12 @@ class ProductInfo(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(description="商品名")
     brand: str | None = Field(description="品牌, 文本里没有写就填 null")
-    price: float | None = Field(description="价格(元), 换算成数字, 如 1.2k -> 1200; 没写填 null")
-    in_stock: bool | None = Field(description="是否有货; 写了售罄/缺货为 false, 没提到填 null")
+    price: float | None = Field(
+        description="价格(元), 换算成数字, 如 1.2k -> 1200; 没写填 null"
+    )
+    in_stock: bool | None = Field(
+        description="是否有货; 写了售罄/缺货为 false, 没提到填 null"
+    )
     specs: list[Spec] = Field(description="文本里写到的规格, 没有就是空列表")
 
 
@@ -120,11 +136,26 @@ class MeetingMinutes(BaseModel):
 
 
 PRODUCTS = [
-    ("小米 65 寸电视, 4K 屏幕, 售价 2999 元, 现货。", {"brand": "小米", "price": 2999.0, "in_stock": True}),
-    ("这款保温杯容量 500ml, 有黑白两色, 99 元包邮。", {"brand": None, "price": 99.0, "in_stock": None}),
-    ("戴森吹风机 HD15, 价格 1.2k, 目前已售罄, 预计下周补货。", {"brand": "戴森", "price": 1200.0, "in_stock": False}),
-    ("机械键盘, 青轴, 87 键, 支持蓝牙和有线双模。", {"brand": None, "price": None, "in_stock": None}),
-    ('华为 "Mate 70" 手机, 12GB+512GB, 到手价 5499 元, 库存充足。', {"brand": "华为", "price": 5499.0, "in_stock": True}),
+    (
+        "小米 65 寸电视, 4K 屏幕, 售价 2999 元, 现货。",
+        {"brand": "小米", "price": 2999.0, "in_stock": True},
+    ),
+    (
+        "这款保温杯容量 500ml, 有黑白两色, 99 元包邮。",
+        {"brand": None, "price": 99.0, "in_stock": None},
+    ),
+    (
+        "戴森吹风机 HD15, 价格 1.2k, 目前已售罄, 预计下周补货。",
+        {"brand": "戴森", "price": 1200.0, "in_stock": False},
+    ),
+    (
+        "机械键盘, 青轴, 87 键, 支持蓝牙和有线双模。",
+        {"brand": None, "price": None, "in_stock": None},
+    ),
+    (
+        '华为 "Mate 70" 手机, 12GB+512GB, 到手价 5499 元, 库存充足。',
+        {"brand": "华为", "price": 5499.0, "in_stock": True},
+    ),
 ]
 
 MEETING = """周三产品例会, 参会: 小明、Alice、小红。
@@ -135,7 +166,10 @@ IRRELEVANT = "今天天气不错, 适合出去走走。"
 
 
 def run_reviews(models):
-    return {m: run_experiment(f"reviews on {m}", DATASET, review_variants(m), evaluate) for m in models}
+    return {
+        m: run_experiment(f"reviews on {m}", DATASET, review_variants(m), evaluate)
+        for m in models
+    }
 
 
 def run_extractions():
@@ -144,20 +178,33 @@ def run_extractions():
         result = extract(text, ProductInfo, model=EXTRACT_MODEL)
         got = result.value.model_dump() if result.value else {}
         checks = {k: got.get(k) == v for k, v in gt.items()} if result.value else {}
-        rows.append({"text": text, "raw": result.raw, "errors": result.errors, "checks": checks})
+        rows.append(
+            {"text": text, "raw": result.raw, "errors": result.errors, "checks": checks}
+        )
     meeting = extract(MEETING, MeetingMinutes, model=EXTRACT_MODEL)
-    irrelevant = {name: extract(IRRELEVANT, cls, model=EXTRACT_MODEL) for name, cls in
-                  (("ProductInfo", ProductInfo), ("ProductInfoV2", ProductInfoV2))}
+    irrelevant = {
+        name: extract(IRRELEVANT, cls, model=EXTRACT_MODEL)
+        for name, cls in (
+            ("ProductInfo", ProductInfo),
+            ("ProductInfoV2", ProductInfoV2),
+        )
+    }
     return rows, meeting, irrelevant
 
 
 def print_extractions(rows, meeting, irrelevant):
     print(f"\n## E2 product extraction ({EXTRACT_MODEL})\n")
     for row in rows:
-        print(f"- {row['text']}\n  raw: {row['raw']}\n  errors: {row['errors'] or 'none'} | checks: {row['checks']}")
+        print(
+            f"- {row['text']}\n  raw: {row['raw']}\n  errors: {row['errors'] or 'none'} | checks: {row['checks']}"
+        )
     total = sum(len(r["checks"]) for r in rows)
-    print(f"\nfield checks passed: {sum(sum(r['checks'].values()) for r in rows)}/{total}")
-    print(f"\n## E3 meeting minutes ({EXTRACT_MODEL})\n\nraw: {meeting.raw}\nerrors: {meeting.errors or 'none'}")
+    print(
+        f"\nfield checks passed: {sum(sum(r['checks'].values()) for r in rows)}/{total}"
+    )
+    print(
+        f"\n## E3 meeting minutes ({EXTRACT_MODEL})\n\nraw: {meeting.raw}\nerrors: {meeting.errors or 'none'}"
+    )
     print(f"\n## E4 irrelevant text ({EXTRACT_MODEL}): {IRRELEVANT!r}\n")
     for name, result in irrelevant.items():
         print(f"- {name}: raw={result.raw} | errors={result.errors or 'none'}")
@@ -181,13 +228,26 @@ if __name__ == "__main__":
         for result in reviews.values():
             print_report(result)
             for r in result["records"]:
-                if r["variant"].startswith("S1") and (r["error"] or not r["metrics"].get("schema_ok")):
-                    print(f"- {r['variant']} R{r['item'] + 1}: {(r['error'] or r['content'])[:110]!r}")
+                if r["variant"].startswith("S1") and (
+                    r["error"] or not r["metrics"].get("schema_ok")
+                ):
+                    print(
+                        f"- {r['variant']} R{r['item'] + 1}: {(r['error'] or r['content'])[:110]!r}"
+                    )
         print_extractions(rows, meeting, irrelevant)
     save(reviews, RESULTS_DIR / "04a_review_records.json")
-    (RESULTS_DIR / "04a_extraction_records.json").write_text(json.dumps(
-        {"products": rows, "meeting": meeting.raw,
-         "irrelevant": {k: v.raw for k, v in irrelevant.items()}}, ensure_ascii=False, indent=1), encoding="utf-8")
+    (RESULTS_DIR / "04a_extraction_records.json").write_text(
+        json.dumps(
+            {
+                "products": rows,
+                "meeting": meeting.raw,
+                "irrelevant": {k: v.raw for k, v in irrelevant.items()},
+            },
+            ensure_ascii=False,
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
     print(f"Output saved to {out_path}")
 
 

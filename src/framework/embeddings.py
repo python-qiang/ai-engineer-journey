@@ -63,7 +63,9 @@ def embed(
 
     logger.debug("embed: model=%s, url=%s", model, url[:40])
 
-    resp = httpx.post(url, headers=headers, json=payload, timeout=httpx.Timeout(60.0, connect=10.0))
+    resp = httpx.post(
+        url, headers=headers, json=payload, timeout=httpx.Timeout(60.0, connect=10.0)
+    )
 
     if resp.status_code != 200:
         try:
@@ -87,16 +89,22 @@ def is_multimodal_embedding(model: str) -> bool:
     return "vl-embedding" in model or "multimodal-embedding" in model
 
 
-def _embed_multimodal(texts, model, headers, dimensions) -> tuple[list[list[float]], dict | None]:
+def _embed_multimodal(
+    texts, model, headers, dimensions
+) -> tuple[list[list[float]], dict | None]:
     """DashScope native multimodal-embedding endpoint (text only here). Batch limit: 20 items."""
     texts = [texts] if isinstance(texts, str) else texts
     payload = {"model": model, "input": {"contents": [{"text": t} for t in texts]}}
     if dimensions is not None:
         payload["parameters"] = {"dimension": dimensions}
     url = f"{API_HOST}/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding"
-    resp = httpx.post(url, headers=headers, json=payload, timeout=httpx.Timeout(60.0, connect=10.0))
+    resp = httpx.post(
+        url, headers=headers, json=payload, timeout=httpx.Timeout(60.0, connect=10.0)
+    )
     if resp.status_code != 200:
-        logger.error("Embedding API error: HTTP %d - %s", resp.status_code, resp.text[:200])
+        logger.error(
+            "Embedding API error: HTTP %d - %s", resp.status_code, resp.text[:200]
+        )
         raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
     data = resp.json()
     items = sorted(data["output"]["embeddings"], key=lambda item: item["index"])
@@ -127,7 +135,9 @@ def embed_many(
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{model.replace('/', '_').replace(':', '_')}.json"
     cache: dict[str, list[float]] = (
-        json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}
+        json.loads(cache_file.read_text(encoding="utf-8"))
+        if cache_file.exists()
+        else {}
     )
 
     def key(text: str) -> str:

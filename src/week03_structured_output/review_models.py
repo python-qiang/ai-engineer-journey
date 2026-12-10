@@ -16,9 +16,15 @@ class ReviewAnalysis(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    sentiment: Sentiment = Field(description="评论的整体情感; 没有明显褒贬、只陈述事实时取 中性")
-    reason: str = Field(min_length=1, max_length=30, description="判断理由, 不超过 30 个字")
-    keywords: list[str] = Field(min_length=1, max_length=3, description="1 到 3 个关键词")
+    sentiment: Sentiment = Field(
+        description="评论的整体情感; 没有明显褒贬、只陈述事实时取 中性"
+    )
+    reason: str = Field(
+        min_length=1, max_length=30, description="判断理由, 不超过 30 个字"
+    )
+    keywords: list[str] = Field(
+        min_length=1, max_length=3, description="1 到 3 个关键词"
+    )
 
     @field_validator("keywords")
     @classmethod
@@ -52,7 +58,11 @@ class ProductReview(BaseModel):
     @model_validator(mode="after")
     def rating_matches_sentiment(self):
         if self.rating >= 4 and self.sentiment is Sentiment.NEGATIVE:
-            raise ValueError(f"rating {self.rating} contradicts sentiment {self.sentiment.value}")
+            raise ValueError(
+                f"rating {self.rating} contradicts sentiment {self.sentiment.value}"
+            )
         if self.rating <= 2 and self.sentiment is Sentiment.POSITIVE:
-            raise ValueError(f"rating {self.rating} contradicts sentiment {self.sentiment.value}")
+            raise ValueError(
+                f"rating {self.rating} contradicts sentiment {self.sentiment.value}"
+            )
         return self

@@ -38,7 +38,9 @@ def render_messages(name, version, **variables):
     text = render(name, version, **variables)
     parts = _ROLE_MARKER.split(text)
     if parts[0].strip():
-        raise ValueError(f"{template_path(name, version)}: text before the first [[role]] marker")
+        raise ValueError(
+            f"{template_path(name, version)}: text before the first [[role]] marker"
+        )
     messages = []
     for role, content in zip(parts[1::2], parts[2::2]):
         messages.append({"role": role, "content": content.strip()})

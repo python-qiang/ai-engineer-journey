@@ -70,7 +70,9 @@ from framework.embeddings import embed_many
 from framework.tokens import _resolve_tokenizer
 
 DATA_DIR = Path(__file__).parent / "data"
-CLOUD_PRICE_CNY_PER_MILLION_TOKENS = 0.125  # qwen3.7-text-embedding-flash, Beijing, per official docs
+CLOUD_PRICE_CNY_PER_MILLION_TOKENS = (
+    0.125  # qwen3.7-text-embedding-flash, Beijing, per official docs
+)
 FIXED_OVERHEAD_TOKENS_PER_TEXT = 16  # measured in 05a
 
 
@@ -85,11 +87,16 @@ class Config:
     doc_with_title: bool = True
 
 
-CLOUD = Config("cloud flash", DEFAULT_EMBEDDING_MODEL, beijing_openai_embedding_http_api_url)
+CLOUD = Config(
+    "cloud flash", DEFAULT_EMBEDDING_MODEL, beijing_openai_embedding_http_api_url
+)
 GEMMA = Config("local gemma-270m", LOCAL_EMBEDDING_MODEL, ollama_embedding_url)
 NOMIC = Config("local nomic-v2-moe", "nomic-embed-text-v2-moe", ollama_embedding_url)
 NOMIC_PREFIXED = replace(
-    NOMIC, name="nomic + prefixes", query_prefix="search_query: ", doc_prefix="search_document: "
+    NOMIC,
+    name="nomic + prefixes",
+    query_prefix="search_query: ",
+    doc_prefix="search_document: ",
 )
 
 
@@ -146,14 +153,19 @@ def normalize_rows(matrix: np.ndarray) -> np.ndarray:
     return matrix / np.linalg.norm(matrix, axis=1, keepdims=True)
 
 
-def rank_all(cfg: Config, docs: list[dict], queries: list[dict], query_cfg: Config | None = None) -> list[list[str]]:
+def rank_all(
+    cfg: Config, docs: list[dict], queries: list[dict], query_cfg: Config | None = None
+) -> list[list[str]]:
     """Return, for each query, all doc ids sorted by cosine similarity (best first).
 
     query_cfg lets queries be encoded by a different model than the documents (used in e5 on purpose).
     """
     query_cfg = query_cfg or cfg
     doc_vectors = embed_many(
-        [doc_text(d, cfg) for d in docs], model=cfg.model, url=cfg.url, dimensions=cfg.dimensions
+        [doc_text(d, cfg) for d in docs],
+        model=cfg.model,
+        url=cfg.url,
+        dimensions=cfg.dimensions,
     )
     query_vectors = embed_many(
         [query_cfg.query_prefix + q["text"] for q in queries],
@@ -178,9 +190,15 @@ def evaluate(rankings: list[list[str]], queries: list[dict]) -> dict:
 
     rr = [reciprocal_rank(r, q["expected"]) for r, q in zip(rankings, queries)]
     result = {
-        "hit@1": mean([hit_at_k(r, q["expected"], 1) for r, q in zip(rankings, queries)]),
-        "hit@3": mean([hit_at_k(r, q["expected"], 3) for r, q in zip(rankings, queries)]),
-        "hit@5": mean([hit_at_k(r, q["expected"], 5) for r, q in zip(rankings, queries)]),
+        "hit@1": mean(
+            [hit_at_k(r, q["expected"], 1) for r, q in zip(rankings, queries)]
+        ),
+        "hit@3": mean(
+            [hit_at_k(r, q["expected"], 3) for r, q in zip(rankings, queries)]
+        ),
+        "hit@5": mean(
+            [hit_at_k(r, q["expected"], 5) for r, q in zip(rankings, queries)]
+        ),
         "mrr": mean(rr),
         "mrr_dev": mean([x for x, q in zip(rr, queries) if split_of(q) == "dev"]),
         "mrr_test": mean([x for x, q in zip(rr, queries) if split_of(q) == "test"]),
@@ -205,7 +223,9 @@ def row(name: str, m: dict) -> str:
 def estimate_cloud_cost(docs: list[dict], queries: list[dict]) -> tuple[int, float]:
     tokenizer = _resolve_tokenizer("qwen3.7-plus")
     texts = [doc_text(d, CLOUD) for d in docs] + [q["text"] for q in queries]
-    tokens = sum(len(tokenizer.encode(t)) + FIXED_OVERHEAD_TOKENS_PER_TEXT for t in texts)
+    tokens = sum(
+        len(tokenizer.encode(t)) + FIXED_OVERHEAD_TOKENS_PER_TEXT for t in texts
+    )
     return tokens, tokens / 1_000_000 * CLOUD_PRICE_CNY_PER_MILLION_TOKENS
 
 
@@ -216,7 +236,9 @@ def e1():
     print("\n=== e1: baseline, three models ===")
     docs, queries = load_corpus()
     tokens, cost = estimate_cloud_cost(docs, queries)
-    print(f"{len(docs)} docs, {len(queries)} queries; cloud cost for one full pass ~ {tokens} tokens ~ {cost:.5f} CNY")
+    print(
+        f"{len(docs)} docs, {len(queries)} queries; cloud cost for one full pass ~ {tokens} tokens ~ {cost:.5f} CNY"
+    )
     print(HEADER)
     results = {}
     for cfg in [CLOUD, GEMMA, NOMIC]:
@@ -227,7 +249,13 @@ def e1():
     kinds = sorted(results[CLOUD.name][1]["mrr_by_kind"])
     print(f"{'config':<28}" + "".join(f"{k:>20}" for k in kinds))
     for name, (_, m) in results.items():
-        print(f"{name:<28}" + "".join(f"{m['mrr_by_kind'][k][0]:>14.3f} ({m['mrr_by_kind'][k][1]:>2})" for k in kinds))
+        print(
+            f"{name:<28}"
+            + "".join(
+                f"{m['mrr_by_kind'][k][0]:>14.3f} ({m['mrr_by_kind'][k][1]:>2})"
+                for k in kinds
+            )
+        )
     print("\nTop-1 misses (dev split only, to avoid looking at the test set):")
     for name, (rankings, _) in results.items():
         misses = [
@@ -273,7 +301,9 @@ def e5():
         m = evaluate(rank_all(doc_cfg, docs, queries, query_cfg=query_cfg), queries)
         print(row(f"{doc_cfg.name[6:]} docs + {query_cfg.name[6:]} q", m))
     chance = 1 / len(docs)
-    print(f"(random guessing would give hit@1 ~ {chance:.3f}, MRR ~ {np.mean([1 / k for k in range(1, len(docs) + 1)]):.3f})")
+    print(
+        f"(random guessing would give hit@1 ~ {chance:.3f}, MRR ~ {np.mean([1 / k for k in range(1, len(docs) + 1)]):.3f})"
+    )
     try:
         rank_all(CLOUD, docs, queries, query_cfg=GEMMA)
     except ValueError as e:

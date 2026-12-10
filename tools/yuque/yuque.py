@@ -25,7 +25,11 @@ class Yuque:
         self.http = httpx.Client(
             base_url=BASE,
             timeout=60,
-            cookies={"yuque_ctoken": ctoken, "_yuque_session": os.environ["YQ_SESSION"], "lang": "zh-cn"},
+            cookies={
+                "yuque_ctoken": ctoken,
+                "_yuque_session": os.environ["YQ_SESSION"],
+                "lang": "zh-cn",
+            },
             headers={
                 "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
                 "Accept": "application/json",
@@ -44,7 +48,9 @@ class Yuque:
                 time.sleep(2 * (attempt + 1))
                 continue
             if resp.status_code >= 400:
-                raise RuntimeError(f"{method} {path} -> HTTP {resp.status_code}: {resp.text[:300]}")
+                raise RuntimeError(
+                    f"{method} {path} -> HTTP {resp.status_code}: {resp.text[:300]}"
+                )
             time.sleep(0.3)
             return resp.json() if resp.text else {}
         raise RuntimeError(f"{method} {path} failed after retries")
@@ -52,19 +58,34 @@ class Yuque:
     # ---------- read ----------
 
     def catalog(self) -> list[dict]:
-        return self._call("GET", "/api/catalog_nodes", params={"book_id": self.book_id})["data"]
+        return self._call(
+            "GET", "/api/catalog_nodes", params={"book_id": self.book_id}
+        )["data"]
 
     def doc(self, doc_id: int) -> dict:
         """Full doc incl. 'content' (lake HTML) and 'format'."""
-        return self._call("GET", f"/api/docs/{doc_id}", params={"book_id": self.book_id})["data"]
+        return self._call(
+            "GET", f"/api/docs/{doc_id}", params={"book_id": self.book_id}
+        )["data"]
 
     def doc_markdown(self, doc_id: int) -> str:
-        return self._call("GET", f"/api/docs/{doc_id}", params={"book_id": self.book_id, "mode": "markdown"})["data"].get("sourcecode") or ""
+        return (
+            self._call(
+                "GET",
+                f"/api/docs/{doc_id}",
+                params={"book_id": self.book_id, "mode": "markdown"},
+            )["data"].get("sourcecode")
+            or ""
+        )
 
     # ---------- content ----------
 
     def markdown_to_lake(self, markdown: str) -> str:
-        return self._call("POST", "/api/docs/convert", json={"from": "markdown", "to": "lake", "content": markdown})["data"]["content"]
+        return self._call(
+            "POST",
+            "/api/docs/convert",
+            json={"from": "markdown", "to": "lake", "content": markdown},
+        )["data"]["content"]
 
     @staticmethod
     def lake_body(lake: str) -> str:
@@ -73,12 +94,22 @@ class Yuque:
 
     def create_doc(self, title: str, markdown: str) -> dict:
         """Create and publish a lake doc. It is inserted at the TOP of the catalog; move it afterwards."""
-        slug = "".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(16))
+        slug = "".join(
+            secrets.choice(string.ascii_lowercase + string.digits) for _ in range(16)
+        )
         data = self._call(
             "POST",
             "/api/docs",
-            json={"book_id": self.book_id, "type": "Doc", "format": "lake", "title": title, "slug": slug, "status": 0,
-                  "body_draft_asl": self.markdown_to_lake(markdown), "insert_to_catalog": True},
+            json={
+                "book_id": self.book_id,
+                "type": "Doc",
+                "format": "lake",
+                "title": title,
+                "slug": slug,
+                "status": 0,
+                "body_draft_asl": self.markdown_to_lake(markdown),
+                "insert_to_catalog": True,
+            },
         )["data"]
         self.publish(data["id"])
         return data
@@ -87,9 +118,19 @@ class Yuque:
         """Replace the whole body of a lake doc and publish it."""
         current = self.doc(doc_id)
         if current.get("format") != "lake":
-            raise RuntimeError(f"doc {doc_id} has format {current.get('format')}, only lake is supported")
-        self._call("PUT", f"/api/docs/{doc_id}/content",
-                   json={"format": "lake", "body_asl": lake, "save_type": "user", "draft_version": current.get("draft_version", 0)})
+            raise RuntimeError(
+                f"doc {doc_id} has format {current.get('format')}, only lake is supported"
+            )
+        self._call(
+            "PUT",
+            f"/api/docs/{doc_id}/content",
+            json={
+                "format": "lake",
+                "body_asl": lake,
+                "save_type": "user",
+                "draft_version": current.get("draft_version", 0),
+            },
+        )
         self.publish(doc_id)
 
     def set_markdown(self, doc_id: int, markdown: str) -> None:
@@ -97,7 +138,9 @@ class Yuque:
 
     def append_markdown(self, doc_id: int, markdown: str) -> None:
         current = self.doc(doc_id)
-        self.set_content(doc_id, current["content"] + self.lake_body(self.markdown_to_lake(markdown)))
+        self.set_content(
+            doc_id, current["content"] + self.lake_body(self.markdown_to_lake(markdown))
+        )
 
     def publish(self, doc_id: int) -> None:
         self._call("PUT", f"/api/docs/{doc_id}/publish", json={})
@@ -108,13 +151,19 @@ class Yuque:
     # ---------- catalog ----------
 
     def _toc(self, action: str, **params) -> None:
-        self._call("PUT", "/api/catalog_nodes", json={"book_id": self.book_id, "action": action, **params})
+        self._call(
+            "PUT",
+            "/api/catalog_nodes",
+            json={"book_id": self.book_id, "action": action, **params},
+        )
 
     def insert_title(self, title: str) -> str:
         """Insert a TITLE (folder) node at the top of the catalog and return its uuid."""
         before = {n["uuid"] for n in self.catalog()}
         self._toc("insert", type="TITLE", title=title)
-        new = [n for n in self.catalog() if n["uuid"] not in before and n["title"] == title]
+        new = [
+            n for n in self.catalog() if n["uuid"] not in before and n["title"] == title
+        ]
         return new[0]["uuid"]
 
     def rename_node(self, node_uuid: str, title: str) -> None:

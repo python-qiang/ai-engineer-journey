@@ -42,7 +42,9 @@ def main():
         print(f"--- record {i + 1}: id = {record_id}")
         print(f"document  : {data['documents'][i]}")
         print(f"metadata  : {data['metadatas'][i]}")
-        print(f"embedding : {len(vector)} dims, first 8 = {[round(float(x), 4) for x in vector[:8]]}\n")
+        print(
+            f"embedding : {len(vector)} dims, first 8 = {[round(float(x), 4) for x in vector[:8]]}\n"
+        )
 
 
 if __name__ == "__main__":

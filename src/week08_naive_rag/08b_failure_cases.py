@@ -53,7 +53,9 @@ REPORT = HERE / "docs" / "failure_cases.md"
 
 
 def load_all_questions() -> list[dict]:
-    hard = json.loads((HERE / "data" / "hard_questions.json").read_text(encoding="utf-8"))["questions"]
+    hard = json.loads(
+        (HERE / "data" / "hard_questions.json").read_text(encoding="utf-8")
+    )["questions"]
     return load_questions() + hard
 
 
@@ -64,8 +66,14 @@ def naive_store() -> ChromaVectorStore:
     for path in sorted(DOCS.iterdir()):
         if path.suffix.lower() not in PARSERS:
             continue
-        sections = parse_pdf(path, clean=False, ocr=False) if path.suffix == ".pdf" else parse_file(path)
-        chunks_by_file[path] = chunk_sections(sections, "fixed", 120, 0, with_header=False)
+        sections = (
+            parse_pdf(path, clean=False, ocr=False)
+            if path.suffix == ".pdf"
+            else parse_file(path)
+        )
+        chunks_by_file[path] = chunk_sections(
+            sections, "fixed", 120, 0, with_header=False
+        )
     store.sync_files(chunks_by_file)
     return store
 
@@ -124,7 +132,11 @@ def write_report(all_records: list[dict]) -> None:
             f"- 配置: {r['config']} | 问题类型: {q['kind']} | 归因: **{r['stage']}** | evidence 排名: {r['rank']}",
             f"- 期望答案包含: {q['answer'] or '(应当拒答)'}",
             f"- Triad: context={triad.get('context_relevance')} grounded={triad.get('groundedness')} answer={triad.get('answer_relevance')}"
-            + (f" | 无依据的说法: {triad.get('unsupported_claims')}" if triad.get("unsupported_claims") else ""),
+            + (
+                f" | 无依据的说法: {triad.get('unsupported_claims')}"
+                if triad.get("unsupported_claims")
+                else ""
+            ),
             f"- 召回: {'; '.join(s.split(' (')[0] for s in r['sources'][:3]) or '(无)'}",
             f"- 回答: {r['answer'][:300]}",
             "",
@@ -138,22 +150,32 @@ def main():
     answerable = [q for q in questions if q["evidence"]]
     all_records = []
     print(f"{len(questions)} questions ({len(answerable)} answerable)\n")
-    print(f"{'config':<16}{'hit (evidence in context)':>27}{'answer correct':>16}  failures by stage")
+    print(
+        f"{'config':<16}{'hit (evidence in context)':>27}{'answer correct':>16}  failures by stage"
+    )
     for name, make_store, params in CONFIGS:
         records = run_config(name, make_store, params, questions)
         all_records += records
-        hits = sum(1 for r in records if r["question"]["evidence"] and r["rank"] is not None)
+        hits = sum(
+            1 for r in records if r["question"]["evidence"] and r["rank"] is not None
+        )
         correct = sum(r["correct"] for r in records)
         stages = Counter(r["stage"] for r in records if r["stage"] != "ok")
-        print(f"{name:<16}{hits:>21}/{len(answerable):<5}{correct:>10}/{len(questions):<5}  {dict(stages)}")
+        print(
+            f"{name:<16}{hits:>21}/{len(answerable):<5}{correct:>10}/{len(questions):<5}  {dict(stages)}"
+        )
     write_report(all_records)
     failures = [r for r in all_records if r["stage"] != "ok"]
-    print(f"\n{len(failures)} failure cases written to {REPORT.relative_to(HERE.parents[1])}")
+    print(
+        f"\n{len(failures)} failure cases written to {REPORT.relative_to(HERE.parents[1])}"
+    )
     print("by kind:", dict(Counter(r["question"]["kind"] for r in failures)))
     print("by stage:", dict(Counter(r["stage"] for r in failures)))
     for r in failures:
         t = r.get("triad", {})
-        print(f"  [{r['config']}] {r['question']['id']} {r['stage']:<15} triad={t.get('context_relevance')}{t.get('groundedness')}{t.get('answer_relevance')}  {r['answer'][:60]!r}")
+        print(
+            f"  [{r['config']}] {r['question']['id']} {r['stage']:<15} triad={t.get('context_relevance')}{t.get('groundedness')}{t.get('answer_relevance')}  {r['answer'][:60]!r}"
+        )
 
 
 if __name__ == "__main__":

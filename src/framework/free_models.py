@@ -27,15 +27,29 @@ PAGE = "https://bailian.console.aliyun.com/cn-beijing/costing-balance/free-quota
 
 # Preferred order inside each kind; models not listed here are appended by remaining quota.
 PREFERRED = {
-    "text": ["qwen4-max", "kimi-k3.1-pro", "qwen4-35b-a3b", "tongyi-xiaomi-analysis-pro", "tongyi-xiaomi-analysis-flash"],
+    "text": [
+        "qwen4-max",
+        "kimi-k3.1-pro",
+        "qwen4-35b-a3b",
+        "tongyi-xiaomi-analysis-pro",
+        "tongyi-xiaomi-analysis-flash",
+    ],
     "vision": ["qwen3.5-omni-plus", "qwen3.8-omni-flash"],
     "embedding": ["qwen3-vl-embedding"],
     "rerank": ["qwen3-vl-rerank"],
 }
 # Free but not usable for our text tasks: role-play / special-purpose models, and glm-5.4 rejects our request parameters (HTTP 400).
 # deepseek-v4.1-flash(-1017): dropped 2026-12-09 at the user's request (ignores schema length limits, behaves unlike the qwen models).
-EXCLUDED = {"glm-5.4", "qwen-flash-character", "decision-model", "deepseek-v4.1-flash", "deepseek-v4.1-flash-1017"}
-FALLBACK = [{"model": m, "quotaTotal": 1.0} for kind in PREFERRED.values() for m in kind]
+EXCLUDED = {
+    "glm-5.4",
+    "qwen-flash-character",
+    "decision-model",
+    "deepseek-v4.1-flash",
+    "deepseek-v4.1-flash-1017",
+}
+FALLBACK = [
+    {"model": m, "quotaTotal": 1.0} for kind in PREFERRED.values() for m in kind
+]
 
 
 def kind_of(model: str) -> str:
@@ -55,7 +69,13 @@ def kind_of(model: str) -> str:
 
 
 def _browser_executable() -> str | None:
-    candidates = sorted(glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell")))
+    candidates = sorted(
+        glob.glob(
+            os.path.expanduser(
+                "~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell"
+            )
+        )
+    )
     return candidates[-1] if candidates else None
 
 
@@ -66,7 +86,9 @@ def fetch_from_console() -> list[dict]:
     cookies = []
     for part in os.environ["BAILIAN_COOKIE"].split("; "):
         name, _, value = part.partition("=")
-        cookies.append({"name": name, "value": value, "domain": ".aliyun.com", "path": "/"})
+        cookies.append(
+            {"name": name, "value": value, "domain": ".aliyun.com", "path": "/"}
+        )
     records: dict[str, dict] = {}
 
     def on_response(resp):
@@ -76,11 +98,15 @@ def fetch_from_console() -> list[dict]:
             data = resp.json()["data"]["DataV2"]["data"]["data"]
         except Exception:
             return
-        for q in (data or {}).get("freeTierQuotas", []) if isinstance(data, dict) else []:
+        for q in (
+            (data or {}).get("freeTierQuotas", []) if isinstance(data, dict) else []
+        ):
             records[q["model"]] = q
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=_browser_executable(), args=["--no-sandbox"])
+        browser = p.chromium.launch(
+            executable_path=_browser_executable(), args=["--no-sandbox"]
+        )
         context = browser.new_context(locale="zh-CN")
         context.add_cookies(cookies)
         page = context.new_page()
@@ -88,9 +114,17 @@ def fetch_from_console() -> list[dict]:
         page.goto(PAGE, wait_until="networkidle", timeout=90000)
         page.wait_for_timeout(5000)
         browser.close()
-    usable = [q for q in records.values() if q.get("quotaStatus") == "VALID" and q.get("quotaTotal", 0) > 0 and q.get("freeTierOnly")]
+    usable = [
+        q
+        for q in records.values()
+        if q.get("quotaStatus") == "VALID"
+        and q.get("quotaTotal", 0) > 0
+        and q.get("freeTierOnly")
+    ]
     if not usable:
-        raise RuntimeError("no free-quota records captured (cookie expired or page changed)")
+        raise RuntimeError(
+            "no free-quota records captured (cookie expired or page changed)"
+        )
     return usable
 
 
@@ -105,12 +139,26 @@ def fetch_from_cli() -> list[dict]:
 
     if not shutil.which("bl"):
         raise RuntimeError("bl (Bailian CLI) not installed")
-    out = subprocess.run(["bl", "usage", "free", "--all", "--output", "json"], capture_output=True, text=True,
-                         timeout=120, check=True).stdout
+    out = subprocess.run(
+        ["bl", "usage", "free", "--all", "--output", "json"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    ).stdout
     today = datetime.now(timezone.utc).astimezone().date().isoformat()
-    usable = [{"model": r["model"], "quotaTotal": float(r["remaining"]), "quotaInitTotal": float(r["total"]),
-               "expires": r.get("expires"), "autoStop": r.get("autoStop"), "source": "bl"}
-              for r in json.loads(out) if r.get("remaining", 0) > 0 and (r.get("expires") or today) >= today]
+    usable = [
+        {
+            "model": r["model"],
+            "quotaTotal": float(r["remaining"]),
+            "quotaInitTotal": float(r["total"]),
+            "expires": r.get("expires"),
+            "autoStop": r.get("autoStop"),
+            "source": "bl",
+        }
+        for r in json.loads(out)
+        if r.get("remaining", 0) > 0 and (r.get("expires") or today) >= today
+    ]
     if not usable:
         raise RuntimeError("bl usage free returned no usable free quota")
     return usable
@@ -118,19 +166,33 @@ def fetch_from_cli() -> list[dict]:
 
 def load_quotas(refresh: bool = False) -> list[dict]:
     """Remaining free quota per model: Bailian CLI first, headless console scraping as the fallback, then cache."""
-    if not refresh and CACHE.exists() and time.time() - CACHE.stat().st_mtime < CACHE_TTL:
+    if (
+        not refresh
+        and CACHE.exists()
+        and time.time() - CACHE.stat().st_mtime < CACHE_TTL
+    ):
         return json.loads(CACHE.read_text(encoding="utf-8"))
     try:
         quotas = fetch_from_cli()
     except Exception as cli_error:  # noqa: BLE001 - any CLI problem falls through to the old path
-        print(f"[free_models] bl CLI not usable ({str(cli_error)[:80]}); trying the console page")
+        print(
+            f"[free_models] bl CLI not usable ({str(cli_error)[:80]}); trying the console page"
+        )
         quotas = None
     if quotas is None:
         try:
             quotas = fetch_from_console()
-        except Exception as e:  # no cookie, expired cookie, no browser: fall back silently but say so
-            print(f"[free_models] console not reachable ({str(e)[:80]}); using fallback list")
-            return json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else FALLBACK
+        except (
+            Exception
+        ) as e:  # no cookie, expired cookie, no browser: fall back silently but say so
+            print(
+                f"[free_models] console not reachable ({str(e)[:80]}); using fallback list"
+            )
+            return (
+                json.loads(CACHE.read_text(encoding="utf-8"))
+                if CACHE.exists()
+                else FALLBACK
+            )
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(quotas, ensure_ascii=False, indent=1), encoding="utf-8")
     return quotas
@@ -141,16 +203,25 @@ def free_models(kind: str, refresh: bool = False, min_quota: float = 0) -> list[
 
     min_quota drops models whose remaining free tokens are below it (e.g. an experiment's estimated usage).
     """
-    quotas = [q for q in load_quotas(refresh) if kind_of(q["model"]) == kind and q["model"] not in EXCLUDED
-              and q.get("quotaTotal", 0) >= min_quota]
-    by_quota = [q["model"] for q in sorted(quotas, key=lambda q: -q.get("quotaTotal", 0))]
+    quotas = [
+        q
+        for q in load_quotas(refresh)
+        if kind_of(q["model"]) == kind
+        and q["model"] not in EXCLUDED
+        and q.get("quotaTotal", 0) >= min_quota
+    ]
+    by_quota = [
+        q["model"] for q in sorted(quotas, key=lambda q: -q.get("quotaTotal", 0))
+    ]
     preferred = [m for m in PREFERRED.get(kind, []) if m in by_quota]
     return preferred + [m for m in by_quota if m not in preferred]
 
 
 def remaining(model: str, refresh: bool = True) -> float:
     """Remaining free tokens of one model (0 if it is not on the free list)."""
-    return next((q.get("quotaTotal", 0) for q in load_quotas(refresh) if q["model"] == model), 0)
+    return next(
+        (q.get("quotaTotal", 0) for q in load_quotas(refresh) if q["model"] == model), 0
+    )
 
 
 def ensure_quota(estimates: dict[str, float], margin: float = 2.0) -> None:
@@ -160,10 +231,16 @@ def ensure_quota(estimates: dict[str, float], margin: float = 2.0) -> None:
     Local Ollama models (names with ":") are skipped.
     """
     quotas = {q["model"]: q.get("quotaTotal", 0) for q in load_quotas(refresh=True)}
-    short = {m: (quotas.get(m, 0), need) for m, need in estimates.items()
-             if ":" not in m and quotas.get(m, 0) < need * margin}
+    short = {
+        m: (quotas.get(m, 0), need)
+        for m, need in estimates.items()
+        if ":" not in m and quotas.get(m, 0) < need * margin
+    }
     if short:
-        detail = ", ".join(f"{m}: {left:.0f} left < {need * margin:.0f} needed" for m, (left, need) in short.items())
+        detail = ", ".join(
+            f"{m}: {left:.0f} left < {need * margin:.0f} needed"
+            for m, (left, need) in short.items()
+        )
         raise RuntimeError(f"not enough free quota ({detail})")
 
 
@@ -177,5 +254,14 @@ def best(kind: str) -> str:
 if __name__ == "__main__":
     quotas = load_quotas(refresh=True)
     print(f"{len(quotas)} free models with remaining quota")
-    for kind in ["text", "vision", "embedding", "rerank", "audio", "tts", "media", "omni_realtime"]:
+    for kind in [
+        "text",
+        "vision",
+        "embedding",
+        "rerank",
+        "audio",
+        "tts",
+        "media",
+        "omni_realtime",
+    ]:
         print(f"  {kind:<14} {free_models(kind)}")

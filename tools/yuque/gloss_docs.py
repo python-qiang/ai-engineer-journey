@@ -25,13 +25,19 @@ if __name__ == "__main__":
     yq = Yuque(BOOK_ID, referer="https://www.yuque.com/u26340578/lvgyg9")
     done = set(json.loads(DONE.read_text())) if DONE.exists() else set()
     BACKUP.mkdir(parents=True, exist_ok=True)
-    docs = [n for n in yq.catalog() if n.get("doc_id") and n["title"] != "00 知识库导航" and n["doc_id"] not in done]
+    docs = [
+        n
+        for n in yq.catalog()
+        if n.get("doc_id") and n["title"] != "00 知识库导航" and n["doc_id"] not in done
+    ]
     total = 0
     for node in docs:
         markdown = yq.doc_markdown(node["doc_id"])
         updated, added = add_glosses(markdown)
         total += len(added)
-        print(f"{'[dry] ' if dry_run else ''}{node['title'][:40]:<42} +{len(added)} {added[:8]}")
+        print(
+            f"{'[dry] ' if dry_run else ''}{node['title'][:40]:<42} +{len(added)} {added[:8]}"
+        )
         if dry_run:
             continue
         if added:

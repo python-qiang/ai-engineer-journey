@@ -28,20 +28,47 @@ def strip_toc(markdown: str) -> str:
 
 
 def week_notes() -> list[tuple[str, str]]:
-    week1 = strip_toc((REPO / "src/week01_api_basics/docs/notes.md").read_text(encoding="utf-8"))
-    week2 = strip_toc((REPO / "src/week02_prompt/docs/notes.md").read_text(encoding="utf-8"))
+    week1 = strip_toc(
+        (REPO / "src/week01_api_basics/docs/notes.md").read_text(encoding="utf-8")
+    )
+    week2 = strip_toc(
+        (REPO / "src/week02_prompt/docs/notes.md").read_text(encoding="utf-8")
+    )
     head, tail = week2.split("\n## 11.", 1)
     repo_link = "> 代码和原始笔记: [ai-engineer-journey](https://github.com/python-qiang/ai-engineer-journey)\n\n"
     share = (REPO / "docs/month1_rag_share.md").read_text(encoding="utf-8")
     share = share.replace("- 用到团队 HR Assistant 前: ", "- 用到真实项目前: ")
     return [
-        ("第 1 周 API 原语、Token 与 Ollama", repo_link + re.sub(r"^# .*\n", "", week1)),
+        (
+            "第 1 周 API 原语、Token 与 Ollama",
+            repo_link + re.sub(r"^# .*\n", "", week1),
+        ),
         ("第 2 周(上) 多轮对话与上下文管理", repo_link + re.sub(r"^# .*\n", "", head)),
         ("第 2 周(下) Prompt 行为控制实验", repo_link + "## 11." + tail),
-        ("第 5 周 Embedding 与向量检索", (CONTENT / "week05_embedding.md").read_text(encoding="utf-8").split("\n", 1)[1]),
-        ("第 6 周 文档解析与分块", (CONTENT / "week06_chunking.md").read_text(encoding="utf-8").split("\n", 1)[1]),
-        ("第 7 周 向量数据库(Chroma)", (CONTENT / "week07_vector_db.md").read_text(encoding="utf-8").split("\n", 1)[1]),
-        ("第 8 周 组装 Naive RAG 并直面缺陷", (CONTENT / "week08_naive_rag.md").read_text(encoding="utf-8").split("\n", 1)[1]),
+        (
+            "第 5 周 Embedding 与向量检索",
+            (CONTENT / "week05_embedding.md")
+            .read_text(encoding="utf-8")
+            .split("\n", 1)[1],
+        ),
+        (
+            "第 6 周 文档解析与分块",
+            (CONTENT / "week06_chunking.md")
+            .read_text(encoding="utf-8")
+            .split("\n", 1)[1],
+        ),
+        (
+            "第 7 周 向量数据库(Chroma)",
+            (CONTENT / "week07_vector_db.md")
+            .read_text(encoding="utf-8")
+            .split("\n", 1)[1],
+        ),
+        (
+            "第 8 周 组装 Naive RAG 并直面缺陷",
+            (CONTENT / "week08_naive_rag.md")
+            .read_text(encoding="utf-8")
+            .split("\n", 1)[1],
+        ),
         ("Month 1 RAG 全链路技术总结", re.sub(r"^# .*\n", "", share)),
     ]
 
@@ -64,7 +91,9 @@ def publish_notes(yq: Yuque) -> None:
             print("created", title)
 
 
-def publish_supplements(yq: Yuque, only: set[int] | None = None, update: bool = False) -> None:
+def publish_supplements(
+    yq: Yuque, only: set[int] | None = None, update: bool = False
+) -> None:
     """Append "实战补充" to theory docs; with update=True, replace an existing section instead of skipping it."""
     sys.path.insert(0, str(REPO / "tools"))
     from gloss import add_glosses
@@ -76,7 +105,11 @@ def publish_supplements(yq: Yuque, only: set[int] | None = None, update: bool = 
         markdown = yq.doc_markdown(doc_id)
         week = by_title.get(week_title)
         link = f"[{week_title}]({BOOK_URL}/{week['url']})" if week else week_title
-        head = markdown[: markdown.index(SUPPLEMENT_MARK)] if SUPPLEMENT_MARK in markdown else markdown
+        head = (
+            markdown[: markdown.index(SUPPLEMENT_MARK)]
+            if SUPPLEMENT_MARK in markdown
+            else markdown
+        )
         section = f"{SUPPLEMENT_MARK}\n\n> 来自自己的实验, 小规模语料、单次运行, 只代表这些实验。详细数据: {link}\n\n{add_glosses(body, already=head)[0]}\n"
         if SUPPLEMENT_MARK in markdown:
             if not update:
@@ -98,7 +131,7 @@ def publish_nav(yq: Yuque) -> None:
         "- 理论文档末尾的「实战补充」是从实验里得到的数据和踩坑, 链接到 13 里的详细笔记",
         "- 每张截图下面的「图片要点」是自动转写的文字, 方便搜索; 原图保留",
         "- 核心概念保留英文原词, 第一次出现时写成 英文(中文注解)",
-        "- 标注\"待补充\"的目录对应学习路线后面的周次, 学到时再填",
+        '- 标注"待补充"的目录对应学习路线后面的周次, 学到时再填',
         "",
     ]
     for depth, node in tree(yq.catalog()):
@@ -106,7 +139,9 @@ def publish_nav(yq: Yuque) -> None:
             continue
         indent = "  " * depth
         if node["type"] == "TITLE":
-            lines.append(f"{indent}- **{node['title']}**" if depth else f"\n## {node['title']}\n")
+            lines.append(
+                f"{indent}- **{node['title']}**" if depth else f"\n## {node['title']}\n"
+            )
         else:
             lines.append(f"{indent}- [{node['title']}]({BOOK_URL}/{node['url']})")
     nav = node_by_title(yq, "00 知识库导航")
@@ -129,11 +164,31 @@ def publish_theory(yq: Yuque, title: str, source: str, folder: str) -> None:
 
 
 THEORY_DOCS = [
-    ("检索评估指标: hit@k、MRR、Recall@k、nDCG 与 K 的取值", "theory_retrieval_metrics.md", "RAG 原理"),
-    ("问: Embedding 模型是怎么学会把文本 / 图片变成向量的? 是有监督还是无监督?", "theory_embedding_training.md", "Embedding 与语义搜索"),
-    ("问: 向量数据库有哪些部署模式? 学习时为什么用 Python 库? 该怎么选?", "theory_vectordb_deployment.md", "向量数据库"),
-    ("问: Chroma 的 tenant / database / collection 是什么? 和 sqlite 里的表什么关系?", "theory_chroma_structure.md", "Chroma"),
-    ("问: RAG 评测集怎么出题? 怎么检查题目有没有照抄原文?", "theory_eval_set_design.md", "RAG 原理"),
+    (
+        "检索评估指标: hit@k、MRR、Recall@k、nDCG 与 K 的取值",
+        "theory_retrieval_metrics.md",
+        "RAG 原理",
+    ),
+    (
+        "问: Embedding 模型是怎么学会把文本 / 图片变成向量的? 是有监督还是无监督?",
+        "theory_embedding_training.md",
+        "Embedding 与语义搜索",
+    ),
+    (
+        "问: 向量数据库有哪些部署模式? 学习时为什么用 Python 库? 该怎么选?",
+        "theory_vectordb_deployment.md",
+        "向量数据库",
+    ),
+    (
+        "问: Chroma 的 tenant / database / collection 是什么? 和 sqlite 里的表什么关系?",
+        "theory_chroma_structure.md",
+        "Chroma",
+    ),
+    (
+        "问: RAG 评测集怎么出题? 怎么检查题目有没有照抄原文?",
+        "theory_eval_set_design.md",
+        "RAG 原理",
+    ),
 ]
 
 
@@ -144,7 +199,12 @@ def publish_theories(yq: Yuque) -> None:
 
 if __name__ == "__main__":
     client = Yuque(BOOK_ID, referer=BOOK_URL)
-    commands = {"notes": publish_notes, "supplements": publish_supplements, "nav": publish_nav, "theory": publish_theories,
-                "update-supplements": lambda yq: publish_supplements(yq, update=True)}
+    commands = {
+        "notes": publish_notes,
+        "supplements": publish_supplements,
+        "nav": publish_nav,
+        "theory": publish_theories,
+        "update-supplements": lambda yq: publish_supplements(yq, update=True),
+    }
     for command in sys.argv[1:]:
         commands[command](client)

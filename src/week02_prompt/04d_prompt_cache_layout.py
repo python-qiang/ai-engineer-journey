@@ -88,7 +88,18 @@ from framework.free_models import free_models
 from framework.judging import judge
 
 N_PRODUCTS = 300
-CATEGORIES = ("蓝牙耳机", "保温杯", "机械键盘", "台灯", "电动牙刷", "充电宝", "运动水壶", "无线鼠标", "空气炸锅", "加湿器")
+CATEGORIES = (
+    "蓝牙耳机",
+    "保温杯",
+    "机械键盘",
+    "台灯",
+    "电动牙刷",
+    "充电宝",
+    "运动水壶",
+    "无线鼠标",
+    "空气炸锅",
+    "加湿器",
+)
 CITIES = ("深圳", "宁波", "苏州", "东莞", "杭州", "厦门")
 WARRANTY_MONTHS = (6, 12, 18, 24, 36)
 RETURN_DAYS = (7, 15, 30)
@@ -171,21 +182,37 @@ def build_messages(doc, question, dynamic=None, dynamic_first=False, swap=False)
         system = f"{dynamic}\n{system}"
     elif dynamic:
         user = f"{dynamic}\n{question}"
-    return [{"role": "system", "content": system}, *few_shot_turns(swap), {"role": "user", "content": user}]
+    return [
+        {"role": "system", "content": system},
+        *few_shot_turns(swap),
+        {"role": "user", "content": user},
+    ]
 
 
 def ask(messages, model, gt=None):
     """One call -> one record; API errors are recorded, not raised."""
-    record = {"model": model, "content": None, "prompt_tokens": None, "cached_tokens": None,
-              "ttft": None, "error": None, "gt": gt, "correct": None}
+    record = {
+        "model": model,
+        "content": None,
+        "prompt_tokens": None,
+        "cached_tokens": None,
+        "ttft": None,
+        "error": None,
+        "gt": gt,
+        "correct": None,
+    }
     timing = {}
     start = time.time()
     try:
-        content, usage, _ = stream_chat(messages, model=model, print_content=False, timing=timing)
+        content, usage, _ = stream_chat(
+            messages, model=model, print_content=False, timing=timing
+        )
         record["content"] = content
         if usage:
             record["prompt_tokens"] = usage.get("prompt_tokens")
-            record["cached_tokens"] = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
+            record["cached_tokens"] = (usage.get("prompt_tokens_details") or {}).get(
+                "cached_tokens"
+            )
         if gt is not None:
             record["correct"] = judge(content, gt)
     except (RuntimeError, httpx.HTTPError) as e:
@@ -218,8 +245,12 @@ def _ratio(record):
 
 def print_records(title, rows):
     print(f"\n### {title}")
-    print("| # | label | prompt_tokens | cached_tokens | cached % | ttft(s) | latency(s) | correct |")
-    print("|---|-------|---------------|---------------|----------|---------|------------|---------|")
+    print(
+        "| # | label | prompt_tokens | cached_tokens | cached % | ttft(s) | latency(s) | correct |"
+    )
+    print(
+        "|---|-------|---------------|---------------|----------|---------|------------|---------|"
+    )
     for i, (label, r) in enumerate(rows, 1):
         if r["error"]:
             print(f"| {i} | {label} | error: {r['error'][:60]} |||||| ")
@@ -247,13 +278,18 @@ def e1_warmup(model):
 
 def e2_layout(model):
     results = {}
-    for layout, dynamic_first in (("bad (dynamic first)", True), ("good (dynamic last)", False)):
+    for layout, dynamic_first in (
+        ("bad (dynamic first)", True),
+        ("good (dynamic last)", False),
+    ):
         doc = build_doc(new_version())
         rows = []
         for i in range(6):
             question, gt = question_and_gt(i)
             dynamic = f"当前时间: 2026-12-09 10:{i:02d}:{(i * 17) % 60:02d}; 当前用户: {USERS[i]}"
-            messages = build_messages(doc, question, dynamic=dynamic, dynamic_first=dynamic_first)
+            messages = build_messages(
+                doc, question, dynamic=dynamic, dynamic_first=dynamic_first
+            )
             rows.append((f"{layout} #{i + 1}", ask(messages, model, gt)))
         print_records(f"E2 layout: {layout}", rows)
         results[layout] = rows
@@ -265,7 +301,9 @@ def e2_layout(model):
         later = [r for _, r in rows[1:] if not r["error"]]
         hits = sum(bool(r["cached_tokens"]) for r in later)
         cached = sum(r["cached_tokens"] or 0 for r in later)
-        print(f"| {layout} | {hits}/{len(later)} | {cached} | {_fmt(median_ttft(later))} |")
+        print(
+            f"| {layout} | {hits}/{len(later)} | {cached} | {_fmt(median_ttft(later))} |"
+        )
     return results
 
 
@@ -275,12 +313,24 @@ def e3_edit_position(model):
     rows = []
     # Two warm-up calls: implicit caching is best-effort, a single call may not leave a cache entry.
     for i in range(2):
-        rows.append((f"warm-up {i + 1}", ask(build_messages(build_doc(version), question), model, gt)))
+        rows.append(
+            (
+                f"warm-up {i + 1}",
+                ask(build_messages(build_doc(version), question), model, gt),
+            )
+        )
     for edit_at in (0.1, 0.5, 0.9):
         messages = build_messages(build_doc(version, edit_at=edit_at), question)
         rows.append((f"edit at {edit_at:.0%} of doc", ask(messages, model)))
-    rows.append(("swap few-shot order", ask(build_messages(build_doc(version), question, swap=True), model, gt)))
-    print_records("E3 change one character (cached % should track the edit position)", rows)
+    rows.append(
+        (
+            "swap few-shot order",
+            ask(build_messages(build_doc(version), question, swap=True), model, gt),
+        )
+    )
+    print_records(
+        "E3 change one character (cached % should track the edit position)", rows
+    )
     return rows
 
 
@@ -290,12 +340,19 @@ def e4_threshold(model):
         doc = build_doc(new_version(), n=n)
         question, gt = FIELD_QUESTION["price"].format(sku=1), str(product(1)["price"])
         for attempt in (1, 2):
-            rows.append((f"{n} SKUs, call {attempt}", ask(build_messages(doc, question), model, gt)))
+            rows.append(
+                (
+                    f"{n} SKUs, call {attempt}",
+                    ask(build_messages(doc, question), model, gt),
+                )
+            )
     print_records("E4 minimum length and block size (look at call 2)", rows)
     return rows
 
 
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week02"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week02"
+)
 DEFAULT_MODELS = ("qwen4-35b-a3b", "deepseek-v4.1-flash")
 
 
@@ -330,7 +387,9 @@ if __name__ == "__main__":
     from datetime import datetime, timezone
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", action="append", help="free text model to test (repeatable)")
+    parser.add_argument(
+        "--model", action="append", help="free text model to test (repeatable)"
+    )
     args = parser.parse_args()
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)

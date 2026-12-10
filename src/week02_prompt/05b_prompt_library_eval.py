@@ -105,22 +105,34 @@ def evaluate(content, item):
 
 
 VARIANTS = [
-    Variant("intent.v1", lambda item: render_messages(INTENT, 1, labels=LABELS, text=item["text"]), MODEL),
+    Variant(
+        "intent.v1",
+        lambda item: render_messages(INTENT, 1, labels=LABELS, text=item["text"]),
+        MODEL,
+    ),
     Variant(
         "intent.v2",
-        lambda item: render_messages(INTENT, 2, label_definitions=LABEL_DEFINITIONS, text=item["text"]),
+        lambda item: render_messages(
+            INTENT, 2, label_definitions=LABEL_DEFINITIONS, text=item["text"]
+        ),
         MODEL,
     ),
     Variant(
         "intent.v2 + 6 few-shot",
         lambda item: render_messages(
-            INTENT, 2, label_definitions=LABEL_DEFINITIONS, examples=EXAMPLES, text=item["text"]
+            INTENT,
+            2,
+            label_definitions=LABEL_DEFINITIONS,
+            examples=EXAMPLES,
+            text=item["text"],
         ),
         MODEL,
     ),
 ]
 
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week02"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week02"
+)
 
 
 if __name__ == "__main__":
@@ -128,7 +140,9 @@ if __name__ == "__main__":
     from datetime import datetime, timezone
 
     if MODEL not in free_models("text"):
-        raise SystemExit(f"{MODEL} is not in the free-quota list; pick another free model")
+        raise SystemExit(
+            f"{MODEL} is not in the free-quota list; pick another free model"
+        )
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     out_path = RESULTS_DIR / "05b_prompt_library_eval.md"
     datasets = {
@@ -137,7 +151,9 @@ if __name__ == "__main__":
         "holdout (unseen, boundary cases)": HOLDOUT_HARD,
     }
     results = {
-        label: run_experiment(f"{label}, {MODEL}", dataset, VARIANTS, evaluate, repeats=2)
+        label: run_experiment(
+            f"{label}, {MODEL}", dataset, VARIANTS, evaluate, repeats=2
+        )
         for label, dataset in datasets.items()
     }
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
@@ -150,7 +166,9 @@ if __name__ == "__main__":
                 if r["error"] or r["metrics"]["correct"] is not True:
                     item = datasets[label][r["item"]]
                     shown = r["error"] or r["content"]
-                    print(f"- {r['variant']} run{r['run']} [{item['gt']}] {item['text']} -> {shown[:40]!r}")
+                    print(
+                        f"- {r['variant']} run{r['run']} [{item['gt']}] {item['text']} -> {shown[:40]!r}"
+                    )
     save(results, RESULTS_DIR / "05b_records.json")
     print(f"Output saved to {out_path}")
 

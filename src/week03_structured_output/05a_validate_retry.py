@@ -62,7 +62,9 @@ from framework.consts import LOCAL_WEAK_MODEL, ollama_base_url
 from framework.structured import extract_with_retry, json_schema_format
 
 MAX_ATTEMPTS = 3
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week03"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week03"
+)
 
 
 def build_s1(review):
@@ -71,11 +73,15 @@ def build_s1(review):
 
 SCENARIOS = {
     "A: qwen2.5:1.5b + C2 + JSON Mode": {
-        "model": LOCAL_WEAK_MODEL, "url": ollama_base_url, "build": task04c.build_c2,
+        "model": LOCAL_WEAK_MODEL,
+        "url": ollama_base_url,
+        "build": task04c.build_c2,
         "response_format": {"type": "json_object"},
     },
     "B: deepseek-v4.1-flash + S1 + json_schema": {
-        "model": "deepseek-v4.1-flash", "build": build_s1, "response_format": json_schema_format(ReviewAnalysis),
+        "model": "deepseek-v4.1-flash",
+        "build": build_s1,
+        "response_format": json_schema_format(ReviewAnalysis),
     },
 }
 
@@ -87,24 +93,47 @@ def run_scenario(spec, feedback):
         if "url" in spec:
             kwargs["url"] = spec["url"]
         try:
-            result = extract_with_retry(spec["build"](item["review"]), ReviewAnalysis, max_attempts=MAX_ATTEMPTS,
-                                        feedback=feedback, **kwargs)
+            result = extract_with_retry(
+                spec["build"](item["review"]),
+                ReviewAnalysis,
+                max_attempts=MAX_ATTEMPTS,
+                feedback=feedback,
+                **kwargs,
+            )
         except (RuntimeError, httpx.HTTPError) as e:
-            rows.append({"item": item, "error": f"{type(e).__name__}: {str(e)[:120]}", "attempts": []})
+            rows.append(
+                {
+                    "item": item,
+                    "error": f"{type(e).__name__}: {str(e)[:120]}",
+                    "attempts": [],
+                }
+            )
             continue
         first_label = _label(result.attempts[0].raw)
-        rows.append({
-            "item": item,
-            "error": None,
-            "passed": result.passed,
-            "first_pass": not result.attempts[0].errors,
-            "n_attempts": len(result.attempts),
-            "correct": None if not result.passed else result.value.sentiment.value == item["gt"],
-            "label_changed": result.passed and first_label is not None and first_label != result.value.sentiment.value,
-            "prompt_tokens": sum((a.usage or {}).get("prompt_tokens", 0) for a in result.attempts),
-            "completion_tokens": sum((a.usage or {}).get("completion_tokens", 0) for a in result.attempts),
-            "attempts": [{"raw": a.raw, "errors": a.errors} for a in result.attempts],
-        })
+        rows.append(
+            {
+                "item": item,
+                "error": None,
+                "passed": result.passed,
+                "first_pass": not result.attempts[0].errors,
+                "n_attempts": len(result.attempts),
+                "correct": None
+                if not result.passed
+                else result.value.sentiment.value == item["gt"],
+                "label_changed": result.passed
+                and first_label is not None
+                and first_label != result.value.sentiment.value,
+                "prompt_tokens": sum(
+                    (a.usage or {}).get("prompt_tokens", 0) for a in result.attempts
+                ),
+                "completion_tokens": sum(
+                    (a.usage or {}).get("completion_tokens", 0) for a in result.attempts
+                ),
+                "attempts": [
+                    {"raw": a.raw, "errors": a.errors} for a in result.attempts
+                ],
+            }
+        )
     return rows
 
 
@@ -133,23 +162,29 @@ def main():
     results = {}
     for name, spec in SCENARIOS.items():
         for feedback in (True, False):
-            results[f"{name} | {'feedback' if feedback else 'resample'}"] = run_scenario(spec, feedback)
+            results[f"{name} | {'feedback' if feedback else 'resample'}"] = (
+                run_scenario(spec, feedback)
+            )
 
-    print("| Scenario | first pass | final pass | fallback | avg calls | correct | label changed by retry | "
-          "prompt tok | completion tok | api error |")
+    print(
+        "| Scenario | first pass | final pass | fallback | avg calls | correct | label changed by retry | "
+        "prompt tok | completion tok | api error |"
+    )
     print("|---|---|---|---|---|---|---|---|---|---|")
     for name, rows in results.items():
         s = summarize(rows)
         n = s["n"]
-        print(f"| {name} | {s['first_pass']}/{n} | {s['final_pass']}/{n} | {s['fallback']} | {s['avg_attempts']:.2f} | "
-              f"{s['correct']}/{n} | {s['label_changed']} | {s['prompt_tokens']} | {s['completion_tokens']} | "
-              f"{s['api_error']} |")
+        print(
+            f"| {name} | {s['first_pass']}/{n} | {s['final_pass']}/{n} | {s['fallback']} | {s['avg_attempts']:.2f} | "
+            f"{s['correct']}/{n} | {s['label_changed']} | {s['prompt_tokens']} | {s['completion_tokens']} | "
+            f"{s['api_error']} |"
+        )
 
     print("\n### Errors seen on first attempts")
     for name, rows in results.items():
         kinds = {}
         for r in rows:
-            for e in (r["attempts"][0]["errors"] if r["attempts"] else []):
+            for e in r["attempts"][0]["errors"] if r["attempts"] else []:
                 key = f"{'.'.join(map(str, e['loc'])) or '<root>'}:{e['type']}"
                 kinds[key] = kinds.get(key, 0) + 1
         print(f"- {name}: {kinds}")
@@ -159,7 +194,9 @@ def main():
         for name, rows in results.items():
             for r in rows:
                 if r["error"] or not r["passed"]:
-                    f.write(json.dumps({"scenario": name, **r}, ensure_ascii=False) + "\n")
+                    f.write(
+                        json.dumps({"scenario": name, **r}, ensure_ascii=False) + "\n"
+                    )
     print(f"\nfinal failures appended to {failures_path.name}")
 
 

@@ -95,15 +95,21 @@ def e2(size: int = 120):
     for overlap in [0, 30]:
         chunks = fixed_size_split(text.replace("\n", ""), size, overlap)
         cut = broken(chunks)
-        print(f"overlap={overlap:<3} chunks={len(chunks):<3} sentences not complete in any chunk: {len(cut)}/{len(sentences)}")
+        print(
+            f"overlap={overlap:<3} chunks={len(chunks):<3} sentences not complete in any chunk: {len(cut)}/{len(sentences)}"
+        )
         for s in cut[:3]:
             print(f"    cut: {s[:40]}")
     chunks = recursive_split(text.replace("\n", ""), size, 30)
-    print(f"recursive overlap=30: chunks={len(chunks)}, sentences not complete in any chunk: {len(broken(chunks))}/{len(sentences)}")
+    print(
+        f"recursive overlap=30: chunks={len(chunks)}, sentences not complete in any chunk: {len(broken(chunks))}/{len(sentences)}"
+    )
     print("\noverlap cost: total chars stored vs original")
     for overlap in [0, 12, 24, 36]:
         chunks = fixed_size_split(text, size, overlap)
-        print(f"  overlap={overlap:<3} ({overlap / size:.0%}) chunks={len(chunks):<3} stored={sum(map(len, chunks))} (original {len(text)})")
+        print(
+            f"  overlap={overlap:<3} ({overlap / size:.0%}) chunks={len(chunks):<3} stored={sum(map(len, chunks))} (original {len(text)})"
+        )
 
 
 def e3():
@@ -112,10 +118,16 @@ def e3():
     chunks = chunk_sections(parse_directory(DOCS), "recursive", 300, 50)
     ratios = [len(tokenizer.encode(c.text)) / len(c.text) for c in chunks]
     tokens = [len(tokenizer.encode(c.text)) for c in chunks]
-    print(f"{len(chunks)} chunks, tokens per char: min {min(ratios):.2f} median {statistics.median(ratios):.2f} max {max(ratios):.2f}")
-    print(f"largest chunk: {max(tokens)} tokens (nomic limit 512, cloud flash limit 128K)")
+    print(
+        f"{len(chunks)} chunks, tokens per char: min {min(ratios):.2f} median {statistics.median(ratios):.2f} max {max(ratios):.2f}"
+    )
+    print(
+        f"largest chunk: {max(tokens)} tokens (nomic limit 512, cloud flash limit 128K)"
+    )
     for size in [300, 600, 1000]:
-        biggest = max(len(tokenizer.encode(t)) for t in recursive_split(handbook_text() * 3, size))
+        biggest = max(
+            len(tokenizer.encode(t)) for t in recursive_split(handbook_text() * 3, size)
+        )
         print(f"  recursive size={size} chars -> largest chunk {biggest} tokens")
 
 
@@ -124,20 +136,30 @@ def e4():
     sections = parse_directory(DOCS)
     chunks = chunk_sections(sections, "recursive", 200, 30)
     skipped = [s.metadata["source"] for s in sections if s.metadata.get("needs_ocr")]
-    print(f"{len(sections)} sections -> {len(chunks)} chunks; skipped (needs OCR): {skipped}")
+    print(
+        f"{len(sections)} sections -> {len(chunks)} chunks; skipped (needs OCR): {skipped}"
+    )
     text_chunks = [c for c in chunks if c.metadata["kind"] == "text"]
-    for chunk in text_chunks[:2] + [c for c in chunks if c.metadata["kind"] == "table"][:1]:
-        print(f"\nid={chunk.id} metadata={ {k: chunk.metadata.get(k) for k in ('source', 'page', 'section', 'kind', 'chunk_index')} }")
+    for chunk in (
+        text_chunks[:2] + [c for c in chunks if c.metadata["kind"] == "table"][:1]
+    ):
+        print(
+            f"\nid={chunk.id} metadata={ {k: chunk.metadata.get(k) for k in ('source', 'page', 'section', 'kind', 'chunk_index')} }"
+        )
         print(chunk.text)
 
 
 def e5():
     print("\n=== e5: parent-child chunks ===")
-    children, parents = parent_child_chunks(parse_directory(DOCS), child_size=60, parent_size=400)
+    children, parents = parent_child_chunks(
+        parse_directory(DOCS), child_size=60, parent_size=400
+    )
     print(f"{len(children)} children -> {len(parents)} parents")
     child = next(c for c in children if "远程办公 1 天" in c.text)
     print(f"child ({len(child.text)} chars): {child.text}")
-    print(f"its parent ({len(parents[child.metadata['parent_id']])} chars):\n{parents[child.metadata['parent_id']]}")
+    print(
+        f"its parent ({len(parents[child.metadata['parent_id']])} chars):\n{parents[child.metadata['parent_id']]}"
+    )
 
 
 if __name__ == "__main__":

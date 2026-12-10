@@ -55,10 +55,17 @@ def image_to_text(
     }
     if "omni" in model:
         payload["modalities"] = ["text"]
-    headers = {"Authorization": f"Bearer {os.environ['BEIJING_API_KEY']}", "Content-Type": "application/json"}
-    resp = httpx.post(url, headers=headers, json=payload, timeout=httpx.Timeout(180.0, connect=10.0))
+    headers = {
+        "Authorization": f"Bearer {os.environ['BEIJING_API_KEY']}",
+        "Content-Type": "application/json",
+    }
+    resp = httpx.post(
+        url, headers=headers, json=payload, timeout=httpx.Timeout(180.0, connect=10.0)
+    )
     if resp.status_code != 200:
-        logger.error("Vision API error: HTTP %d - %s", resp.status_code, resp.text[:200])
+        logger.error(
+            "Vision API error: HTTP %d - %s", resp.status_code, resp.text[:200]
+        )
         raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
     data = resp.json()
     return data["choices"][0]["message"]["content"], data.get("usage")

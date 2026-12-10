@@ -84,7 +84,9 @@ def main():
             failures.append((group, pred, gt, expected, actual))
 
     for group, pred, gt, expected, actual in failures:
-        print(f"FAIL [{group}] judge({pred!r}, {gt!r}) expected {expected}, got {actual}")
+        print(
+            f"FAIL [{group}] judge({pred!r}, {gt!r}) expected {expected}, got {actual}"
+        )
     print(f"{len(CASES) - len(failures)}/{len(CASES)} passed")
     return 1 if failures else 0
 

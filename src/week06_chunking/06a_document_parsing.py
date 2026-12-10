@@ -65,7 +65,9 @@ def e1():
     print(f"{'source':<32}{'format':>9}{'sections':>10}{'chars':>8}  kinds")
     for source, items in by_source.items():
         kinds = sorted({s.metadata["kind"] for s in items})
-        print(f"{source:<32}{items[0].metadata['format']:>9}{len(items):>10}{sum(len(s.text) for s in items):>8}  {kinds}")
+        print(
+            f"{source:<32}{items[0].metadata['format']:>9}{len(items):>10}{sum(len(s.text) for s in items):>8}  {kinds}"
+        )
     print("\nexample section metadata:", sections[3].metadata)
 
 
@@ -74,7 +76,9 @@ def e2():
     raw = "\n".join(s.text for s in parse_pdf(HANDBOOK, clean=False))
     clean = "\n".join(s.text for s in parse_pdf(HANDBOOK, clean=True))
     for marker in ["内部资料", "页 共"]:
-        print(f"'{marker}' occurrences: raw={raw.count(marker)}, cleaned={clean.count(marker)}")
+        print(
+            f"'{marker}' occurrences: raw={raw.count(marker)}, cleaned={clean.count(marker)}"
+        )
     print("\nraw text around a wrapped line:")
     start = raw.index("迟到")
     print(repr(raw[start : start + 60]))
@@ -87,14 +91,21 @@ def e3():
     print("\n=== e3: tables ===")
     page = pymupdf.open(HANDBOOK)[1]
     print("PDF page text as extracted (cells become separate lines, structure lost):")
-    print(repr(page.get_text()[page.get_text().index("累计"):][:90]))
-    table_section = next(s for s in parse_pdf(HANDBOOK) if s.metadata["kind"] == "table")
+    print(repr(page.get_text()[page.get_text().index("累计") :][:90]))
+    table_section = next(
+        s for s in parse_pdf(HANDBOOK) if s.metadata["kind"] == "table"
+    )
     print("\nfind_tables -> markdown (kept whole as one section):")
     print(table_section.text)
 
     path = DOCS / "allowance_2025.xlsx"
     sheet = openpyxl.load_workbook(path, read_only=True).worksheets[0]
-    flat = " ".join(str(c) for row in sheet.iter_rows(values_only=True) for c in row if c is not None)
+    flat = " ".join(
+        str(c)
+        for row in sheet.iter_rows(values_only=True)
+        for c in row
+        if c is not None
+    )
     print("\nExcel flattened (which number belongs to which column?):")
     print(flat[:120])
     print("\nExcel with column names on every row:")
@@ -108,7 +119,10 @@ def e4():
         counts = [len(page.get_text().strip()) for page in doc]
         images = [len(page.get_images()) for page in doc]
         print(f"{path.name:<32} chars per page={counts} images per page={images}")
-    print("parse_pdf result for the scanned file:", [s.metadata for s in parse_pdf(SCANNED)])
+    print(
+        "parse_pdf result for the scanned file:",
+        [s.metadata for s in parse_pdf(SCANNED)],
+    )
 
 
 def e5():

@@ -89,15 +89,18 @@ def hand_b1(question):
 
 
 def lcel_b1(question):
-    return (ChatPromptTemplate.from_messages([("user", TEMPLATE)]) | chat_model(MODEL)).invoke(
-        {"context": "(无)", "question": question})
+    return (
+        ChatPromptTemplate.from_messages([("user", TEMPLATE)]) | chat_model(MODEL)
+    ).invoke({"context": "(无)", "question": question})
 
 
 def format_docs(docs):
     return "\n".join(f"[{d['metadata']['page']}] {d['text']}" for d in docs)
 
 
-DOCS_WITHOUT_PAGE = [{"text": "差旅住宿一线城市 600 元", "metadata": {"source": "travel.docx"}}]
+DOCS_WITHOUT_PAGE = [
+    {"text": "差旅住宿一线城市 600 元", "metadata": {"source": "travel.docx"}}
+]
 
 
 def hand_b2(question):
@@ -105,8 +108,16 @@ def hand_b2(question):
 
 
 def lcel_b2(question):
-    chain = ({"context": RunnableLambda(lambda _: DOCS_WITHOUT_PAGE) | format_docs, "question": RunnablePassthrough()}
-             | ChatPromptTemplate.from_messages([("user", "资料: {context}\n问题: {question}")]) | chat_model(MODEL))
+    chain = (
+        {
+            "context": RunnableLambda(lambda _: DOCS_WITHOUT_PAGE) | format_docs,
+            "question": RunnablePassthrough(),
+        }
+        | ChatPromptTemplate.from_messages(
+            [("user", "资料: {context}\n问题: {question}")]
+        )
+        | chat_model(MODEL)
+    )
     return chain.invoke(question)
 
 
@@ -114,14 +125,20 @@ PLAIN = "用一句话回答, 不要用 JSON: {question}"
 
 
 def hand_b3(question):
-    content, _, _ = stream_chat([{"role": "user", "content": PLAIN.format(question=question)}], MODEL,
-                                print_content=False)
+    content, _, _ = stream_chat(
+        [{"role": "user", "content": PLAIN.format(question=question)}],
+        MODEL,
+        print_content=False,
+    )
     return json.loads(content)
 
 
 def lcel_b3(question):
-    return (ChatPromptTemplate.from_messages([("user", PLAIN)]) | chat_model(MODEL) | JsonOutputParser()).invoke(
-        {"question": question})
+    return (
+        ChatPromptTemplate.from_messages([("user", PLAIN)])
+        | chat_model(MODEL)
+        | JsonOutputParser()
+    ).invoke({"question": question})
 
 
 BUGS = {
@@ -138,14 +155,23 @@ def describe(fn, hint):
     except Exception as e:  # noqa: BLE001 - classify any failure
         frames = traceback.extract_tb(e.__traceback__)
         ours = [f for f in frames if f.filename.startswith(SRC)]
-        return {"error": f"{type(e).__name__}", "frames": len(frames), "our_frames": len(ours),
-                "last_ours": f"{Path(ours[-1].filename).name}:{ours[-1].lineno} {ours[-1].name}" if ours else "-",
-                "names_hint": hint in str(e), "message": str(e).splitlines()[0][:110]}
+        return {
+            "error": f"{type(e).__name__}",
+            "frames": len(frames),
+            "our_frames": len(ours),
+            "last_ours": f"{Path(ours[-1].filename).name}:{ours[-1].lineno} {ours[-1].name}"
+            if ours
+            else "-",
+            "names_hint": hint in str(e),
+            "message": str(e).splitlines()[0][:110],
+        }
 
 
 def part_a():
     print("\n## Part A: the same bug, hand-written vs LCEL\n")
-    print("| bug | version | exception | traceback frames | frames in src/ | deepest src/ frame | message names the culprit |")
+    print(
+        "| bug | version | exception | traceback frames | frames in src/ | deepest src/ frame | message names the culprit |"
+    )
     print("|---|---|---|---|---|---|---|")
     messages = []
     for bug, (hand, lcel, hint) in BUGS.items():
@@ -154,8 +180,10 @@ def part_a():
             if d["error"] is None:
                 print(f"| {bug} | {version} | no error | - | - | - | - |")
                 continue
-            print(f"| {bug} | {version} | {d['error']} | {d['frames']} | {d['our_frames']} | {d['last_ours']} | "
-                  f"{d['names_hint']} |")
+            print(
+                f"| {bug} | {version} | {d['error']} | {d['frames']} | {d['our_frames']} | {d['last_ours']} | "
+                f"{d['names_hint']} |"
+            )
             messages.append(f"- {bug} / {version}: {d['message']!r}")
     print("\nerror messages:")
     print("\n".join(messages))
@@ -163,12 +191,15 @@ def part_a():
 
 # ---------- Part B: astream_events on the 03a RAG chain ----------
 
+
 def part_b():
     import asyncio
     import importlib.util
 
     print("\n## Part B: astream_events on the 03a RAG chain\n")
-    spec = importlib.util.spec_from_file_location("task03a", Path(__file__).resolve().parent / "03a_rag_chain.py")
+    spec = importlib.util.spec_from_file_location(
+        "task03a", Path(__file__).resolve().parent / "03a_rag_chain.py"
+    )
     task03a = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(task03a)
     store = ChromaVectorStore("sample_docs")
@@ -177,7 +208,9 @@ def part_b():
 
     async def collect():
         events, start, marks = [], time.perf_counter(), {}
-        async for event in chain.astream_events({"question": "出差去上海, 住宿每晚最多能报多少钱?"}, version="v2"):
+        async for event in chain.astream_events(
+            {"question": "出差去上海, 住宿每晚最多能报多少钱?"}, version="v2"
+        ):
             t = time.perf_counter() - start
             events.append(event["event"])
             key = (event["event"].rsplit("_", 1)[0], event.get("name"))
@@ -191,21 +224,36 @@ def part_b():
     print(f"- {len(events)} events: {dict(Counter(events))}")
     for (kind, name), span in marks.items():
         if isinstance(span, tuple) and kind in ("on_retriever", "on_chat_model"):
-            print(f"- {kind} {name}: {span[0]:.2f}s -> {span[1]:.2f}s ({span[1] - span[0]:.2f}s)")
+            print(
+                f"- {kind} {name}: {span[0]:.2f}s -> {span[1]:.2f}s ({span[1] - span[0]:.2f}s)"
+            )
 
 
 # ---------- Part C: Workflow vs Agent ----------
 
+
 class OrderQuery(BaseModel):
-    keyword: str = Field(description="搜索订单用的一个关键词: 商品名或买家名, 只写一个词")
+    keyword: str = Field(
+        description="搜索订单用的一个关键词: 商品名或买家名, 只写一个词"
+    )
 
 
 SYSTEM = "你是公司内部的办公助手, 可以使用提供的工具帮员工处理订单、查询制度、发送邮件。今天是 2026-12-09。"
 TASKS = {
-    "fits the workflow": ("小明买的蓝牙耳机现在到哪了?", lambda a: bool(re.search("上海", a))),
-    "needs a list": ("小明有几个订单? 分别是什么状态?", lambda a: bool(re.search("2|两", a) and "耳机" in a and "手机" in a)),
-    "needs the knowledge base": ("退款一般多久到账? 另外帮我查下 Bob 的订单是不是已经退款了",
-                                 lambda a: bool(re.search(r"3\s*[-~到至]\s*5", a) and re.search("已退款|退款了|已经退款", a))),
+    "fits the workflow": (
+        "小明买的蓝牙耳机现在到哪了?",
+        lambda a: bool(re.search("上海", a)),
+    ),
+    "needs a list": (
+        "小明有几个订单? 分别是什么状态?",
+        lambda a: bool(re.search("2|两", a) and "耳机" in a and "手机" in a),
+    ),
+    "needs the knowledge base": (
+        "退款一般多久到账? 另外帮我查下 Bob 的订单是不是已经退款了",
+        lambda a: bool(
+            re.search(r"3\s*[-~到至]\s*5", a) and re.search("已退款|退款了|已经退款", a)
+        ),
+    ),
 }
 
 
@@ -213,35 +261,69 @@ def workflow(question):
     """Fixed pipeline: extract keyword -> search_orders -> get_order_detail(first hit) -> answer. Returns (answer, calls, tokens)."""
     registry, _ = make_registry()
     model = chat_model(MODEL)
-    extract = ChatPromptTemplate.from_messages([("user", "从问题里提取一个搜索订单的关键词。\n问题: {q}")]) | \
-        model.with_structured_output(OrderQuery, method="function_calling", include_raw=True)
+    extract = ChatPromptTemplate.from_messages(
+        [("user", "从问题里提取一个搜索订单的关键词。\n问题: {q}")]
+    ) | model.with_structured_output(
+        OrderQuery, method="function_calling", include_raw=True
+    )
     out = extract.invoke({"q": question})
     tokens = (out["raw"].usage_metadata or {}).get("total_tokens", 0)
     keyword = out["parsed"].keyword if out["parsed"] else ""
 
     def tool(name, **args):
-        call = {"id": name, "type": "function", "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}
+        call = {
+            "id": name,
+            "type": "function",
+            "function": {
+                "name": name,
+                "arguments": json.dumps(args, ensure_ascii=False),
+            },
+        }
         return registry.execute(call).payload
 
     found = tool("search_orders", keyword=keyword)
     orders = (found.get("result") or {}).get("orders") or []
-    detail = tool("get_order_detail", order_id=orders[0]["order_id"]) if orders else {"ok": False, "message": "no order"}
-    answer_msg = (ChatPromptTemplate.from_messages([("user", "根据查询结果回答问题。\n查询结果: {r}\n问题: {q}")]) | model).invoke(
-        {"r": json.dumps(detail, ensure_ascii=False), "q": question})
+    detail = (
+        tool("get_order_detail", order_id=orders[0]["order_id"])
+        if orders
+        else {"ok": False, "message": "no order"}
+    )
+    answer_msg = (
+        ChatPromptTemplate.from_messages(
+            [("user", "根据查询结果回答问题。\n查询结果: {r}\n问题: {q}")]
+        )
+        | model
+    ).invoke({"r": json.dumps(detail, ensure_ascii=False), "q": question})
     tokens += (answer_msg.usage_metadata or {}).get("total_tokens", 0)
-    return StrOutputParser().invoke(answer_msg), 2, tokens, f"keyword={keyword!r}, hits={len(orders)}"
+    return (
+        StrOutputParser().invoke(answer_msg),
+        2,
+        tokens,
+        f"keyword={keyword!r}, hits={len(orders)}",
+    )
 
 
 def agent(question):
     registry, _ = make_registry()
-    res = run_agent([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}], registry,
-                    model=MODEL, max_iterations=6)
+    res = run_agent(
+        [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}],
+        registry,
+        model=MODEL,
+        max_iterations=6,
+    )
     calls = [c["function"]["name"] for c in res.tool_calls]
-    return res.answer, len(res.steps), res.prompt_tokens + res.completion_tokens, f"tools={calls}"
+    return (
+        res.answer,
+        len(res.steps),
+        res.prompt_tokens + res.completion_tokens,
+        f"tools={calls}",
+    )
 
 
 def part_c():
-    print(f"\n## Part C: Workflow (fixed LCEL pipeline) vs Agent (run_agent), {MODEL}, 2 runs each\n")
+    print(
+        f"\n## Part C: Workflow (fixed LCEL pipeline) vs Agent (run_agent), {MODEL}, 2 runs each\n"
+    )
     print("| task | approach | done | model calls | avg tokens |")
     print("|---|---|---|---|---|")
     traces = []
@@ -249,7 +331,9 @@ def part_c():
         for name, fn in (("Workflow", workflow), ("Agent", agent)):
             runs = [fn(question) for _ in range(2)]
             done = sum(check(r[0]) for r in runs)
-            print(f"| {task} | {name} | {done}/2 | {runs[0][1]} | {sum(r[2] for r in runs) / 2:.0f} |")
+            print(
+                f"| {task} | {name} | {done}/2 | {runs[0][1]} | {sum(r[2] for r in runs) / 2:.0f} |"
+            )
             traces.append((task, name, runs[0]))
             print(".", end="", file=sys.stderr, flush=True)
     print(file=sys.stderr)
@@ -267,7 +351,9 @@ if __name__ == "__main__":
     out_path = RESULTS_DIR / "05a_framework_boundary.md"
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
         print(f"\n\n{'#' * 70}")
-        print(f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, parts={parts}")
+        print(
+            f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, parts={parts}"
+        )
         print(f"{'#' * 70}")
         if "A" in parts:
             part_a()

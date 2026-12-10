@@ -19,11 +19,22 @@ _dead: set[str] = set()
 def _post(model: str, messages: list[dict], max_tokens: int) -> str:
     url = f"{os.environ['API_HOST']}/compatible-mode/v1/chat/completions"
     headers = {"Authorization": f"Bearer {os.environ['BEIJING_API_KEY']}"}
-    payload = {"model": model, "messages": messages, "max_tokens": max_tokens, "enable_thinking": False, "temperature": 0.2}
+    payload = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "enable_thinking": False,
+        "temperature": 0.2,
+    }
     if "omni" in model:
         payload["modalities"] = ["text"]
     for attempt in range(3):
-        resp = httpx.post(url, headers=headers, json=payload, timeout=httpx.Timeout(300.0, connect=15.0))
+        resp = httpx.post(
+            url,
+            headers=headers,
+            json=payload,
+            timeout=httpx.Timeout(300.0, connect=15.0),
+        )
         if resp.status_code == 200:
             return resp.json()["choices"][0]["message"]["content"]
         if resp.status_code in (400, 403) or "quota" in resp.text.lower():
@@ -35,7 +46,9 @@ def _post(model: str, messages: list[dict], max_tokens: int) -> str:
     raise RuntimeError(f"{model}: retries exhausted")
 
 
-def _with_pool(pool: list[str], messages: list[dict], max_tokens: int) -> tuple[str, str]:
+def _with_pool(
+    pool: list[str], messages: list[dict], max_tokens: int
+) -> tuple[str, str]:
     for model in pool:
         if model in _dead:
             continue
@@ -50,7 +63,17 @@ def chat(prompt: str, max_tokens: int = 8000) -> tuple[str, str]:
     return _with_pool(TEXT_MODELS, [{"role": "user", "content": prompt}], max_tokens)
 
 
-def vision(image: bytes, prompt: str, mime: str = "image/png", max_tokens: int = 1500) -> tuple[str, str]:
+def vision(
+    image: bytes, prompt: str, mime: str = "image/png", max_tokens: int = 1500
+) -> tuple[str, str]:
     data_url = f"data:{mime};base64,{base64.b64encode(image).decode()}"
-    messages = [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": data_url}}, {"type": "text", "text": prompt}]}]
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "image_url", "image_url": {"url": data_url}},
+                {"type": "text", "text": prompt},
+            ],
+        }
+    ]
     return _with_pool(VISION_MODELS, messages, max_tokens)

@@ -57,8 +57,11 @@ def tool_schema(name: str, description: str, args_model: type[BaseModel]) -> dic
     """Pydantic adds a "title" to every node; it only costs tokens, so it is dropped (property names are kept)."""
     return {
         "type": "function",
-        "function": {"name": name, "description": description,
-                     "parameters": _strip_titles(args_model.model_json_schema())},
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": _strip_titles(args_model.model_json_schema()),
+        },
     }
 
 
@@ -77,15 +80,21 @@ def check_tool_protocol(messages: list[dict]) -> list[str]:
             if call_id in pending:
                 pending.discard(call_id)
             else:
-                problems.append(f"messages[{i}]: tool message answers unknown or already answered id {call_id!r}")
+                problems.append(
+                    f"messages[{i}]: tool message answers unknown or already answered id {call_id!r}"
+                )
             continue
         if pending:
-            problems.append(f"messages[{i}]: {role} message before tool results for {sorted(pending)}")
+            problems.append(
+                f"messages[{i}]: {role} message before tool results for {sorted(pending)}"
+            )
             pending = set()
         if role == "assistant" and message.get("tool_calls"):
             ids = [call.get("id") for call in message["tool_calls"]]
             if len(set(ids)) != len(ids) or not all(ids):
-                problems.append(f"messages[{i}]: tool_calls ids are empty or duplicated: {ids}")
+                problems.append(
+                    f"messages[{i}]: tool_calls ids are empty or duplicated: {ids}"
+                )
             pending = set(ids)
     if pending:
         problems.append(f"end of messages: no tool results for {sorted(pending)}")
@@ -112,7 +121,11 @@ class ToolResult:
 
     @property
     def message(self) -> dict:
-        return {"role": "tool", "tool_call_id": self.call_id, "content": json.dumps(self.payload, ensure_ascii=False)}
+        return {
+            "role": "tool",
+            "tool_call_id": self.call_id,
+            "content": json.dumps(self.payload, ensure_ascii=False),
+        }
 
 
 def idempotency_key(name: str, args: dict) -> str:
@@ -128,33 +141,66 @@ class ToolRegistry:
     max_result_chars: int = 4000
     tools: dict[str, Tool] = field(default_factory=dict)
 
-    def register(self, name: str, description: str, args_model: type[BaseModel], side_effect: bool = False):
+    def register(
+        self,
+        name: str,
+        description: str,
+        args_model: type[BaseModel],
+        side_effect: bool = False,
+    ):
         """Decorator. The function receives the validated arguments as keyword arguments;
         side-effect tools also receive idempotency_key=..."""
+
         def decorator(func):
             self.tools[name] = Tool(name, description, args_model, func, side_effect)
             return func
+
         return decorator
 
     def schemas(self) -> list[dict]:
-        return [tool_schema(t.name, t.description, t.args_model) for t in self.tools.values()]
+        return [
+            tool_schema(t.name, t.description, t.args_model)
+            for t in self.tools.values()
+        ]
 
     def _error(self, call_id, name, error_type, message, attempts=0, **extra):
-        return ToolResult(call_id, name, False, {"ok": False, "error_type": error_type, "message": message, **extra},
-                          attempts)
+        return ToolResult(
+            call_id,
+            name,
+            False,
+            {"ok": False, "error_type": error_type, "message": message, **extra},
+            attempts,
+        )
 
     def execute(self, call: dict) -> ToolResult:
         call_id, name = call["id"], call["function"]["name"]
         raw = call["function"].get("arguments") or "{}"
         tool = self.tools.get(name)
         if tool is None:
-            return self._error(call_id, name, "unknown_tool", f"no tool named {name!r}; available: {list(self.tools)}")
+            return self._error(
+                call_id,
+                name,
+                "unknown_tool",
+                f"no tool named {name!r}; available: {list(self.tools)}",
+            )
         errors = validation_errors(raw, tool.args_model)
         if errors:
-            return self._error(call_id, name, "invalid_arguments", "arguments failed validation, fix them and call again",
-                               errors=[{"field": ".".join(map(str, e["loc"])), "problem": e["msg"]} for e in errors])
+            return self._error(
+                call_id,
+                name,
+                "invalid_arguments",
+                "arguments failed validation, fix them and call again",
+                errors=[
+                    {"field": ".".join(map(str, e["loc"])), "problem": e["msg"]}
+                    for e in errors
+                ],
+            )
         args = tool.args_model.model_validate_json(raw).model_dump()
-        kwargs = {**args, "idempotency_key": idempotency_key(name, args)} if tool.side_effect else args
+        kwargs = (
+            {**args, "idempotency_key": idempotency_key(name, args)}
+            if tool.side_effect
+            else args
+        )
 
         attempts = 0
         while True:
@@ -166,21 +212,43 @@ class ToolRegistry:
                 return self._error(call_id, name, "business_error", str(e), attempts)
             except TransientError as e:
                 if tool.side_effect:
-                    return self._error(call_id, name, "status_unknown",
-                                       f"{e}; the action may or may not have happened, do not repeat it automatically, "
-                                       "tell the user and let them check", attempts)
+                    return self._error(
+                        call_id,
+                        name,
+                        "status_unknown",
+                        f"{e}; the action may or may not have happened, do not repeat it automatically, "
+                        "tell the user and let them check",
+                        attempts,
+                    )
                 if attempts > self.max_retries:
-                    return self._error(call_id, name, "transient_error", f"{e}; still failing after {attempts} attempts",
-                                       attempts)
-                logger.warning("tool %s transient error (attempt %d): %s", name, attempts, e)
+                    return self._error(
+                        call_id,
+                        name,
+                        "transient_error",
+                        f"{e}; still failing after {attempts} attempts",
+                        attempts,
+                    )
+                logger.warning(
+                    "tool %s transient error (attempt %d): %s", name, attempts, e
+                )
                 time.sleep(self.backoff * 2 ** (attempts - 1))
             except Exception as e:
                 logger.exception("tool %s crashed", name)
-                return self._error(call_id, name, "internal_error", f"{type(e).__name__}: {e}", attempts)
+                return self._error(
+                    call_id,
+                    name,
+                    "internal_error",
+                    f"{type(e).__name__}: {e}",
+                    attempts,
+                )
 
         text = json.dumps(result, ensure_ascii=False)
         if len(text) > self.max_result_chars:
-            payload = {"ok": True, "truncated": True, "result": text[: self.max_result_chars]}
+            payload = {
+                "ok": True,
+                "truncated": True,
+                "result": text[: self.max_result_chars],
+            }
         else:
             payload = {"ok": True, "result": result}
         return ToolResult(call_id, name, True, payload, attempts)
@@ -191,7 +259,9 @@ class ToolRegistry:
         result.latency = time.perf_counter() - start
         return result
 
-    def dispatch(self, tool_calls: list[dict], parallel: bool = True) -> list[ToolResult]:
+    def dispatch(
+        self, tool_calls: list[dict], parallel: bool = True
+    ) -> list[ToolResult]:
         """Execute every call; results come back in the same order as tool_calls, each tied to its call id."""
         if not parallel or len(tool_calls) < 2:
             return [self._timed(c) for c in tool_calls]

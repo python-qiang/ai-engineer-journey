@@ -65,7 +65,11 @@ TITLE_PROMPT = """把下面这些 AI 知识库文档标题改成中文标题。�
 
 def zh_ratio(text: str) -> float:
     letters = re.findall(r"[A-Za-z]|[\u4e00-\u9fff]", IMAGE_RE.sub("", text))
-    return sum(1 for ch in letters if "\u4e00" <= ch <= "\u9fff") / len(letters) if letters else 1.0
+    return (
+        sum(1 for ch in letters if "\u4e00" <= ch <= "\u9fff") / len(letters)
+        if letters
+        else 1.0
+    )
 
 
 def image_note(url: str) -> str:
@@ -73,17 +77,28 @@ def image_note(url: str) -> str:
     cache = IMG_NOTES / (hashlib.sha1(url.encode()).hexdigest()[:16] + ".md")
     if cache.exists():
         return cache.read_text(encoding="utf-8")
-    transport = httpx.HTTPTransport(local_address="0.0.0.0", retries=2)  # force IPv4: this machine's IPv6 has no route
-    with httpx.Client(transport=transport, timeout=60, headers={"Referer": "https://www.yuque.com/"}) as http:
+    transport = httpx.HTTPTransport(
+        local_address="0.0.0.0", retries=2
+    )  # force IPv4: this machine's IPv6 has no route
+    with httpx.Client(
+        transport=transport, timeout=60, headers={"Referer": "https://www.yuque.com/"}
+    ) as http:
         image = http.get(url).content
-    mime = "image/jpeg" if url.lower().split("?")[0].endswith((".jpg", ".jpeg")) else "image/png"
+    mime = (
+        "image/jpeg"
+        if url.lower().split("?")[0].endswith((".jpg", ".jpeg"))
+        else "image/png"
+    )
     note, _ = vision(image, IMAGE_PROMPT, mime=mime)
     cache.write_text(note.strip(), encoding="utf-8")
     return note.strip()
 
 
 def quote(note: str) -> str:
-    return "\n".join("> " + line if line.strip() else ">" for line in ["**图片要点**", ""] + note.splitlines())
+    return "\n".join(
+        "> " + line if line.strip() else ">"
+        for line in ["**图片要点**", ""] + note.splitlines()
+    )
 
 
 def split_for_translation(text: str, limit: int = 5000) -> list[str]:
@@ -104,13 +119,21 @@ def translate_part(part: str, depth: int = 0) -> str:
     for _ in range(2):
         out, _ = chat(TRANSLATE_PROMPT.format(text=part))
         out = re.sub(r"^```(?:markdown)?\n|\n```$", "", out.strip())
-        if sorted(re.findall(r"\[\[IMG_C?\d+\]\]", out)) == expected and part.count("```") == out.count("```"):
+        if sorted(re.findall(r"\[\[IMG_C?\d+\]\]", out)) == expected and part.count(
+            "```"
+        ) == out.count("```"):
             return out
     paragraphs = part.split("\n\n")
     if depth >= 3 or len(paragraphs) < 2:
-        raise RuntimeError("translation lost image placeholders or code fences; refusing to write")
+        raise RuntimeError(
+            "translation lost image placeholders or code fences; refusing to write"
+        )
     middle = len(paragraphs) // 2
-    return translate_part("\n\n".join(paragraphs[:middle]), depth + 1) + "\n\n" + translate_part("\n\n".join(paragraphs[middle:]), depth + 1)
+    return (
+        translate_part("\n\n".join(paragraphs[:middle]), depth + 1)
+        + "\n\n"
+        + translate_part("\n\n".join(paragraphs[middle:]), depth + 1)
+    )
 
 
 def localize_markdown(markdown: str) -> str:
@@ -133,7 +156,10 @@ def localize_markdown(markdown: str) -> str:
         return key
 
     text = re.sub(r"(?ms)^```.*?^```[ \t]*$", protect_code, text)
-    if zh_ratio(markdown) < ZH_THRESHOLD and re.sub(r"\[\[IMG_\d+\]\]", "", text).strip():
+    if (
+        zh_ratio(markdown) < ZH_THRESHOLD
+        and re.sub(r"\[\[IMG_\d+\]\]", "", text).strip()
+    ):
         text = "\n\n".join(translate_part(part) for part in split_for_translation(text))
     for key, block in code_blocks.items():
         text = text.replace(key, block, 1)
@@ -151,8 +177,16 @@ def chinese_titles(titles: list[str]) -> dict[str, str]:
     for i in range(0, len(todo), 40):
         batch = todo[i : i + 40]
         raw, _ = chat(TITLE_PROMPT.format(titles="\n".join(batch)), max_tokens=4000)
-        mapping.update({k: v for k, v in json.loads(re.search(r"\{.*\}", raw, re.S).group(0)).items() if k in batch})
-        cache.write_text(json.dumps(mapping, ensure_ascii=False, indent=1), encoding="utf-8")
+        mapping.update(
+            {
+                k: v
+                for k, v in json.loads(re.search(r"\{.*\}", raw, re.S).group(0)).items()
+                if k in batch
+            }
+        )
+        cache.write_text(
+            json.dumps(mapping, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
     return mapping
 
 
@@ -169,7 +203,9 @@ def docs_under(yq: Yuque, prefixes: list[str]) -> list[dict]:
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     dry_run = "--dry-run" in sys.argv
-    limit = int(sys.argv[sys.argv.index("--limit") + 1]) if "--limit" in sys.argv else None
+    limit = (
+        int(sys.argv[sys.argv.index("--limit") + 1]) if "--limit" in sys.argv else None
+    )
     yq = Yuque(BOOK_ID, referer="https://www.yuque.com/u26340578/lvgyg9")
     done = set(json.loads(DONE_FILE.read_text())) if DONE_FILE.exists() else set()
     nodes = [n for n in docs_under(yq, args) if n["doc_id"] not in done][:limit]
@@ -188,8 +224,12 @@ def main():
         except Exception as e:  # keep going; failures are listed at the end
             print(f"  FAILED {doc_id} {old_title}: {e}")
             continue
-        (LOCALIZED / f"{doc_id}.md").write_text(f"<!-- {new_title} -->\n{result}", encoding="utf-8")
-        print(f"  {'[dry] ' if dry_run else ''}{old_title[:50]} -> {new_title} | zh {zh_ratio(markdown):.2f} -> {zh_ratio(result):.2f} | images {len(IMAGE_RE.findall(markdown))}")
+        (LOCALIZED / f"{doc_id}.md").write_text(
+            f"<!-- {new_title} -->\n{result}", encoding="utf-8"
+        )
+        print(
+            f"  {'[dry] ' if dry_run else ''}{old_title[:50]} -> {new_title} | zh {zh_ratio(markdown):.2f} -> {zh_ratio(result):.2f} | images {len(IMAGE_RE.findall(markdown))}"
+        )
         if dry_run:
             continue
         if result.strip() and result != markdown:

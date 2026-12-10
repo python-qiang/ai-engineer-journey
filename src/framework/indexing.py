@@ -21,7 +21,9 @@ def infer_year(source: str) -> int | None:
     return int(match.group(0)) if match else None
 
 
-def chunks_for_file(path: Path, ocr: bool = True, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[Chunk]:
+def chunks_for_file(
+    path: Path, ocr: bool = True, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP
+) -> list[Chunk]:
     chunks = chunk_sections(parse_file(path, ocr=ocr), "recursive", size, overlap)
     year = infer_year(path.name)
     for c in chunks:
@@ -30,7 +32,9 @@ def chunks_for_file(path: Path, ocr: bool = True, size: int = CHUNK_SIZE, overla
     return chunks
 
 
-def index_directory(store: VectorStore, directory: Path, ocr: bool = True) -> dict[str, list[str]]:
+def index_directory(
+    store: VectorStore, directory: Path, ocr: bool = True
+) -> dict[str, list[str]]:
     """Incrementally sync every supported file in a directory into the store."""
     files = [p for p in sorted(directory.iterdir()) if p.suffix.lower() in PARSERS]
     return store.sync_files({p: chunks_for_file(p, ocr=ocr) for p in files})

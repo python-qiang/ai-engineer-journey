@@ -63,7 +63,9 @@ def e1(question: str = "出差去上海, 住宿每晚最多能报多少钱?"):
     results = store.search(question, k=5)
     print("retrieved:")
     for i, r in enumerate(results, start=1):
-        print(f"  [{i}] {r.score:.3f} {r.chunk.metadata['source']} | {r.chunk.metadata.get('section')}")
+        print(
+            f"  [{i}] {r.score:.3f} {r.chunk.metadata['source']} | {r.chunk.metadata.get('section')}"
+        )
     print("\n--- prompt sent to the model ---")
     print(PROMPTS["strict"].format(context=build_context(results), question=question))
     print("--- streamed answer ---")
@@ -83,24 +85,49 @@ def e2():
         result = rag_query(q["question"], store, k=5)
         direct = direct_query(q["question"])
         r_ok, d_ok = answer_correct(q, result.answer), answer_correct(q, direct)
-        rank = evidence_rank(q, [r.chunk.text for r in result.retrieved]) if q["evidence"] else None
+        rank = (
+            evidence_rank(q, [r.chunk.text for r in result.retrieved])
+            if q["evidence"]
+            else None
+        )
         rag_ok += r_ok
         direct_ok += d_ok
         retrieved_ok += rank is not None
         tokens += (result.usage or {}).get("total_tokens", 0)
-        rows.append((q["id"], q["kind"], rank, r_ok, d_ok, result.answer.replace("\n", " ")[:50]))
-    print(f"{'id':<5}{'kind':<14}{'evidence rank':>14}{'RAG':>6}{'no RAG':>8}  RAG answer (first 50 chars)")
+        rows.append(
+            (
+                q["id"],
+                q["kind"],
+                rank,
+                r_ok,
+                d_ok,
+                result.answer.replace("\n", " ")[:50],
+            )
+        )
+    print(
+        f"{'id':<5}{'kind':<14}{'evidence rank':>14}{'RAG':>6}{'no RAG':>8}  RAG answer (first 50 chars)"
+    )
     for qid, kind, rank, r_ok, d_ok, text in rows:
-        print(f"{qid:<5}{kind:<14}{str(rank):>14}{'ok' if r_ok else 'X':>6}{'ok' if d_ok else 'X':>8}  {text}")
+        print(
+            f"{qid:<5}{kind:<14}{str(rank):>14}{'ok' if r_ok else 'X':>6}{'ok' if d_ok else 'X':>8}  {text}"
+        )
     answerable = sum(1 for q in questions if q["evidence"])
     print(f"\nretrieval hit@5: {retrieved_ok}/{answerable}")
-    print(f"answer accuracy: RAG {rag_ok}/{len(questions)}, no RAG {direct_ok}/{len(questions)}")
-    print(f"RAG generation tokens total: {tokens} (avg {tokens // len(questions)} per question)")
+    print(
+        f"answer accuracy: RAG {rag_ok}/{len(questions)}, no RAG {direct_ok}/{len(questions)}"
+    )
+    print(
+        f"RAG generation tokens total: {tokens} (avg {tokens // len(questions)} per question)"
+    )
 
 
 def e3():
     print("\n=== e3: what does the model say WITHOUT retrieval? ===")
-    for question in ["研发部的同事报销 8000 元, 具体要找谁审批?", "青鸾是什么?", "现在每周最多可以远程办公几天?"]:
+    for question in [
+        "研发部的同事报销 8000 元, 具体要找谁审批?",
+        "青鸾是什么?",
+        "现在每周最多可以远程办公几天?",
+    ]:
         print(f"\nQ: {question}\nA: {direct_query(question)[:200]}")
 
 

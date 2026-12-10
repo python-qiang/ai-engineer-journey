@@ -40,7 +40,9 @@ def _split_keep_separator(text: str, separator: str) -> list[str]:
     return [p + separator for p in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
 
 
-def recursive_split(text: str, size: int, overlap: int = 0, separators: list[str] = RECURSIVE_SEPARATORS) -> list[str]:
+def recursive_split(
+    text: str, size: int, overlap: int = 0, separators: list[str] = RECURSIVE_SEPARATORS
+) -> list[str]:
     """Split on the coarsest separator that exists, merge small pieces up to `size`, recurse on pieces still too long.
 
     Overlap is built from whole pieces (sentences / clauses) at the end of the previous chunk, so the
@@ -49,10 +51,16 @@ def recursive_split(text: str, size: int, overlap: int = 0, separators: list[str
     if len(text) <= size:
         return [text] if text.strip() else []
     separator = next((s for s in separators if s and s in text), "")
-    finer = separators[separators.index(separator) + 1 :] if separator in separators else [""]
+    finer = (
+        separators[separators.index(separator) + 1 :]
+        if separator in separators
+        else [""]
+    )
     pieces: list[str] = []
     for piece in _split_keep_separator(text, separator):
-        pieces.extend(recursive_split(piece, size, 0, finer) if len(piece) > size else [piece])
+        pieces.extend(
+            recursive_split(piece, size, 0, finer) if len(piece) > size else [piece]
+        )
 
     chunks, current = [], []
     for piece in pieces:
@@ -123,13 +131,27 @@ def chunk_sections(
         else:
             raise ValueError(f"unknown method: {method}")
         for index, piece in enumerate(pieces):
-            header = f"[{section.metadata.get('source')} | {section.metadata.get('section')}]\n" if with_header else ""
-            metadata = {**section.metadata, "chunk_index": index, "method": method, "size": size, "overlap": overlap}
-            chunks.append(Chunk(_chunk_id(metadata, index, piece), header + piece, metadata))
+            header = (
+                f"[{section.metadata.get('source')} | {section.metadata.get('section')}]\n"
+                if with_header
+                else ""
+            )
+            metadata = {
+                **section.metadata,
+                "chunk_index": index,
+                "method": method,
+                "size": size,
+                "overlap": overlap,
+            }
+            chunks.append(
+                Chunk(_chunk_id(metadata, index, piece), header + piece, metadata)
+            )
     return chunks
 
 
-def parent_child_chunks(sections: list[Section], child_size: int = 120, parent_size: int = 800) -> tuple[list[Chunk], dict[str, str]]:
+def parent_child_chunks(
+    sections: list[Section], child_size: int = 120, parent_size: int = 800
+) -> tuple[list[Chunk], dict[str, str]]:
     """Small child chunks for retrieval, each pointing to a larger parent chunk that is returned to the LLM.
 
     Returns (children, parents) where parents maps parent_id -> parent text.
@@ -139,8 +161,12 @@ def parent_child_chunks(sections: list[Section], child_size: int = 120, parent_s
     for parent in chunk_sections(sections, "recursive", parent_size, 0):
         parents[parent.id] = parent.text
         section = Section(parent.text, parent.metadata)
-        for child in chunk_sections([section], "recursive", child_size, 0, with_header=False):
+        for child in chunk_sections(
+            [section], "recursive", child_size, 0, with_header=False
+        ):
             child.metadata["parent_id"] = parent.id
-            child.id = _chunk_id(child.metadata, child.metadata["chunk_index"], parent.id + child.text)
+            child.id = _chunk_id(
+                child.metadata, child.metadata["chunk_index"], parent.id + child.text
+            )
             children.append(child)
     return children, parents

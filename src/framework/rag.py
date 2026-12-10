@@ -76,18 +76,31 @@ def rag_query(
     print_answer: bool = False,
 ) -> RagAnswer:
     """Retrieve top-k chunks, put them into the prompt and ask the LLM. Empty retrieval short-circuits to NOT_FOUND."""
-    results = store.search(question, k=k * 2 if dedup else k, where=where, threshold=threshold)
+    results = store.search(
+        question, k=k * 2 if dedup else k, where=where, threshold=threshold
+    )
     results = (dedup_results(results) if dedup else results)[:k]
     if not results:
         if print_answer:
             print(NOT_FOUND)
         return RagAnswer(question, NOT_FOUND)
-    messages = [{"role": "user", "content": PROMPTS[prompt].format(context=build_context(results), question=question)}]
-    answer, usage, _ = stream_chat(messages, model=model, url=url, print_content=print_answer)
+    messages = [
+        {
+            "role": "user",
+            "content": PROMPTS[prompt].format(
+                context=build_context(results), question=question
+            ),
+        }
+    ]
+    answer, usage, _ = stream_chat(
+        messages, model=model, url=url, print_content=print_answer
+    )
     return RagAnswer(question, answer, results, usage)
 
 
 def direct_query(question: str, model: str = DEFAULT_MODEL) -> str:
     """Ask the LLM without any retrieved context (the 'no RAG' baseline)."""
-    answer, _, _ = stream_chat([{"role": "user", "content": question}], model=model, print_content=False)
+    answer, _, _ = stream_chat(
+        [{"role": "user", "content": question}], model=model, print_content=False
+    )
     return answer

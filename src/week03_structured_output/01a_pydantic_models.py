@@ -73,7 +73,10 @@ VALID = {
     "rating": 5,
     "sentiment": "正面",
     "summary": "音质好, 降噪明显",
-    "aspects": [{"name": "音质", "sentiment": "正面"}, {"name": "降噪", "sentiment": "正面"}],
+    "aspects": [
+        {"name": "音质", "sentiment": "正面"},
+        {"name": "降噪", "sentiment": "正面"},
+    ],
 }
 
 BAD_CASES = {
@@ -106,7 +109,11 @@ def demo_basics():
 
     print("\n--- c) lax vs strict ---")
     as_string = {**VALID, "rating": "5"}
-    print("lax:", ProductReview.model_validate(as_string).rating, type(ProductReview.model_validate(as_string).rating))
+    print(
+        "lax:",
+        ProductReview.model_validate(as_string).rating,
+        type(ProductReview.model_validate(as_string).rating),
+    )
     try:
         ProductReview.model_validate(as_string, strict=True)
     except ValidationError as e:
@@ -129,7 +136,10 @@ def pydantic_errors(obj):
         ReviewAnalysis.model_validate(obj)
         return []
     except ValidationError as e:
-        return [f"{'.'.join(map(str, err['loc'])) or '<root>'}:{err['type']}" for err in e.errors()]
+        return [
+            f"{'.'.join(map(str, err['loc'])) or '<root>'}:{err['type']}"
+            for err in e.errors()
+        ]
 
 
 def regrade_04c():

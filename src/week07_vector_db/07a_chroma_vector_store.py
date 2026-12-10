@@ -58,7 +58,13 @@ from framework.retrieval import InMemoryIndex, evidence_rank, load_questions
 from framework.vector_store import ChromaVectorStore, dedup_results
 
 DOCS = Path(__file__).resolve().parents[1] / "week06_chunking" / "data" / "docs"
-OFF_TOPIC = ["今天天气怎么样", "红烧肉怎么做才好吃", "推荐几部好看的电影", "Python 的 GIL 是什么", "公司股票期权怎么行权"]
+OFF_TOPIC = [
+    "今天天气怎么样",
+    "红烧肉怎么做才好吃",
+    "推荐几部好看的电影",
+    "Python 的 GIL 是什么",
+    "公司股票期权怎么行权",
+]
 
 
 def store() -> ChromaVectorStore:
@@ -72,7 +78,9 @@ def e1():
     print("sync report:", report)
     print("chunks in store:", s.count())
     for r in s.search("出差住宿每晚能报多少", k=3):
-        print(f"  {r.score:.3f}  {r.chunk.metadata['source']} | {r.chunk.metadata.get('section')}")
+        print(
+            f"  {r.score:.3f}  {r.chunk.metadata['source']} | {r.chunk.metadata.get('section')}"
+        )
 
 
 def e2():
@@ -82,7 +90,10 @@ def e2():
     del first
     reopened = store()
     print(f"count before={count}, after reopening a new client={reopened.count()}")
-    print("top-1 after reopen:", reopened.search("年假要提前几天申请", k=1)[0].chunk.text[:60])
+    print(
+        "top-1 after reopen:",
+        reopened.search("年假要提前几天申请", k=1)[0].chunk.text[:60],
+    )
 
 
 def e3():
@@ -96,14 +107,18 @@ def e3():
         ("year >= 2025", {"year": {"$gte": 2025}}),
     ]:
         hits = s.search(query, k=2, where=where)
-        print(f"  {label:<14} -> {[(round(h.score, 3), h.chunk.metadata['source']) for h in hits]}")
+        print(
+            f"  {label:<14} -> {[(round(h.score, 3), h.chunk.metadata['source']) for h in hits]}"
+        )
 
 
 def e4():
     print("\n=== e4: top-k and similarity threshold ===")
     s = store()
     questions = [q for q in load_questions() if q["evidence"]]
-    print(f"{'k':>3}{'hit rate':>10}{'avg chunks returned that contain no evidence':>48}")
+    print(
+        f"{'k':>3}{'hit rate':>10}{'avg chunks returned that contain no evidence':>48}"
+    )
     for k in [1, 3, 5, 10]:
         hits, noise = 0, []
         for q in questions:
@@ -114,20 +129,29 @@ def e4():
         print(f"{k:>3}{hits / len(questions):>10.2f}{statistics.mean(noise):>48.2f}")
     relevant = [s.search(q["question"], k=1)[0].score for q in questions]
     irrelevant = [s.search(q, k=1)[0].score for q in OFF_TOPIC]
-    print(f"\ntop-1 score, answerable questions: min {min(relevant):.3f} median {statistics.median(relevant):.3f} max {max(relevant):.3f}")
+    print(
+        f"\ntop-1 score, answerable questions: min {min(relevant):.3f} median {statistics.median(relevant):.3f} max {max(relevant):.3f}"
+    )
     print(f"top-1 score, off-topic questions:  {[round(x, 3) for x in irrelevant]}")
     for threshold in [0.4, 0.5, 0.6]:
         kept = sum(x >= threshold for x in relevant)
         leaked = sum(x >= threshold for x in irrelevant)
-        print(f"  threshold {threshold}: keeps {kept}/{len(relevant)} answerable, lets through {leaked}/{len(irrelevant)} off-topic")
+        print(
+            f"  threshold {threshold}: keeps {kept}/{len(relevant)} answerable, lets through {leaked}/{len(irrelevant)} off-topic"
+        )
 
 
 def e5():
     print("\n=== e5: duplicate content in top-k (heavy overlap) ===")
     s = ChromaVectorStore("overlap_demo")
-    s.add_chunks(chunk_sections(parse_directory(DOCS), "fixed", 40, 30, with_header=False))
+    s.add_chunks(
+        chunk_sections(parse_directory(DOCS), "fixed", 40, 30, with_header=False)
+    )
     results = s.search("迟到几次会被谈话", k=5)
-    for label, items in [("raw top-5", results), ("after dedup", dedup_results(results))]:
+    for label, items in [
+        ("raw top-5", results),
+        ("after dedup", dedup_results(results)),
+    ]:
         print(f"  {label}:")
         for r in items:
             print(f"    {r.score:.3f}  {r.chunk.text[:46]}")
@@ -143,11 +167,24 @@ def e6():
     print("first sync:", index_directory(s, workdir, ocr=True))
     print("second sync (nothing changed):", index_directory(s, workdir))
     faq = workdir / "it_support_faq.md"
-    faq.write_text(faq.read_text(encoding="utf-8") + "\n## 打印机\n\n彩色打印需要部门审批, 黑白打印不限。\n", encoding="utf-8")
+    faq.write_text(
+        faq.read_text(encoding="utf-8")
+        + "\n## 打印机\n\n彩色打印需要部门审批, 黑白打印不限。\n",
+        encoding="utf-8",
+    )
     (workdir / "remote_work_notice_2025.html").unlink()
     print("after editing the FAQ and deleting the notice:", index_directory(s, workdir))
-    print("new content searchable:", s.search("彩色打印需要审批吗", k=1)[0].chunk.text[-30:])
-    print("deleted file still in store:", any(r.chunk.metadata["source"].startswith("remote_work") for r in s.search("远程办公", k=10)))
+    print(
+        "new content searchable:",
+        s.search("彩色打印需要审批吗", k=1)[0].chunk.text[-30:],
+    )
+    print(
+        "deleted file still in store:",
+        any(
+            r.chunk.metadata["source"].startswith("remote_work")
+            for r in s.search("远程办公", k=10)
+        ),
+    )
     s.drop()
     shutil.rmtree(workdir)
 
@@ -155,7 +192,9 @@ def e6():
 def e7():
     print("\n=== e7: model guard, and HNSW vs brute force ===")
     try:
-        ChromaVectorStore(store().collection.name, model="nomic-embed-text-v2-moe", suffix_model=False)
+        ChromaVectorStore(
+            store().collection.name, model="nomic-embed-text-v2-moe", suffix_model=False
+        )
     except ValueError as e:
         print("opening with another model ->", e)
     s = store()
@@ -168,7 +207,9 @@ def e7():
         exact_ids = [c.id for _, c in exact.search(q["question"], k=5)]
         same_top1 += approx_ids[0] == exact_ids[0]
         same_top5 += approx_ids == exact_ids
-    print(f"Chroma vs brute force on {len(questions)} questions: same top-1 {same_top1}, identical top-5 order {same_top5}")
+    print(
+        f"Chroma vs brute force on {len(questions)} questions: same top-1 {same_top1}, identical top-5 order {same_top5}"
+    )
 
 
 if __name__ == "__main__":

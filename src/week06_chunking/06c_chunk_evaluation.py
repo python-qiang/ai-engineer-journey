@@ -38,7 +38,13 @@
 from collections import defaultdict
 from pathlib import Path
 
-from framework.chunking import Chunk, chunk_sections, fixed_size_split, parent_child_chunks, recursive_split
+from framework.chunking import (
+    Chunk,
+    chunk_sections,
+    fixed_size_split,
+    parent_child_chunks,
+    recursive_split,
+)
 from framework.parsing import Section, parse_directory, parse_pdf
 from framework.retrieval import InMemoryIndex, load_questions, retrieval_metrics
 
@@ -55,11 +61,15 @@ def whole_document_chunks(sections: list[Section], splitter) -> list[Chunk]:
     chunks = []
     for source, texts in by_source.items():
         for i, piece in enumerate(splitter("\n".join(texts))):
-            chunks.append(Chunk(f"{source}-{i}", piece, {"source": source, "chunk_index": i}))
+            chunks.append(
+                Chunk(f"{source}-{i}", piece, {"source": source, "chunk_index": i})
+            )
     return chunks
 
 
-def ranked_texts(index: InMemoryIndex, questions: list[dict], parents: dict[str, str] | None = None) -> dict[str, list[str]]:
+def ranked_texts(
+    index: InMemoryIndex, questions: list[dict], parents: dict[str, str] | None = None
+) -> dict[str, list[str]]:
     result = {}
     for q in questions:
         hits = index.search(q["question"], k=TOP_N * (3 if parents else 1))
@@ -80,29 +90,71 @@ def main():
     questions = load_questions()
     with_ocr = parse_directory(DOCS, ocr=True)
     without_ocr = parse_directory(DOCS, ocr=False)
-    raw_pdf = [s for s in with_ocr if s.metadata["source"] != "employee_handbook_2024.pdf"] + parse_pdf(
-        DOCS / "employee_handbook_2024.pdf", clean=False
-    )
+    raw_pdf = [
+        s for s in with_ocr if s.metadata["source"] != "employee_handbook_2024.pdf"
+    ] + parse_pdf(DOCS / "employee_handbook_2024.pdf", clean=False)
 
     configs: list[tuple[str, list[Chunk], dict | None]] = []
     for size in [60, 120, 240]:
-        configs.append((f"whole-doc fixed {size}", whole_document_chunks(with_ocr, lambda t, s=size: fixed_size_split(t, s)), None))
+        configs.append(
+            (
+                f"whole-doc fixed {size}",
+                whole_document_chunks(
+                    with_ocr, lambda t, s=size: fixed_size_split(t, s)
+                ),
+                None,
+            )
+        )
     for size in [60, 120, 240]:
-        configs.append((f"whole-doc recursive {size}/20%", whole_document_chunks(with_ocr, lambda t, s=size: recursive_split(t, s, s // 5)), None))
+        configs.append(
+            (
+                f"whole-doc recursive {size}/20%",
+                whole_document_chunks(
+                    with_ocr, lambda t, s=size: recursive_split(t, s, s // 5)
+                ),
+                None,
+            )
+        )
     for size in [60, 120, 240]:
-        configs.append((f"sections recursive {size}+header", chunk_sections(with_ocr, "recursive", size, size // 5), None))
-    configs.append(("sections recursive 120 no header", chunk_sections(with_ocr, "recursive", 120, 24, with_header=False), None))
-    configs.append(("raw PDF (no cleaning) 120", chunk_sections(raw_pdf, "recursive", 120, 24), None))
-    configs.append(("no OCR 120", chunk_sections(without_ocr, "recursive", 120, 24), None))
+        configs.append(
+            (
+                f"sections recursive {size}+header",
+                chunk_sections(with_ocr, "recursive", size, size // 5),
+                None,
+            )
+        )
+    configs.append(
+        (
+            "sections recursive 120 no header",
+            chunk_sections(with_ocr, "recursive", 120, 24, with_header=False),
+            None,
+        )
+    )
+    configs.append(
+        (
+            "raw PDF (no cleaning) 120",
+            chunk_sections(raw_pdf, "recursive", 120, 24),
+            None,
+        )
+    )
+    configs.append(
+        ("no OCR 120", chunk_sections(without_ocr, "recursive", 120, 24), None)
+    )
     children, parents = parent_child_chunks(with_ocr, child_size=60, parent_size=400)
     configs.append(("parent-child 60 -> 400", children, parents))
 
-    print(f"{len(questions)} questions ({sum(1 for q in questions if q['evidence'])} answerable)\n")
-    print(f"{'config':<34}{'chunks':>7}{'hit@1':>7}{'hit@3':>7}{'hit@5':>7}{'MRR':>7}  misses@5")
+    print(
+        f"{len(questions)} questions ({sum(1 for q in questions if q['evidence'])} answerable)\n"
+    )
+    print(
+        f"{'config':<34}{'chunks':>7}{'hit@1':>7}{'hit@3':>7}{'hit@5':>7}{'MRR':>7}  misses@5"
+    )
     for name, chunks, parent_map in configs:
         index = InMemoryIndex(chunks)
         m = retrieval_metrics(questions, ranked_texts(index, questions, parent_map))
-        print(f"{name:<34}{len(chunks):>7}{m['hit@1']:>7.2f}{m['hit@3']:>7.2f}{m['hit@5']:>7.2f}{m['mrr']:>7.3f}  {m['misses@5']}")
+        print(
+            f"{name:<34}{len(chunks):>7}{m['hit@1']:>7.2f}{m['hit@3']:>7.2f}{m['hit@5']:>7.2f}{m['mrr']:>7.3f}  {m['misses@5']}"
+        )
 
 
 if __name__ == "__main__":

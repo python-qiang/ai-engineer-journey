@@ -52,13 +52,24 @@ def ast_chunks(directory: Path) -> list[Chunk]:
         source = path.read_text(encoding="utf-8")
         lines = source.splitlines()
         for node in ast.parse(source).body:
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if not isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ):
                 continue
-            start = (node.decorator_list[0].lineno if node.decorator_list else node.lineno)
+            start = (
+                node.decorator_list[0].lineno if node.decorator_list else node.lineno
+            )
             code = "\n".join(lines[start - 1 : node.end_lineno])
             kind = "class" if isinstance(node, ast.ClassDef) else "function"
             header = f"# file: {path.name} | {kind}: {node.name} | lines {start}-{node.end_lineno}\n"
-            metadata = {"source": path.name, "symbol": node.name, "kind": kind, "start_line": start, "end_line": node.end_lineno, "language": "python"}
+            metadata = {
+                "source": path.name,
+                "symbol": node.name,
+                "kind": kind,
+                "start_line": start,
+                "end_line": node.end_lineno,
+                "language": "python",
+            }
             chunks.append(Chunk(f"{path.name}:{node.name}", header + code, metadata))
     return chunks
 
@@ -66,15 +77,23 @@ def ast_chunks(directory: Path) -> list[Chunk]:
 def fixed_chunks(directory: Path, size: int = 400) -> list[Chunk]:
     chunks = []
     for path in sorted(directory.glob("*.py")):
-        for i, piece in enumerate(fixed_size_split(path.read_text(encoding="utf-8"), size)):
-            chunks.append(Chunk(f"{path.name}#{i}", piece, {"source": path.name, "chunk_index": i}))
+        for i, piece in enumerate(
+            fixed_size_split(path.read_text(encoding="utf-8"), size)
+        ):
+            chunks.append(
+                Chunk(
+                    f"{path.name}#{i}", piece, {"source": path.name, "chunk_index": i}
+                )
+            )
     return chunks
 
 
 def e1():
     print("\n=== e1: AST chunks of src/framework ===")
     chunks = ast_chunks(SOURCE_DIR)
-    print(f"{len(chunks)} chunks; sizes (chars) min {min(len(c.text) for c in chunks)}, max {max(len(c.text) for c in chunks)}")
+    print(
+        f"{len(chunks)} chunks; sizes (chars) min {min(len(c.text) for c in chunks)}, max {max(len(c.text) for c in chunks)}"
+    )
     for c in chunks[:6]:
         print(f"  {c.metadata}")
 
@@ -86,22 +105,34 @@ def e2():
     broken = []
     for symbol in symbols:
         body = symbol.text.split("\n", 1)[1]
-        if not any(body in p.text for p in pieces if p.metadata["source"] == symbol.metadata["source"]):
+        if not any(
+            body in p.text
+            for p in pieces
+            if p.metadata["source"] == symbol.metadata["source"]
+        ):
             broken.append(symbol.metadata["symbol"])
-    print(f"{len(broken)}/{len(symbols)} functions/classes are not contained whole in any fixed chunk")
+    print(
+        f"{len(broken)}/{len(symbols)} functions/classes are not contained whole in any fixed chunk"
+    )
     print(f"  e.g. {broken[:8]}")
 
 
 def e3():
     print("\n=== e3: natural-language questions -> code (cloud embedding) ===")
-    for name, chunks in [("AST", ast_chunks(SOURCE_DIR)), ("fixed 400", fixed_chunks(SOURCE_DIR))]:
+    for name, chunks in [
+        ("AST", ast_chunks(SOURCE_DIR)),
+        ("fixed 400", fixed_chunks(SOURCE_DIR)),
+    ]:
         index = InMemoryIndex(chunks)
         correct = 0
         for question, symbol in QUESTIONS:
             top = index.search(question, k=1)[0][1]
             ok = f"def {symbol}(" in top.text or top.metadata.get("symbol") == symbol
             correct += ok
-            label = top.metadata.get("symbol") or f"{top.metadata['source']}#{top.metadata['chunk_index']}"
+            label = (
+                top.metadata.get("symbol")
+                or f"{top.metadata['source']}#{top.metadata['chunk_index']}"
+            )
             print(f"  [{name}] {question} -> {label} {'ok' if ok else 'MISS'}")
         print(f"  [{name}] top-1 correct: {correct}/{len(QUESTIONS)}\n")
 

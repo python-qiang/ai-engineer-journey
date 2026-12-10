@@ -359,7 +359,9 @@ def resolve_model():
     probe = [{"role": "user", "content": "17*23 等于多少? 只回答数字"}]
     for candidate in free_models("text"):
         try:
-            _, usage, _ = stream_chat(probe, model=candidate, enable_thinking=True, print_content=False)
+            _, usage, _ = stream_chat(
+                probe, model=candidate, enable_thinking=True, print_content=False
+            )
         except RuntimeError as e:
             print(f"[resolve_model] skip {candidate}: {str(e)[:60]}")
             continue
@@ -463,8 +465,12 @@ def _fmt(value):
 
 
 def print_summary_table(all_records):
-    print("| Mode | correct | wrong | invalid | error | usage | avg_latency(s) | completion_tokens | reasoning_tokens |")
-    print("|------|---------|-------|---------|-------|-------|----------------|-------------------|------------------|")
+    print(
+        "| Mode | correct | wrong | invalid | error | usage | avg_latency(s) | completion_tokens | reasoning_tokens |"
+    )
+    print(
+        "|------|---------|-------|---------|-------|-------|----------------|-------------------|------------------|"
+    )
     for name, records in all_records.items():
         s = summarize(records)
         print(
@@ -478,7 +484,11 @@ def print_details(all_records):
     for name, records in all_records.items():
         print(f"\n### {name} details")
         for i, r in enumerate(records, 1):
-            verdict = {True: "OK", False: "WRONG", None: "ERROR" if r["error"] else "INVALID"}[r["correct"]]
+            verdict = {
+                True: "OK",
+                False: "WRONG",
+                None: "ERROR" if r["error"] else "INVALID",
+            }[r["correct"]]
             shown = r["error"] or r["pred"]
             print(
                 f"- Q{i} {verdict} | gt={r['gt']!r} | pred={shown!r} | lat={r['latency']:.2f}s | "
@@ -488,15 +498,21 @@ def print_details(all_records):
 
 def print_oracle(m1_records, m2_records):
     labels = [oracle_label(m1, m2) for m1, m2 in zip(m1_records, m2_records)]
-    counts = {label: labels.count(label) for label in (NO_THINK, THINK, UNRESOLVED, INVALID)}
+    counts = {
+        label: labels.count(label) for label in (NO_THINK, THINK, UNRESOLVED, INVALID)
+    }
     print(" | ".join(f"{k}={v}" for k, v in counts.items()))
     for i, label in enumerate(labels, 1):
         if label != NO_THINK:
-            print(f"- Q{i}: {label} (M1={m1_records[i - 1]['correct']}, M2={m2_records[i - 1]['correct']})")
+            print(
+                f"- Q{i}: {label} (M1={m1_records[i - 1]['correct']}, M2={m2_records[i - 1]['correct']})"
+            )
     return labels
 
 
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week02"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week02"
+)
 CONFIGS = {
     "M1": (build_direct_prompt, False),
     "M2": (build_direct_prompt, True),
@@ -509,13 +525,18 @@ def run_part1(model=None):
     """Four modes on DATASET with one model; saves raw records as JSON for Part 2."""
     model = model or resolve_model()
     print(f"\n## Part 1 (model={model})\n")
-    all_records = {name: run_config(*config, model=model) for name, config in CONFIGS.items()}
+    all_records = {
+        name: run_config(*config, model=model) for name, config in CONFIGS.items()
+    }
     print_summary_table(all_records)
     print("\n### Empirical oracle on DATASET (M1 vs M2)")
     print_oracle(all_records["M1"], all_records["M2"])
     print_details(all_records)
     (RESULTS_DIR / f"04b_part1_records_{model}.json").write_text(
-        json.dumps({"model": model, "records": all_records}, ensure_ascii=False, indent=1), encoding="utf-8"
+        json.dumps(
+            {"model": model, "records": all_records}, ensure_ascii=False, indent=1
+        ),
+        encoding="utf-8",
     )
 
 
@@ -529,7 +550,10 @@ HOLDOUT = [
     ("英文单词 strawberry 中有几个字母 r?", "3"),
     ("一个球拍和一个球共 1.10 元, 球拍比球贵 1 元, 球多少元?", "0.05"),
     ("5 台机器 5 分钟生产 5 个零件, 100 台机器生产 100 个零件需要几分钟?", "5"),
-    ("池塘里的睡莲面积每天翻一倍, 第 48 天正好覆盖整个池塘, 覆盖一半池塘是第几天?", "47"),
+    (
+        "池塘里的睡莲面积每天翻一倍, 第 48 天正好覆盖整个池塘, 覆盖一半池塘是第几天?",
+        "47",
+    ),
     ("在 Python 中, print(0.1 + 0.2 == 0.3) 输出 True 还是 False?", "False"),
     (
         """
@@ -579,13 +603,27 @@ print(result)
     ),
 ]
 
-_RULE_SIGNALS = ("print(", "def ", "for ", "概率", "最优", "推断", "多少种", "依次", "最简分数", "倍数")
+_RULE_SIGNALS = (
+    "print(",
+    "def ",
+    "for ",
+    "概率",
+    "最优",
+    "推断",
+    "多少种",
+    "依次",
+    "最简分数",
+    "倍数",
+)
 _RULE_MAX_PLAIN_CHARS = 120
 
 
 def route_by_rule(text):
     """Cheap keyword/length heuristic; signals were picked by looking at Part 1 failures."""
-    if any(signal in text for signal in _RULE_SIGNALS) or len(text) > _RULE_MAX_PLAIN_CHARS:
+    if (
+        any(signal in text for signal in _RULE_SIGNALS)
+        or len(text) > _RULE_MAX_PLAIN_CHARS
+    ):
         return THINK
     return NO_THINK
 
@@ -604,9 +642,13 @@ def route_by_model(text):
 
     Returns (decision, latency, raw_reply). Unparseable replies fall back to THINK (quality first).
     """
-    messages = [{"role": "user", "content": SLM_ROUTER_PROMPT.format(question=text.strip())}]
+    messages = [
+        {"role": "user", "content": SLM_ROUTER_PROMPT.format(question=text.strip())}
+    ]
     start = time.time()
-    reply, _, _ = stream_chat(messages, model=LOCAL_WEAK_MODEL, url=ollama_base_url, print_content=False)
+    reply, _, _ = stream_chat(
+        messages, model=LOCAL_WEAK_MODEL, url=ollama_base_url, print_content=False
+    )
     latency = time.time() - start
     upper = reply.upper()
     if ("HIGH" in upper) == ("LOW" in upper):
@@ -616,7 +658,9 @@ def route_by_model(text):
 
 def router_diagnostics(decisions, labels):
     """Table A row. UNRESOLVED / INVALID questions are excluded from agreement / FN / FP."""
-    judged = [(d, label) for d, label in zip(decisions, labels) if label in (THINK, NO_THINK)]
+    judged = [
+        (d, label) for d, label in zip(decisions, labels) if label in (THINK, NO_THINK)
+    ]
     return {
         "think_rate": sum(d == THINK for d in decisions) / len(decisions),
         "agreement": sum(d == label for d, label in judged),
@@ -628,7 +672,9 @@ def router_diagnostics(decisions, labels):
 
 def end_to_end(decisions, m1_records, m2_records, router_latencies):
     """Table B row: replay the recorded M1/M2 run the router picked for each question (all questions count)."""
-    chosen = [m2 if d == THINK else m1 for d, m1, m2 in zip(decisions, m1_records, m2_records)]
+    chosen = [
+        m2 if d == THINK else m1 for d, m1, m2 in zip(decisions, m1_records, m2_records)
+    ]
     tokens = [r["completion_tokens"] for r in chosen]
     return {
         "accuracy": sum(r["correct"] is True for r in chosen),
@@ -657,12 +703,19 @@ def run_part2(model):
         "All M2": ([THINK] * n, [0.0] * n),
         "Rule Router": (rule, [0.0] * n),
         "SLM Router": (slm, slm_latencies),
-        "Oracle (upper bound)": ([THINK if label == THINK else NO_THINK for label in labels], [0.0] * n),
+        "Oracle (upper bound)": (
+            [THINK if label == THINK else NO_THINK for label in labels],
+            [0.0] * n,
+        ),
     }
 
     print("\n### Table A: router diagnostics")
-    print("| Router | Think Rate | Oracle Agreement | FN | FP | Router Latency(s, total) |")
-    print("|--------|-----------|------------------|----|----|--------------------------|")
+    print(
+        "| Router | Think Rate | Oracle Agreement | FN | FP | Router Latency(s, total) |"
+    )
+    print(
+        "|--------|-----------|------------------|----|----|--------------------------|"
+    )
     for name in ("Rule Router", "SLM Router"):
         decisions, latencies = strategies[name]
         d = router_diagnostics(decisions, labels)
@@ -676,7 +729,9 @@ def run_part2(model):
     print("|----------|----------|-----------------------|-------------------------|")
     for name, (decisions, latencies) in strategies.items():
         e = end_to_end(decisions, m1, m2, latencies)
-        print(f"| {name} | {e['accuracy']}/{e['n']} | {e['latency']:.2f} | {_fmt(e['tokens'])} |")
+        print(
+            f"| {name} | {e['accuracy']}/{e['n']} | {e['latency']:.2f} | {_fmt(e['tokens'])} |"
+        )
 
     print("\n### Per-question routing")
     print("| Q | oracle | rule | slm | slm reply |")
@@ -687,8 +742,14 @@ def run_part2(model):
 
     (RESULTS_DIR / f"04b_part2_records_{model}.json").write_text(
         json.dumps(
-            {"model": model, "m1": m1, "m2": m2, "labels": labels, "rule": rule,
-             "slm": [list(run) for run in slm_runs]},
+            {
+                "model": model,
+                "m1": m1,
+                "m2": m2,
+                "labels": labels,
+                "rule": rule,
+                "slm": [list(run) for run in slm_runs],
+            },
             ensure_ascii=False,
             indent=1,
         ),
@@ -715,16 +776,27 @@ def run_part3(model):
 
     questions = DATASET + HOLDOUT
     ensure_quota({model: 1500 * len(questions) * len(EFFORT_CONFIGS)})
-    print(f"\n## Part 3 (model={model}, {len(questions)} questions = DATASET + HOLDOUT)\n")
+    print(
+        f"\n## Part 3 (model={model}, {len(questions)} questions = DATASET + HOLDOUT)\n"
+    )
     all_records = {
-        name: run_config(build_direct_prompt, extra.get("reasoning_effort") != "none", model=model,
-                         dataset=questions, extra_body=extra)
+        name: run_config(
+            build_direct_prompt,
+            extra.get("reasoning_effort") != "none",
+            model=model,
+            dataset=questions,
+            extra_body=extra,
+        )
         for name, extra in EFFORT_CONFIGS.items()
     }
     print_summary_table(all_records)
     print_details(all_records)
     (RESULTS_DIR / f"04b_part3_records_{model}.json").write_text(
-        json.dumps({"model": model, "configs": EFFORT_CONFIGS, "records": all_records}, ensure_ascii=False, indent=1),
+        json.dumps(
+            {"model": model, "configs": EFFORT_CONFIGS, "records": all_records},
+            ensure_ascii=False,
+            indent=1,
+        ),
         encoding="utf-8",
     )
 
@@ -736,7 +808,10 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     parser.add_argument("part", choices=["part1", "part2", "part3"])
-    parser.add_argument("--model", help="free text model to use (default: first free model that supports thinking)")
+    parser.add_argument(
+        "--model",
+        help="free text model to use (default: first free model that supports thinking)",
+    )
     args = parser.parse_args()
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)

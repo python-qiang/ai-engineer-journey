@@ -7,12 +7,19 @@ from pathlib import Path
 from pydantic import ValidationError
 from review_models import ReviewAnalysis
 
-_path = Path(__file__).resolve().parents[1] / "week02_prompt" / "04c_prompt_json_constraints.py"
+_path = (
+    Path(__file__).resolve().parents[1]
+    / "week02_prompt"
+    / "04c_prompt_json_constraints.py"
+)
 _spec = importlib.util.spec_from_file_location("task04c", _path)
 task04c = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(task04c)
 
-DATASET = [{"review": review, "gt": gt, "category": category} for review, gt, category in task04c.DATASET]
+DATASET = [
+    {"review": review, "gt": gt, "category": category}
+    for review, gt, category in task04c.DATASET
+]
 CATEGORIES = task04c.CATEGORIES
 
 

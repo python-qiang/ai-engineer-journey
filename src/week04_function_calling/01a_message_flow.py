@@ -81,7 +81,9 @@ from framework.consts import (
 from framework.free_models import free_models
 from framework.tools import check_tool_protocol
 
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week04"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week04"
+)
 DEMO_MODEL = "qwen4-35b-a3b"
 
 WEATHER_TOOL = {
@@ -91,7 +93,9 @@ WEATHER_TOOL = {
         "description": "查询某个城市当前的天气",
         "parameters": {
             "type": "object",
-            "properties": {"city": {"type": "string", "description": "城市名, 如 北京"}},
+            "properties": {
+                "city": {"type": "string", "description": "城市名, 如 北京"}
+            },
             "required": ["city"],
         },
     },
@@ -103,7 +107,9 @@ STOCK_TOOL = {
         "description": "查询某只股票当前的价格",
         "parameters": {
             "type": "object",
-            "properties": {"symbol": {"type": "string", "description": "股票代码, 如 AAPL"}},
+            "properties": {
+                "symbol": {"type": "string", "description": "股票代码, 如 AAPL"}
+            },
             "required": ["symbol"],
         },
     },
@@ -120,7 +126,11 @@ TOOL_CHOICES = {
     "required": "required",
     "named": {"type": "function", "function": {"name": "get_stock_price"}},
 }
-EXPECTED_AUTO = {"weather": ["get_weather"], "stock": ["get_stock_price"], "no_tool": []}
+EXPECTED_AUTO = {
+    "weather": ["get_weather"],
+    "stock": ["get_stock_price"],
+    "no_tool": [],
+}
 
 
 def get_weather(city: str) -> dict:
@@ -128,13 +138,22 @@ def get_weather(city: str) -> dict:
 
 
 def url_for(model: str) -> str:
-    return ollama_base_url if model == LOCAL_WEAK_MODEL else beijing_openai_base_http_api_url
+    return (
+        ollama_base_url
+        if model == LOCAL_WEAK_MODEL
+        else beijing_openai_base_http_api_url
+    )
 
 
 def post_raw(model: str, messages: list[dict], **extra) -> dict:
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {os.environ['BEIJING_API_KEY']}"}
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {os.environ['BEIJING_API_KEY']}",
+    }
     payload = {"model": model, "messages": messages, "enable_thinking": False, **extra}
-    resp = httpx.post(beijing_openai_base_http_api_url, headers=headers, json=payload, timeout=120)
+    resp = httpx.post(
+        beijing_openai_base_http_api_url, headers=headers, json=payload, timeout=120
+    )
     resp.raise_for_status()
     return resp.json()
 
@@ -149,13 +168,22 @@ def part_a():
     raw_calls = raw["choices"][0]["message"]["tool_calls"]
 
     streamed = []
-    content, usage, finish = stream_chat(messages, DEMO_MODEL, tools=[WEATHER_TOOL], tool_calls=streamed,
-                                         print_content=False)
+    content, usage, finish = stream_chat(
+        messages,
+        DEMO_MODEL,
+        tools=[WEATHER_TOOL],
+        tool_calls=streamed,
+        print_content=False,
+    )
     print("\nStep 2 - stream_chat assembled tool_calls:")
     print(json.dumps(streamed, ensure_ascii=False, indent=2))
     print(f"finish_reason={finish}, content={content!r}")
-    same = [(c["function"]["name"], json.loads(c["function"]["arguments"])) for c in streamed] == [
-        (c["function"]["name"], json.loads(c["function"]["arguments"])) for c in raw_calls
+    same = [
+        (c["function"]["name"], json.loads(c["function"]["arguments"]))
+        for c in streamed
+    ] == [
+        (c["function"]["name"], json.loads(c["function"]["arguments"]))
+        for c in raw_calls
     ]
     print(f"same name + arguments as non-stream: {same}")
 
@@ -163,11 +191,17 @@ def part_a():
     result = get_weather(**json.loads(call["function"]["arguments"]))
     messages += [
         {"role": "assistant", "content": content, "tool_calls": streamed},
-        {"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result, ensure_ascii=False)},
+        {
+            "role": "tool",
+            "tool_call_id": call["id"],
+            "content": json.dumps(result, ensure_ascii=False),
+        },
     ]
     print(f"\nStep 3 - protocol check: {check_tool_protocol(messages) or 'ok'}")
     print("final answer:")
-    answer, usage, finish = stream_chat(messages, DEMO_MODEL, tools=[WEATHER_TOOL], print_content=False)
+    answer, usage, finish = stream_chat(
+        messages, DEMO_MODEL, tools=[WEATHER_TOOL], print_content=False
+    )
     print(f"> {answer}")
     print(f"finish_reason={finish}, usage={usage}")
 
@@ -192,19 +226,31 @@ def part_b():
                 calls = []
                 try:
                     content, _, finish = stream_chat(
-                        [{"role": "user", "content": question}], model, url_for(model),
-                        tools=[WEATHER_TOOL, STOCK_TOOL], tool_choice=choice, tool_calls=calls, print_content=False,
+                        [{"role": "user", "content": question}],
+                        model,
+                        url_for(model),
+                        tools=[WEATHER_TOOL, STOCK_TOOL],
+                        tool_choice=choice,
+                        tool_calls=calls,
+                        print_content=False,
                     )
                     error = None
                 except RuntimeError as e:
                     content, finish, error = "", None, str(e)[:120]
                 names = [c["function"]["name"] for c in calls]
-                records.append({
-                    "model": model, "mode": mode, "question": qid, "names": names,
-                    "arguments": [c["function"]["arguments"] for c in calls], "finish": finish,
-                    "has_content": bool(content.strip()), "error": error,
-                    "honored": None if error else honored(mode, qid, names),
-                })
+                records.append(
+                    {
+                        "model": model,
+                        "mode": mode,
+                        "question": qid,
+                        "names": names,
+                        "arguments": [c["function"]["arguments"] for c in calls],
+                        "finish": finish,
+                        "has_content": bool(content.strip()),
+                        "error": error,
+                        "honored": None if error else honored(mode, qid, names),
+                    }
+                )
                 print(".", end="", file=sys.stderr, flush=True)
     print(file=sys.stderr)
 
@@ -220,21 +266,35 @@ def part_b():
             cells.append(cell + (f" ({errors} err)" if errors else ""))
         print(f"| {model} | " + " | ".join(cells) + " |")
 
-    print("\nDetails of every non-honored call, plus forced calls on the no-tool question:")
+    print(
+        "\nDetails of every non-honored call, plus forced calls on the no-tool question:"
+    )
     for r in records:
         forced_no_tool = r["question"] == "no_tool" and r["names"]
         if r["honored"] is False or r["error"] or forced_no_tool:
-            print(f"- {r['model']} {r['mode']} {r['question']}: names={r['names']} args={r['arguments']} "
-                  f"finish={r['finish']} content={r['has_content']} err={r['error']}")
+            print(
+                f"- {r['model']} {r['mode']} {r['question']}: names={r['names']} args={r['arguments']} "
+                f"finish={r['finish']} content={r['has_content']} err={r['error']}"
+            )
     return records
 
 
 def part_c():
-    print("\n## Part C: broken histories - does the API notice? does check_tool_protocol?\n")
-    call = {"id": "call_1", "type": "function", "function": {"name": "get_weather", "arguments": '{"city": "北京"}'}}
+    print(
+        "\n## Part C: broken histories - does the API notice? does check_tool_protocol?\n"
+    )
+    call = {
+        "id": "call_1",
+        "type": "function",
+        "function": {"name": "get_weather", "arguments": '{"city": "北京"}'},
+    }
     user = {"role": "user", "content": QUESTIONS["weather"]}
     assistant = {"role": "assistant", "content": "", "tool_calls": [call]}
-    tool = {"role": "tool", "tool_call_id": "call_1", "content": json.dumps(get_weather("北京"), ensure_ascii=False)}
+    tool = {
+        "role": "tool",
+        "tool_call_id": "call_1",
+        "content": json.dumps(get_weather("北京"), ensure_ascii=False),
+    }
     cases = {
         "valid": [user, assistant, tool],
         "missing tool message": [user, assistant, {"role": "user", "content": "继续"}],
@@ -243,7 +303,9 @@ def part_c():
     }
     for name, messages in cases.items():
         try:
-            answer = post_raw(DEMO_MODEL, messages, tools=[WEATHER_TOOL])["choices"][0]["message"]
+            answer = post_raw(DEMO_MODEL, messages, tools=[WEATHER_TOOL])["choices"][0][
+                "message"
+            ]
             api = f"accepted, answer={(answer.get('content') or '')[:50]!r} tool_calls={bool(answer.get('tool_calls'))}"
         except httpx.HTTPStatusError as e:
             api = f"HTTP {e.response.status_code}"
@@ -260,13 +322,17 @@ if __name__ == "__main__":
     out_path = RESULTS_DIR / "01a_message_flow.md"
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
         print(f"\n\n{'#' * 70}")
-        print(f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, parts={parts}")
+        print(
+            f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, parts={parts}"
+        )
         print(f"{'#' * 70}")
         if "A" in parts:
             part_a()
         if "B" in parts:
             records = part_b()
-            (RESULTS_DIR / "01a_records.json").write_text(json.dumps(records, ensure_ascii=False, indent=1))
+            (RESULTS_DIR / "01a_records.json").write_text(
+                json.dumps(records, ensure_ascii=False, indent=1)
+            )
         if "C" in parts:
             part_c()
     print(f"Output saved to {out_path}")

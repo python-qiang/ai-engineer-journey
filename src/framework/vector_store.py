@@ -14,7 +14,10 @@ from pathlib import Path
 import chromadb
 
 from framework.chunking import Chunk
-from framework.consts import DEFAULT_EMBEDDING_MODEL, beijing_openai_embedding_http_api_url
+from framework.consts import (
+    DEFAULT_EMBEDDING_MODEL,
+    beijing_openai_embedding_http_api_url,
+)
 from framework.embeddings import embed_many
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / ".cache" / "chroma"
@@ -32,7 +35,11 @@ def file_hash(path: Path) -> str:
 
 def _clean_metadata(metadata: dict) -> dict:
     """Chroma metadata values must be str / int / float / bool; drop None and stringify the rest."""
-    return {k: (v if isinstance(v, (str, int, float, bool)) else str(v)) for k, v in metadata.items() if v is not None}
+    return {
+        k: (v if isinstance(v, (str, int, float, bool)) else str(v))
+        for k, v in metadata.items()
+        if v is not None
+    }
 
 
 def _char_ngrams(text: str, n: int = 3) -> set[str]:
@@ -40,7 +47,9 @@ def _char_ngrams(text: str, n: int = 3) -> set[str]:
     return {text[i : i + n] for i in range(max(len(text) - n + 1, 1))}
 
 
-def dedup_results(results: list[SearchResult], max_similarity: float = 0.5) -> list[SearchResult]:
+def dedup_results(
+    results: list[SearchResult], max_similarity: float = 0.5
+) -> list[SearchResult]:
     """Drop a result if its text overlaps a higher-ranked result by more than max_similarity (3-gram Jaccard).
 
     Overlapping chunks (chunk overlap) and near-duplicate documents otherwise fill the top-k with the same content.
@@ -59,7 +68,13 @@ class VectorStore:
     def add_chunks(self, chunks: list[Chunk]) -> None:
         raise NotImplementedError
 
-    def search(self, query: str, k: int = 5, where: dict | None = None, threshold: float | None = None) -> list[SearchResult]:
+    def search(
+        self,
+        query: str,
+        k: int = 5,
+        where: dict | None = None,
+        threshold: float | None = None,
+    ) -> list[SearchResult]:
         raise NotImplementedError
 
     def delete_source(self, source: str) -> None:
@@ -68,7 +83,9 @@ class VectorStore:
     def count(self) -> int:
         raise NotImplementedError
 
-    def sync_files(self, chunks_by_file: dict[Path, list[Chunk]]) -> dict[str, list[str]]:
+    def sync_files(
+        self, chunks_by_file: dict[Path, list[Chunk]]
+    ) -> dict[str, list[str]]:
         raise NotImplementedError
 
 
@@ -91,18 +108,27 @@ class ChromaVectorStore(VectorStore):
     ):
         self.model, self.url, self.dimensions = model, url, dimensions
         if suffix_model:
-            collection = f"{collection}__{re.sub(r'[^A-Za-z0-9]+', '-', model).strip('-')}"
+            collection = (
+                f"{collection}__{re.sub(r'[^A-Za-z0-9]+', '-', model).strip('-')}"
+            )
         self.client = chromadb.PersistentClient(path=str(path))
         expected = {"embedding_model": model, "embedding_dimensions": dimensions or 0}
         self.collection = self.client.get_or_create_collection(
-            collection, embedding_function=None, configuration={"hnsw": {"space": "cosine"}}, metadata=expected
+            collection,
+            embedding_function=None,
+            configuration={"hnsw": {"space": "cosine"}},
+            metadata=expected,
         )
         stored = {k: (self.collection.metadata or {}).get(k) for k in expected}
         if stored != expected:
-            raise ValueError(f"collection '{collection}' was built with {stored}, but this store uses {expected}; rebuild the index")
+            raise ValueError(
+                f"collection '{collection}' was built with {stored}, but this store uses {expected}; rebuild the index"
+            )
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
-        return embed_many(texts, model=self.model, url=self.url, dimensions=self.dimensions)
+        return embed_many(
+            texts, model=self.model, url=self.url, dimensions=self.dimensions
+        )
 
     def add_chunks(self, chunks: list[Chunk]) -> None:
         if not chunks:
@@ -114,7 +140,13 @@ class ChromaVectorStore(VectorStore):
             metadatas=[_clean_metadata(c.metadata) for c in chunks],
         )
 
-    def search(self, query: str, k: int = 5, where: dict | None = None, threshold: float | None = None) -> list[SearchResult]:
+    def search(
+        self,
+        query: str,
+        k: int = 5,
+        where: dict | None = None,
+        threshold: float | None = None,
+    ) -> list[SearchResult]:
         if self.count() == 0:
             return []
         result = self.collection.query(
@@ -126,7 +158,10 @@ class ChromaVectorStore(VectorStore):
         hits = [
             SearchResult(1.0 - distance, Chunk(chunk_id, text, metadata or {}))
             for chunk_id, text, metadata, distance in zip(
-                result["ids"][0], result["documents"][0], result["metadatas"][0], result["distances"][0]
+                result["ids"][0],
+                result["documents"][0],
+                result["metadatas"][0],
+                result["distances"][0],
             )
         ]
         return [h for h in hits if threshold is None or h.score >= threshold]
@@ -139,9 +174,15 @@ class ChromaVectorStore(VectorStore):
 
     def source_hashes(self) -> dict[str, str]:
         metadatas = self.collection.get(include=["metadatas"])["metadatas"] or []
-        return {m["source"]: m.get("source_hash", "") for m in metadatas if m and "source" in m}
+        return {
+            m["source"]: m.get("source_hash", "")
+            for m in metadatas
+            if m and "source" in m
+        }
 
-    def sync_files(self, chunks_by_file: dict[Path, list[Chunk]]) -> dict[str, list[str]]:
+    def sync_files(
+        self, chunks_by_file: dict[Path, list[Chunk]]
+    ) -> dict[str, list[str]]:
         """Incremental update: re-index only files whose content hash changed; remove files that disappeared.
 
         Returns {"added": [...], "updated": [...], "unchanged": [...], "removed": [...]} by source name.

@@ -1,0 +1,2 @@
+# Shared by the CLI and the VS Code ruff extension (format on save), so both produce the same layout.
+line-length = 88

@@ -105,7 +105,10 @@ def _judge_list(pred, gt):
     if items is None:
         # A short reply with no number at all (e.g. "无" for "all off") is a clear different answer.
         stripped = _strip_edges(pred)
-        if not any(ch.isdigit() for ch in stripped) and len(stripped) <= _MAX_SHORT_ANSWER_CHARS:
+        if (
+            not any(ch.isdigit() for ch in stripped)
+            and len(stripped) <= _MAX_SHORT_ANSWER_CHARS
+        ):
             return False
         return None
     return items == _as_int_list(gt)

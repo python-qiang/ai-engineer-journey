@@ -59,7 +59,9 @@ from framework.chat import stream_chat
 from framework.consts import LOCAL_WEAK_MODEL, ollama_base_url
 from framework.lc import chat_model
 
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week09"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week09"
+)
 MODEL = "qwen4-35b-a3b"
 SYSTEM = "你是一名简洁的技术助手, 用不超过两句话回答。"
 QUESTION = "HTTP 的 GET 和 POST 有什么区别?"
@@ -68,7 +70,10 @@ PROMPT = ChatPromptTemplate.from_messages([("system", SYSTEM), ("user", "{questi
 
 
 def handwritten(question, model=MODEL, url=None):
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
+    messages = [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": question},
+    ]
     kwargs = {"url": url} if url else {}
     content, usage, _ = stream_chat(messages, model, print_content=False, **kwargs)
     return content, usage
@@ -87,30 +92,50 @@ def timed(fn):
 def part_a():
     print("\n## Part A: hand-written vs LCEL vs LCEL on Ollama\n")
     (content, usage), sec = timed(lambda: handwritten(QUESTION))
-    print(f"- stream_chat ({sec:.2f}s, prompt {usage['prompt_tokens']} / out {usage['completion_tokens']}): {content!r}")
+    print(
+        f"- stream_chat ({sec:.2f}s, prompt {usage['prompt_tokens']} / out {usage['completion_tokens']}): {content!r}"
+    )
 
     model = chat_model(MODEL)
     message, sec = timed(lambda: (PROMPT | model).invoke({"question": QUESTION}))
     u = message.usage_metadata
-    print(f"- LCEL cloud  ({sec:.2f}s, prompt {u['input_tokens']} / out {u['output_tokens']}): {message.content!r}")
+    print(
+        f"- LCEL cloud  ({sec:.2f}s, prompt {u['input_tokens']} / out {u['output_tokens']}): {message.content!r}"
+    )
 
-    message, sec = timed(lambda: (PROMPT | chat_model(LOCAL_WEAK_MODEL)).invoke({"question": QUESTION}))
+    message, sec = timed(
+        lambda: (PROMPT | chat_model(LOCAL_WEAK_MODEL)).invoke({"question": QUESTION})
+    )
     u = message.usage_metadata or {}
-    print(f"- LCEL Ollama ({sec:.2f}s, prompt {u.get('input_tokens')} / out {u.get('output_tokens')}): {message.content!r}")
-    (content, usage), sec = timed(lambda: handwritten(QUESTION, LOCAL_WEAK_MODEL, ollama_base_url))
-    print(f"- stream_chat Ollama ({sec:.2f}s, prompt {usage['prompt_tokens']}): {content!r}")
+    print(
+        f"- LCEL Ollama ({sec:.2f}s, prompt {u.get('input_tokens')} / out {u.get('output_tokens')}): {message.content!r}"
+    )
+    (content, usage), sec = timed(
+        lambda: handwritten(QUESTION, LOCAL_WEAK_MODEL, ollama_base_url)
+    )
+    print(
+        f"- stream_chat Ollama ({sec:.2f}s, prompt {usage['prompt_tokens']}): {content!r}"
+    )
 
-    print(f"\nlines: handwritten() body {len(inspect.getsource(handwritten).splitlines()) - 1}, "
-          f"lcel_chain() body {len(inspect.getsource(lcel_chain).splitlines()) - 1}")
-    print("note: stream_chat itself is ~150 lines in framework/chat.py; ChatOpenAI hides the same work")
+    print(
+        f"\nlines: handwritten() body {len(inspect.getsource(handwritten).splitlines()) - 1}, "
+        f"lcel_chain() body {len(inspect.getsource(lcel_chain).splitlines()) - 1}"
+    )
+    print(
+        "note: stream_chat itself is ~150 lines in framework/chat.py; ChatOpenAI hides the same work"
+    )
 
 
 def part_b():
     print("\n## Part B: the Runnable protocol\n")
     chain = lcel_chain()
-    print(f"type(PROMPT | model | parser) = {type(chain).__name__}, steps = {[type(s).__name__ for s in chain.steps]}")
-    print(f"PROMPT.invoke(...) returns {type(PROMPT.invoke({'question': 'x'})).__name__}: "
-          f"{PROMPT.invoke({'question': 'x'}).to_messages()}")
+    print(
+        f"type(PROMPT | model | parser) = {type(chain).__name__}, steps = {[type(s).__name__ for s in chain.steps]}"
+    )
+    print(
+        f"PROMPT.invoke(...) returns {type(PROMPT.invoke({'question': 'x'})).__name__}: "
+        f"{PROMPT.invoke({'question': 'x'}).to_messages()}"
+    )
 
     _, sec = timed(lambda: chain.invoke({"question": QUESTION}))
     print(f"- invoke: {sec:.2f}s")
@@ -119,18 +144,33 @@ def part_b():
     for piece in chain.stream({"question": QUESTION}):
         first = first or time.perf_counter() - start
         pieces.append(piece)
-    print(f"- stream: {len(pieces)} chunks, first chunk after {first:.2f}s, total {time.perf_counter() - start:.2f}s, "
-          f"joined == a full answer: {bool(''.join(pieces))}")
-    questions = [{"question": q} for q in ("什么是 DNS?", "什么是 TCP?", "什么是 UDP?", "什么是 CDN?")]
+    print(
+        f"- stream: {len(pieces)} chunks, first chunk after {first:.2f}s, total {time.perf_counter() - start:.2f}s, "
+        f"joined == a full answer: {bool(''.join(pieces))}"
+    )
+    questions = [
+        {"question": q}
+        for q in ("什么是 DNS?", "什么是 TCP?", "什么是 UDP?", "什么是 CDN?")
+    ]
     answers, sec = timed(lambda: chain.batch(questions))
-    print(f"- batch of {len(questions)}: {sec:.2f}s total (one invoke ~{len(questions)}x would be serial), "
-          f"{[len(a) for a in answers]} chars")
+    print(
+        f"- batch of {len(questions)}: {sec:.2f}s total (one invoke ~{len(questions)}x would be serial), "
+        f"{[len(a) for a in answers]} chars"
+    )
     answers, sec = timed(lambda: chain.batch(questions, config={"max_concurrency": 1}))
     print(f"- batch with max_concurrency=1: {sec:.2f}s total")
 
     count_chars = RunnableLambda(lambda text: len(text))
-    branchy = (PROMPT | chat_model(MODEL) | StrOutputParser()
-               | {"answer": RunnablePassthrough(), "chars": count_chars, "upper": lambda t: t[:20].upper()})
+    branchy = (
+        PROMPT
+        | chat_model(MODEL)
+        | StrOutputParser()
+        | {
+            "answer": RunnablePassthrough(),
+            "chars": count_chars,
+            "upper": lambda t: t[:20].upper(),
+        }
+    )
     print(f"\ndict + function in a chain -> last step is {type(branchy.last).__name__}")
     print(f"result: {branchy.invoke({'question': 'what is JSON? answer in English'})}")
 
@@ -141,11 +181,15 @@ def part_c():
     try:
         (PROMPT | broken).invoke({"question": QUESTION})
     except Exception as e:  # noqa: BLE001 - we want to see the exception type
-        print(f"- broken model alone raises {type(e).__module__}.{type(e).__name__}: {str(e)[:100]}")
+        print(
+            f"- broken model alone raises {type(e).__module__}.{type(e).__name__}: {str(e)[:100]}"
+        )
     chain = PROMPT | broken.with_fallbacks([chat_model(MODEL)]) | StrOutputParser()
     answer, sec = timed(lambda: chain.invoke({"question": QUESTION}))
     print(f"- with_fallbacks([{MODEL}]) answers in {sec:.2f}s: {answer[:60]!r}")
-    print(f"- chat_model('auto') is {type(chat_model('auto')).__name__} over {1 + len(chat_model('auto').fallbacks)} models")
+    print(
+        f"- chat_model('auto') is {type(chat_model('auto')).__name__} over {1 + len(chat_model('auto').fallbacks)} models"
+    )
 
 
 def part_d():
@@ -153,14 +197,21 @@ def part_d():
     n = 200
     fake_chain = PROMPT | FakeListChatModel(responses=["ok"]) | StrOutputParser()
     fake_chain.invoke({"question": "warm up"})
-    _, lcel_sec = timed(lambda: [fake_chain.invoke({"question": QUESTION}) for _ in range(n)])
+    _, lcel_sec = timed(
+        lambda: [fake_chain.invoke({"question": QUESTION}) for _ in range(n)]
+    )
 
     def plain(question):
-        messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
+        messages = [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": question},
+        ]
         return "ok" if messages else ""
 
     _, plain_sec = timed(lambda: [plain(QUESTION) for _ in range(n)])
-    print(f"- LCEL fake chain: {lcel_sec / n * 1000:.2f} ms per invoke; plain function: {plain_sec / n * 1000:.4f} ms")
+    print(
+        f"- LCEL fake chain: {lcel_sec / n * 1000:.2f} ms per invoke; plain function: {plain_sec / n * 1000:.4f} ms"
+    )
     print("- compare with the ~1-3 s of a real model call in Part A")
 
 

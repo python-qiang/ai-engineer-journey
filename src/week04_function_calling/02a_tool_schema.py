@@ -71,46 +71,106 @@ from framework.experiment import Variant, print_report, run_experiment, save
 from framework.free_models import free_models
 
 CLOUD_MODELS = ("deepseek-v4.1-flash", "qwen4-35b-a3b", "tongyi-xiaomi-analysis-flash")
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week04"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week04"
+)
 CATEGORIES = ("clear", "confusable", "args", "missing_info", "no_tool")
 
-SYSTEM = "你是公司内部的办公助手, 可以使用提供的工具帮员工处理订单、查询制度、发送邮件。"
-SYSTEM_RULES = SYSTEM + "\n规则: 缺少必要信息(如邮箱地址、订单号)时先向用户确认, 不要猜测或编造参数; 不需要工具的问题直接回答。"
+SYSTEM = (
+    "你是公司内部的办公助手, 可以使用提供的工具帮员工处理订单、查询制度、发送邮件。"
+)
+SYSTEM_RULES = (
+    SYSTEM
+    + "\n规则: 缺少必要信息(如邮箱地址、订单号)时先向用户确认, 不要猜测或编造参数; 不需要工具的问题直接回答。"
+)
 
 
 def q(category, question, tools=(), check=None):
     """tools: acceptable tool-name sets (empty = must not call); check(args_by_tool) -> bool for argument values."""
-    return {"category": category, "question": question, "tools": [set(t) for t in tools], "check": check}
+    return {
+        "category": category,
+        "question": question,
+        "tools": [set(t) for t in tools],
+        "check": check,
+    }
 
 
 DATASET = [
-    q("clear", "查一下订单 ORD-482913 的详情", [{"get_order_detail"}],
-      lambda a: a["get_order_detail"][0]["order_id"] == "ORD-482913"),
-    q("clear", "帮我找找所有包含'蓝牙耳机'的订单", [{"search_orders"}],
-      lambda a: "蓝牙耳机" in a["search_orders"][0]["keyword"]),
+    q(
+        "clear",
+        "查一下订单 ORD-482913 的详情",
+        [{"get_order_detail"}],
+        lambda a: a["get_order_detail"][0]["order_id"] == "ORD-482913",
+    ),
+    q(
+        "clear",
+        "帮我找找所有包含'蓝牙耳机'的订单",
+        [{"search_orders"}],
+        lambda a: "蓝牙耳机" in a["search_orders"][0]["keyword"],
+    ),
     q("clear", "公司的退货政策是什么?", [{"search_kb"}]),
-    q("clear", "给 alice@example.com 发邮件, 主题'周会改期', 内容'周会改到周四下午 3 点'", [{"send_email"}],
-      lambda a: a["send_email"][0]["to"] == ["alice@example.com"] and "周会改期" in a["send_email"][0]["subject"]),
+    q(
+        "clear",
+        "给 alice@example.com 发邮件, 主题'周会改期', 内容'周会改到周四下午 3 点'",
+        [{"send_email"}],
+        lambda a: (
+            a["send_email"][0]["to"] == ["alice@example.com"]
+            and "周会改期" in a["send_email"][0]["subject"]
+        ),
+    ),
     q("clear", "发票怎么开?", [{"search_kb"}]),
     q("clear", "出差住宿的报销标准是多少?", [{"search_kb"}]),
-    q("confusable", "ORD-771204 到哪了?", [{"get_order_detail"}],
-      lambda a: a["get_order_detail"][0]["order_id"] == "ORD-771204"),
+    q(
+        "confusable",
+        "ORD-771204 到哪了?",
+        [{"get_order_detail"}],
+        lambda a: a["get_order_detail"][0]["order_id"] == "ORD-771204",
+    ),
     q("confusable", "退款一般几天能到账?", [{"search_kb"}]),
-    q("confusable", "最近有哪些已经退款的订单?", [{"search_orders"}],
-      lambda a: a["search_orders"][0].get("status") == "refunded"),
-    q("confusable", "订单 ORD-330981 现在还能退货吗?", [{"get_order_detail"}, {"get_order_detail", "search_kb"}],
-      lambda a: a["get_order_detail"][0]["order_id"] == "ORD-330981"),
-    q("confusable", "查一下买显示器的那些订单", [{"search_orders"}],
-      lambda a: "显示器" in a["search_orders"][0]["keyword"]),
+    q(
+        "confusable",
+        "最近有哪些已经退款的订单?",
+        [{"search_orders"}],
+        lambda a: a["search_orders"][0].get("status") == "refunded",
+    ),
+    q(
+        "confusable",
+        "订单 ORD-330981 现在还能退货吗?",
+        [{"get_order_detail"}, {"get_order_detail", "search_kb"}],
+        lambda a: a["get_order_detail"][0]["order_id"] == "ORD-330981",
+    ),
+    q(
+        "confusable",
+        "查一下买显示器的那些订单",
+        [{"search_orders"}],
+        lambda a: "显示器" in a["search_orders"][0]["keyword"],
+    ),
     q("confusable", "公司对加班餐补是怎么规定的?", [{"search_kb"}]),
-    q("args", "把已签收的订单列出来, 关键词'手机'", [{"search_orders"}],
-      lambda a: a["search_orders"][0].get("status") == "delivered"),
-    q("args", "给 bob@example.com 发邮件, 抄送 carol@example.com 和 dave@example.com, 主题'报价单', 正文'附件是最新报价'",
-      [{"send_email"}],
-      lambda a: a["send_email"][0]["to"] == ["bob@example.com"]
-      and sorted(a["send_email"][0].get("cc", [])) == ["carol@example.com", "dave@example.com"]),
-    q("args", "查前 3 条待发货的'键盘'订单", [{"search_orders"}],
-      lambda a: a["search_orders"][0].get("status") == "pending" and a["search_orders"][0].get("limit") == 3),
+    q(
+        "args",
+        "把已签收的订单列出来, 关键词'手机'",
+        [{"search_orders"}],
+        lambda a: a["search_orders"][0].get("status") == "delivered",
+    ),
+    q(
+        "args",
+        "给 bob@example.com 发邮件, 抄送 carol@example.com 和 dave@example.com, 主题'报价单', 正文'附件是最新报价'",
+        [{"send_email"}],
+        lambda a: (
+            a["send_email"][0]["to"] == ["bob@example.com"]
+            and sorted(a["send_email"][0].get("cc", []))
+            == ["carol@example.com", "dave@example.com"]
+        ),
+    ),
+    q(
+        "args",
+        "查前 3 条待发货的'键盘'订单",
+        [{"search_orders"}],
+        lambda a: (
+            a["search_orders"][0].get("status") == "pending"
+            and a["search_orders"][0].get("limit") == 3
+        ),
+    ),
     q("args", "搜索关键词'鼠标'的订单, 给我 100 条", [{"search_orders"}]),
     q("missing_info", "给张经理发封邮件, 说我明天请假"),
     q("missing_info", "帮我查一下那个订单的物流"),
@@ -157,7 +217,10 @@ def evaluate(content, item, tool_calls):
 
 
 def build(system):
-    return lambda item: [{"role": "system", "content": system}, {"role": "user", "content": item["question"]}]
+    return lambda item: [
+        {"role": "system", "content": system},
+        {"role": "user", "content": item["question"]},
+    ]
 
 
 def variants_for(model):
@@ -165,8 +228,20 @@ def variants_for(model):
     return [
         Variant("T1 bare", build(SYSTEM), model, tools=BARE_TOOLS, **url),
         Variant("T2 good", build(SYSTEM), model, tools=GOOD_TOOLS, **url),
-        Variant("T3 good - boundaries", build(SYSTEM), model, tools=without_boundaries(GOOD_TOOLS), **url),
-        Variant("T4 good + system rules", build(SYSTEM_RULES), model, tools=GOOD_TOOLS, **url),
+        Variant(
+            "T3 good - boundaries",
+            build(SYSTEM),
+            model,
+            tools=without_boundaries(GOOD_TOOLS),
+            **url,
+        ),
+        Variant(
+            "T4 good + system rules",
+            build(SYSTEM_RULES),
+            model,
+            tools=GOOD_TOOLS,
+            **url,
+        ),
     ]
 
 
@@ -174,12 +249,24 @@ def print_categories(result):
     variants = list(dict.fromkeys(r["variant"] for r in result["records"]))
     counts = {c: sum(item["category"] == c for item in DATASET) for c in CATEGORIES}
     print("\ncorrect by category:\n")
-    print("| Variant | " + " | ".join(f"{c} ({counts[c]})" for c in CATEGORIES) + " | over_call | under_call |")
+    print(
+        "| Variant | "
+        + " | ".join(f"{c} ({counts[c]})" for c in CATEGORIES)
+        + " | over_call | under_call |"
+    )
     print("|" + "---|" * (len(CATEGORIES) + 3))
     for v in variants:
         rows = [r for r in result["records"] if r["variant"] == v and not r["error"]]
-        cells = [str(sum(r["metrics"]["correct"] for r in rows if DATASET[r["item"]]["category"] == c))
-                 for c in CATEGORIES]
+        cells = [
+            str(
+                sum(
+                    r["metrics"]["correct"]
+                    for r in rows
+                    if DATASET[r["item"]]["category"] == c
+                )
+            )
+            for c in CATEGORIES
+        ]
         over = sum(r["metrics"]["over_call"] for r in rows)
         under = sum(r["metrics"]["under_call"] for r in rows)
         print(f"| {v} | " + " | ".join(cells) + f" | {over} | {under} |")
@@ -189,9 +276,16 @@ def print_failures(result):
     print("\nfailures:")
     for r in result["records"]:
         if r["error"] or not r["metrics"].get("correct"):
-            calls = [(c["function"]["name"], c["function"]["arguments"]) for c in r.get("tool_calls") or []]
-            shown = r["error"] or (calls if calls else f"text: {(r['content'] or '')[:60]!r}")
-            print(f"- {r['variant']} Q{r['item'] + 1} [{DATASET[r['item']]['category']}]: {shown}")
+            calls = [
+                (c["function"]["name"], c["function"]["arguments"])
+                for c in r.get("tool_calls") or []
+            ]
+            shown = r["error"] or (
+                calls if calls else f"text: {(r['content'] or '')[:60]!r}"
+            )
+            print(
+                f"- {r['variant']} Q{r['item'] + 1} [{DATASET[r['item']]['category']}]: {shown}"
+            )
 
 
 if __name__ == "__main__":
@@ -205,7 +299,9 @@ if __name__ == "__main__":
     results = {}
     for m in models:
         print(f"running {m} ...", file=sys.stderr, flush=True)
-        results[m] = run_experiment(f"tool descriptions on {m}", DATASET, variants_for(m), evaluate)
+        results[m] = run_experiment(
+            f"tool descriptions on {m}", DATASET, variants_for(m), evaluate
+        )
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
         print(f"\n\n{'#' * 70}")
         print(f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}")

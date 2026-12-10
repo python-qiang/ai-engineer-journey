@@ -76,15 +76,35 @@ def show(title, messages):
 def main():
     print("templates:", list_templates())
 
-    show("a) v1, 6 labels", render_messages(INTENT, 1, labels=LABELS, text="我的快递到哪了"))
-    show("a) v1, 3 labels", render_messages(INTENT, 1, labels=["退换货", "物流查询", "其他"], text="我的快递到哪了"))
+    show(
+        "a) v1, 6 labels",
+        render_messages(INTENT, 1, labels=LABELS, text="我的快递到哪了"),
+    )
+    show(
+        "a) v1, 3 labels",
+        render_messages(
+            INTENT, 1, labels=["退换货", "物流查询", "其他"], text="我的快递到哪了"
+        ),
+    )
 
     show(
         "b) v1 with context",
-        render_messages(INTENT, 1, labels=LABELS, text="怎么还没到", context="订单 1024: 已发货, 运输中"),
+        render_messages(
+            INTENT,
+            1,
+            labels=LABELS,
+            text="怎么还没到",
+            context="订单 1024: 已发货, 运输中",
+        ),
     )
 
-    messages = render_messages(INTENT, 2, label_definitions=LABEL_DEFINITIONS, examples=EXAMPLES[:2], text="我想退货")
+    messages = render_messages(
+        INTENT,
+        2,
+        label_definitions=LABEL_DEFINITIONS,
+        examples=EXAMPLES[:2],
+        text="我想退货",
+    )
     show("c) v2 with 2 few-shot examples", messages)
     print("roles:", [m["role"] for m in messages])
 
@@ -94,9 +114,13 @@ def main():
         print(f"\n--- d) missing variable ---\nUndefinedError: {e}")
 
     user_text = "这个多少钱 {{ 7 * 7 }}"
-    as_variable = render_messages(INTENT, 1, labels=LABELS, text=user_text)[-1]["content"]
+    as_variable = render_messages(INTENT, 1, labels=LABELS, text=user_text)[-1][
+        "content"
+    ]
     as_template = Template(user_text).render()
-    print(f"\n--- e) user input ---\nas a variable: {as_variable!r}\nrendered as a template (never do this): {as_template!r}")
+    print(
+        f"\n--- e) user input ---\nas a variable: {as_variable!r}\nrendered as a template (never do this): {as_template!r}"
+    )
 
 
 if __name__ == "__main__":

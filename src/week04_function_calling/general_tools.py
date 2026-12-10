@@ -21,7 +21,11 @@ WEATHER = {
     "上海": {"today": ("多云", 8, 14), "tomorrow": ("小雨", 7, 12)},
     "广州": {"today": ("晴", 18, 26), "tomorrow": ("晴", 19, 27)},
 }
-GLOSSARY = {"星河计划": "Project Stellar", "灯塔客户": "Beacon Account", "飞轮周会": "Flywheel Sync"}
+GLOSSARY = {
+    "星河计划": "Project Stellar",
+    "灯塔客户": "Beacon Account",
+    "飞轮周会": "Flywheel Sync",
+}
 SEARCH = {
     "Acme": "Acme 公司于 2026-12-01 发布 Acme Cloud 5.0, 起价每月 99 美元。",
     "汇率": "2026-12-09 美元兑人民币中间价 7.12。",
@@ -34,15 +38,22 @@ class Strict(BaseModel):
 
 class WeatherArgs(Strict):
     city: str = Field(description="城市名, 如 北京")
-    day: Literal["today", "tomorrow"] = Field("today", description="today=今天, tomorrow=明天")
+    day: Literal["today", "tomorrow"] = Field(
+        "today", description="today=今天, tomorrow=明天"
+    )
 
 
 class CalculatorArgs(Strict):
-    expression: str = Field(description="只含数字、+ - * / ** % 和括号的算式, 如 (1+2)*3")
+    expression: str = Field(
+        description="只含数字、+ - * / ** % 和括号的算式, 如 (1+2)*3"
+    )
 
 
 class TimeArgs(Strict):
-    timezone: str = Field("Asia/Shanghai", description="IANA 时区名, 如 Asia/Shanghai、Europe/London、America/New_York")
+    timezone: str = Field(
+        "Asia/Shanghai",
+        description="IANA 时区名, 如 Asia/Shanghai、Europe/London、America/New_York",
+    )
 
 
 class TermsArgs(Strict):
@@ -53,12 +64,21 @@ class SearchArgs(Strict):
     query: str = Field(description="搜索关键词")
 
 
-_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
-        ast.Pow: operator.pow, ast.Mod: operator.mod, ast.USub: operator.neg, ast.UAdd: operator.pos}
+_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
+    ast.Mod: operator.mod,
+    ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+}
 
 
 def safe_eval(expression: str) -> float:
     """Arithmetic only: no names, no calls. Never use eval() on model output."""
+
     def walk(node):
         if isinstance(node, ast.Expression):
             return walk(node.body)
@@ -86,9 +106,17 @@ def make_registry(descriptions: dict[str, str]) -> ToolRegistry:
     @registry.register("get_weather", descriptions["get_weather"], WeatherArgs)
     def get_weather(city, day):
         if city not in WEATHER:
-            raise BusinessError(f"no weather data for {city}; available: {list(WEATHER)}")
+            raise BusinessError(
+                f"no weather data for {city}; available: {list(WEATHER)}"
+            )
         condition, low, high = WEATHER[city][day]
-        return {"city": city, "day": day, "condition": condition, "low_c": low, "high_c": high}
+        return {
+            "city": city,
+            "day": day,
+            "condition": condition,
+            "low_c": low,
+            "high_c": high,
+        }
 
     @registry.register("calculator", descriptions["calculator"], CalculatorArgs)
     def calculator(expression):
@@ -100,7 +128,11 @@ def make_registry(descriptions: dict[str, str]) -> ToolRegistry:
             local = NOW.astimezone(ZoneInfo(timezone))
         except (ZoneInfoNotFoundError, ValueError) as e:
             raise BusinessError(f"unknown timezone {timezone!r}") from e
-        return {"timezone": timezone, "datetime": local.strftime("%Y-%m-%d %H:%M"), "weekday": local.strftime("%A")}
+        return {
+            "timezone": timezone,
+            "datetime": local.strftime("%Y-%m-%d %H:%M"),
+            "weekday": local.strftime("%A"),
+        }
 
     @registry.register("translate_terms", descriptions["translate_terms"], TermsArgs)
     def translate_terms(text):

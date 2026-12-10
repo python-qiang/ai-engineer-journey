@@ -18,13 +18,21 @@ GLOSSARY: list[tuple[str, str, bool]] = [
     (r"RAG Triad", "RAG 三角: 检查资料相关性、回答有据性、回答切题性三件事", True),
     (r"RAG", "检索增强生成: 先从资料库找到相关内容, 再让大模型依据这些内容回答", True),
     (r"LLM", "大语言模型", True),
-    (r"[Ee]mbedding", "向量嵌入: 把一段文本变成一串数字, 意思相近的文本数字也相近", True),
+    (
+        r"[Ee]mbedding",
+        "向量嵌入: 把一段文本变成一串数字, 意思相近的文本数字也相近",
+        True,
+    ),
     (r"[Cc]hunk", "切片: 长文档切出来的一小段", True),
     (r"[Oo]verlap", "重叠: 相邻两个切片共享的一段内容, 防止关键句被切断", True),
     (r"[Mm]etadata", "元数据: 每段内容附带的出处信息, 如文件名、页码、章节", True),
     (r"top-k", "取相似度最高的前 k 条资料", True),
     (r"hit@(?:k|\d+)", "前 k 名命中率: 正确资料有没有排进前 k 名", True),
-    (r"MRR", "平均倒数排名: 正确资料排第 1 记 1 分、第 2 记 1/2 分……再取平均, 衡量排得有多靠前", True),
+    (
+        r"MRR",
+        "平均倒数排名: 正确资料排第 1 记 1 分、第 2 记 1/2 分……再取平均, 衡量排得有多靠前",
+        True,
+    ),
     (r"Recall@(?:k|\d+)", "召回率: 前 k 条里找回了多少正确资料", True),
     (r"nDCG(?:@\d+)?", "归一化折损累计增益: 既看找没找到, 也看排得靠不靠前", True),
     (r"OCR", "光学字符识别: 把图片里的字识别成文字", True),
@@ -46,7 +54,11 @@ GLOSSARY: list[tuple[str, str, bool]] = [
     (r"MoE", "混合专家: 模型由多个子网络组成, 每次只激活其中几个", True),
     (r"AST", "抽象语法树: 解析器把源码变成的树形结构, 能拿到每个函数的起止行号", True),
     (r"call graph", "调用图: 谁调用了谁的关系图", False),
-    (r"contextual header", "上下文标题: 在切片开头加上\"文件 | 章节\", 让它脱离原文也知道在讲什么", False),
+    (
+        r"contextual header",
+        '上下文标题: 在切片开头加上"文件 | 章节", 让它脱离原文也知道在讲什么',
+        False,
+    ),
     (r"parent-child", "父子分块: 小块用来检索, 命中后把它所属的大块交给大模型", False),
     (r"[Pp]rompt", "提示词: 发给模型的完整输入", True),
     (r"[Tt]oken", "模型计数和计费的最小文本单位, 中文约 0.6 个 / 字", True),
@@ -62,12 +74,12 @@ GLOSSARY: list[tuple[str, str, bool]] = [
 BEFORE = r"(?<![A-Za-z0-9_\-./@$=])"
 AFTER = r"(?![A-Za-z0-9_\-/@=])"
 PROTECTED = re.compile(
-    r"```.*?```"              # fenced code
-    r"|`[^`\n]*`"             # inline code
+    r"```.*?```"  # fenced code
+    r"|`[^`\n]*`"  # inline code
     r"|\[[^\]\n]*\]\([^)]*\)"  # whole markdown link (text + target), e.g. table-of-contents entries
-    r"|https?://\S+"          # bare URL
-    r"|<!--.*?-->"            # html comment
-    r"|(?m:^#[^\n]*$)"        # heading line
+    r"|https?://\S+"  # bare URL
+    r"|<!--.*?-->"  # html comment
+    r"|(?m:^#[^\n]*$)"  # heading line
     r"|(?m:^\|[ \-|:]+\|$)",  # table separator
     re.S,
 )
@@ -94,7 +106,9 @@ def add_glosses(text: str, already: str = "") -> tuple[str, list[str]]:
     of the same document when appending a section) are left alone."""
     added = []
     for regex, gloss, case_sensitive in GLOSSARY:
-        pattern = re.compile(BEFORE + "(?:" + regex + ")" + AFTER, 0 if case_sensitive else re.I)
+        pattern = re.compile(
+            BEFORE + "(?:" + regex + ")" + AFTER, 0 if case_sensitive else re.I
+        )
         if already and _first_free_match(already, pattern):
             continue
         m = _first_free_match(text, pattern)
@@ -106,7 +120,9 @@ def add_glosses(text: str, already: str = "") -> tuple[str, list[str]]:
         if re.match(r"\s*[(（]", text[insert_at:]):
             continue
         head = re.split(r"[:：,]", gloss)[0].strip()
-        if text[insert_at:].lstrip().startswith(head):  # already explained in Chinese right after, e.g. "CoT 思维链"
+        if (
+            text[insert_at:].lstrip().startswith(head)
+        ):  # already explained in Chinese right after, e.g. "CoT 思维链"
             continue
         text = text[:insert_at] + f"({gloss})" + text[insert_at:]
         added.append(m.group(0))

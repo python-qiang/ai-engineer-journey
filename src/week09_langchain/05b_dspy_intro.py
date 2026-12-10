@@ -79,24 +79,37 @@ from common.intent_data import (
     parse_label,
 )
 
-_spec = importlib.util.spec_from_file_location("task05b", ROOT / "src" / "week02_prompt" / "05b_prompt_library_eval.py")
+_spec = importlib.util.spec_from_file_location(
+    "task05b", ROOT / "src" / "week02_prompt" / "05b_prompt_library_eval.py"
+)
 task05b = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(task05b)
 
 RESULTS_DIR = ROOT / "devenv_temp" / "test_results" / "week09"
 MODEL = "qwen4-35b-a3b"
 REPEATS = 2
-SPLITS = {"dev (04a test)": DATASET, "holdout easy": task05b.HOLDOUT, "holdout hard": task05b.HOLDOUT_HARD}
-TRAIN = [{"text": t, "gt": g} for t, g in _task04a.EXAMPLES_GOOD + _task04a.EXAMPLES_TARGETED + _task04a.EXAMPLES_RANDOM]
+SPLITS = {
+    "dev (04a test)": DATASET,
+    "holdout easy": task05b.HOLDOUT,
+    "holdout hard": task05b.HOLDOUT_HARD,
+}
+TRAIN = [
+    {"text": t, "gt": g}
+    for t, g in _task04a.EXAMPLES_GOOD
+    + _task04a.EXAMPLES_TARGETED
+    + _task04a.EXAMPLES_RANDOM
+]
 
 Label = Literal["退换货", "物流查询", "商品咨询", "投诉", "催单", "其他"]
 assert set(Label.__args__) == set(LABELS)
 
 
 class IntentSignature(dspy.Signature):
-    __doc__ = ("判断电商客服消息的意图。标签定义:\n"
-               + "\n".join(f"- {label}: {d}" for label, d in LABEL_DEFINITIONS.items())
-               + "\n一条消息涉及多个意图时, 按客户最终提出的诉求选择; 没有提出诉求、只表达不满时选 投诉。")
+    __doc__ = (
+        "判断电商客服消息的意图。标签定义:\n"
+        + "\n".join(f"- {label}: {d}" for label, d in LABEL_DEFINITIONS.items())
+        + "\n一条消息涉及多个意图时, 按客户最终提出的诉求选择; 没有提出诉求、只表达不满时选 投诉。"
+    )
 
     text: str = dspy.InputField(desc="客户消息")
     label: Label = dspy.OutputField(desc="意图标签")
@@ -104,10 +117,21 @@ class IntentSignature(dspy.Signature):
 
 def make_lm(model):
     if model == LOCAL_WEAK_MODEL:
-        return dspy.LM(f"openai/{model}", base_url="http://localhost:11434/v1", api_key="ollama", engine="lm15",
-                       cache=False)
-    return dspy.LM(f"openai/{model}", base_url=os.environ["API_HOST"] + "/compatible-mode/v1",
-                   api_key=os.environ["BEIJING_API_KEY"], engine="lm15", cache=False, reasoning_effort="none")
+        return dspy.LM(
+            f"openai/{model}",
+            base_url="http://localhost:11434/v1",
+            api_key="ollama",
+            engine="lm15",
+            cache=False,
+        )
+    return dspy.LM(
+        f"openai/{model}",
+        base_url=os.environ["API_HOST"] + "/compatible-mode/v1",
+        api_key=os.environ["BEIJING_API_KEY"],
+        engine="lm15",
+        cache=False,
+        reasoning_effort="none",
+    )
 
 
 def metric(example, prediction, trace=None):
@@ -115,17 +139,25 @@ def metric(example, prediction, trace=None):
 
 
 def to_examples(items):
-    return [dspy.Example(text=i["text"], label=i["gt"]).with_inputs("text") for i in items]
+    return [
+        dspy.Example(text=i["text"], label=i["gt"]).with_inputs("text") for i in items
+    ]
 
 
 def hand_predict(model):
     url = {"url": ollama_base_url} if model == LOCAL_WEAK_MODEL else {}
 
     def predict(text):
-        messages = render_messages("classification/intent", 2, label_definitions=LABEL_DEFINITIONS, text=text,
-                                   examples=EXAMPLES)
+        messages = render_messages(
+            "classification/intent",
+            2,
+            label_definitions=LABEL_DEFINITIONS,
+            text=text,
+            examples=EXAMPLES,
+        )
         content, _, _ = stream_chat(messages, model, print_content=False, **url)
         return parse_label(content)
+
     return predict
 
 
@@ -135,22 +167,35 @@ def dspy_predict(program):
             return program(text=text).label
         except Exception as e:  # noqa: BLE001 - adapter parse failures count as invalid
             return f"<error {type(e).__name__}>"
+
     return predict
 
 
 def score(predict):
     """{split: [correct count per run]}"""
-    return {name: [sum(predict(item["text"]) == item["gt"] for item in items) for _ in range(REPEATS)]
-            for name, items in SPLITS.items()}
+    return {
+        name: [
+            sum(predict(item["text"]) == item["gt"] for item in items)
+            for _ in range(REPEATS)
+        ]
+        for name, items in SPLITS.items()
+    }
 
 
 def build_programs(lm):
     with dspy.context(lm=lm):
         zero = dspy.Predict(IntentSignature)
-        labeled = dspy.LabeledFewShot(k=6).compile(dspy.Predict(IntentSignature), trainset=to_examples(TRAIN))
-        boot = dspy.BootstrapFewShot(metric=metric, max_bootstrapped_demos=4, max_labeled_demos=2).compile(
-            dspy.Predict(IntentSignature), trainset=to_examples(TRAIN))
-    return {"D0 Predict zero-shot": zero, "D1 LabeledFewShot k=6": labeled, "D2 BootstrapFewShot": boot}
+        labeled = dspy.LabeledFewShot(k=6).compile(
+            dspy.Predict(IntentSignature), trainset=to_examples(TRAIN)
+        )
+        boot = dspy.BootstrapFewShot(
+            metric=metric, max_bootstrapped_demos=4, max_labeled_demos=2
+        ).compile(dspy.Predict(IntentSignature), trainset=to_examples(TRAIN))
+    return {
+        "D0 Predict zero-shot": zero,
+        "D1 LabeledFewShot k=6": labeled,
+        "D2 BootstrapFewShot": boot,
+    }
 
 
 def show_prompt(lm, program):
@@ -181,15 +226,25 @@ if __name__ == "__main__":
     print(file=sys.stderr)
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
         print(f"\n\n{'#' * 70}")
-        print(f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, dspy {dspy.__version__}, "
-              f"train {len(TRAIN)}, repeats {REPEATS}")
+        print(
+            f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, dspy {dspy.__version__}, "
+            f"train {len(TRAIN)}, repeats {REPEATS}"
+        )
         print(f"{'#' * 70}\n")
         sizes = {name: len(items) for name, items in SPLITS.items()}
-        print("| model | version | " + " | ".join(f"{n} ({s})" for n, s in sizes.items()) + " |")
+        print(
+            "| model | version | "
+            + " | ".join(f"{n} ({s})" for n, s in sizes.items())
+            + " |"
+        )
         print("|---|---|" + "---|" * len(sizes))
         for model, (_, _, results) in runs.items():
             for version, by_split in results.items():
-                print(f"| {model} | {version} | " + " | ".join("/".join(map(str, v)) for v in by_split.values()) + " |")
+                print(
+                    f"| {model} | {version} | "
+                    + " | ".join("/".join(map(str, v)) for v in by_split.values())
+                    + " |"
+                )
         lm, programs, _ = runs[MODEL]
         print(f"\n## the prompt DSPy builds for D0 ({MODEL})\n")
         show_prompt(lm, programs["D0 Predict zero-shot"])
@@ -197,7 +252,9 @@ if __name__ == "__main__":
             demos = programs["D2 BootstrapFewShot"].demos
             print(f"\n## D2 demos chosen on {model}: {len(demos)}")
             for d in demos:
-                print(f"- {d.text} -> {d.label}  ({'bootstrapped' if d.get('augmented') else 'labeled'})")
+                print(
+                    f"- {d.text} -> {d.label}  ({'bootstrapped' if d.get('augmented') else 'labeled'})"
+                )
     print(f"Output saved to {out_path}")
 
 

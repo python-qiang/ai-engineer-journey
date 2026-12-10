@@ -23,11 +23,15 @@ DEFAULT_DOCS = Path(__file__).resolve().parents[1] / "week06_chunking" / "data" 
 
 def build_store(docs: Path) -> ChromaVectorStore:
     digest = hashlib.sha1(str(docs.resolve()).encode()).hexdigest()[:10]
-    collection = "sample_docs" if docs.resolve() == DEFAULT_DOCS.resolve() else f"docs_{digest}"
+    collection = (
+        "sample_docs" if docs.resolve() == DEFAULT_DOCS.resolve() else f"docs_{digest}"
+    )
     store = ChromaVectorStore(collection)
     report = index_directory(store, docs)
     changed = report["added"] + report["updated"] + report["removed"]
-    print(f"index ready: {store.count()} chunks from {docs} ({'changed: ' + ', '.join(changed) if changed else 'no changes'})")
+    print(
+        f"index ready: {store.count()} chunks from {docs} ({'changed: ' + ', '.join(changed) if changed else 'no changes'})"
+    )
     return store
 
 
@@ -42,7 +46,9 @@ def ask(store: ChromaVectorStore, question: str, k: int):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Naive RAG demo over a folder of documents")
+    parser = argparse.ArgumentParser(
+        description="Naive RAG demo over a folder of documents"
+    )
     parser.add_argument("question", nargs="?", help="ask one question and exit")
     parser.add_argument("--docs", type=Path, default=DEFAULT_DOCS)
     parser.add_argument("-k", type=int, default=5)
@@ -69,8 +75,10 @@ def main():
             print(f"top-k = {k}")
             continue
         if line == "/show":
-            for r in (last.retrieved if last else []):
-                print(f"\n--- {r.chunk.metadata.get('source')} ({r.score:.2f})\n{r.chunk.text}")
+            for r in last.retrieved if last else []:
+                print(
+                    f"\n--- {r.chunk.metadata.get('source')} ({r.score:.2f})\n{r.chunk.text}"
+                )
             continue
         last = ask(store, line, k)
 

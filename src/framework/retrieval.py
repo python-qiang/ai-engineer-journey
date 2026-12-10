@@ -12,10 +12,15 @@ from pathlib import Path
 import numpy as np
 
 from framework.chunking import Chunk
-from framework.consts import DEFAULT_EMBEDDING_MODEL, beijing_openai_embedding_http_api_url
+from framework.consts import (
+    DEFAULT_EMBEDDING_MODEL,
+    beijing_openai_embedding_http_api_url,
+)
 from framework.embeddings import embed_many
 
-QUESTIONS_PATH = Path(__file__).resolve().parents[1] / "week06_chunking" / "data" / "questions.json"
+QUESTIONS_PATH = (
+    Path(__file__).resolve().parents[1] / "week06_chunking" / "data" / "questions.json"
+)
 
 
 def load_questions(path: Path = QUESTIONS_PATH) -> list[dict]:
@@ -25,7 +30,12 @@ def load_questions(path: Path = QUESTIONS_PATH) -> list[dict]:
 class InMemoryIndex:
     """Brute-force cosine search over chunk embeddings held in a numpy matrix."""
 
-    def __init__(self, chunks: list[Chunk], model: str = DEFAULT_EMBEDDING_MODEL, url: str = beijing_openai_embedding_http_api_url):
+    def __init__(
+        self,
+        chunks: list[Chunk],
+        model: str = DEFAULT_EMBEDDING_MODEL,
+        url: str = beijing_openai_embedding_http_api_url,
+    ):
         self.chunks, self.model, self.url = chunks, model, url
         matrix = np.array(embed_many([c.text for c in chunks], model=model, url=url))
         self.matrix = matrix / np.linalg.norm(matrix, axis=1, keepdims=True)
@@ -53,18 +63,28 @@ def evidence_rank(question: dict, ranked_texts: list[str]) -> int | None:
     found_at = []
     for group in groups:
         needles = [_compact(s) for s in group]
-        position = next((i for i, text in enumerate(compact) if all(n in text for n in needles)), None)
+        position = next(
+            (i for i, text in enumerate(compact) if all(n in text for n in needles)),
+            None,
+        )
         if position is None:
             return None
         found_at.append(position + 1)
     return max(found_at)
 
 
-def retrieval_metrics(questions: list[dict], ranked: dict[str, list[str]], ks=(1, 3, 5)) -> dict:
+def retrieval_metrics(
+    questions: list[dict], ranked: dict[str, list[str]], ks=(1, 3, 5)
+) -> dict:
     """hit@k and MRR over answerable questions. ranked maps question id -> retrieved chunk texts in order."""
     answerable = [q for q in questions if q["evidence"]]
     ranks = [evidence_rank(q, ranked[q["id"]]) for q in answerable]
-    result = {f"hit@{k}": float(np.mean([r is not None and r <= k for r in ranks])) for k in ks}
+    result = {
+        f"hit@{k}": float(np.mean([r is not None and r <= k for r in ranks]))
+        for k in ks
+    }
     result["mrr"] = float(np.mean([1 / r if r else 0.0 for r in ranks]))
-    result["misses@5"] = [q["id"] for q, r in zip(answerable, ranks) if r is None or r > 5]
+    result["misses@5"] = [
+        q["id"] for q, r in zip(answerable, ranks) if r is None or r > 5
+    ]
     return result

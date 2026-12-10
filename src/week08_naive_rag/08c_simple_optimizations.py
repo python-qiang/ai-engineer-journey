@@ -49,7 +49,9 @@ OLLAMA_CHAT = "http://localhost:11434/v1/chat/completions"
 
 
 def all_questions() -> list[dict]:
-    hard = json.loads((HERE / "data" / "hard_questions.json").read_text(encoding="utf-8"))["questions"]
+    hard = json.loads(
+        (HERE / "data" / "hard_questions.json").read_text(encoding="utf-8")
+    )["questions"]
     return load_questions() + hard
 
 
@@ -57,7 +59,9 @@ def store_with_size(size: int) -> ChromaVectorStore:
     name = "sample_docs" if size == 240 else f"sample_docs_{size}"
     store = ChromaVectorStore(name)
     files = [p for p in sorted(DOCS.iterdir()) if p.suffix.lower() in PARSERS]
-    store.sync_files({p: chunks_for_file(p, size=size, overlap=size // 5) for p in files})
+    store.sync_files(
+        {p: chunks_for_file(p, size=size, overlap=size // 5) for p in files}
+    )
     return store
 
 
@@ -66,7 +70,10 @@ def evaluate(store, questions, **params) -> tuple[int, int, float]:
     prompt_tokens = []
     for q in questions:
         result = rag_query(q["question"], store, **params)
-        if q["evidence"] and evidence_rank(q, [r.chunk.text for r in result.retrieved]) is not None:
+        if (
+            q["evidence"]
+            and evidence_rank(q, [r.chunk.text for r in result.retrieved]) is not None
+        ):
             hits += 1
         correct += answer_correct(q, result.answer)
         if result.usage:
@@ -79,75 +86,124 @@ def e1():
     questions = all_questions()
     answerable = sum(1 for q in questions if q["evidence"])
     store = store_with_size(240)
-    print(f"{'k':>3}{'evidence in context':>22}{'correct':>10}{'avg prompt tokens':>20}")
+    print(
+        f"{'k':>3}{'evidence in context':>22}{'correct':>10}{'avg prompt tokens':>20}"
+    )
     for k in [1, 3, 5, 10]:
         hits, correct, tokens = evaluate(store, questions, k=k)
-        print(f"{k:>3}{hits:>16}/{answerable:<5}{correct:>6}/{len(questions):<3}{tokens:>18.0f}")
+        print(
+            f"{k:>3}{hits:>16}/{answerable:<5}{correct:>6}/{len(questions):<3}{tokens:>18.0f}"
+        )
 
 
 def e2():
     print("\n=== e2: chunk size (k=3) ===")
     questions = all_questions()
     answerable = sum(1 for q in questions if q["evidence"])
-    print(f"{'size':>5}{'chunks':>8}{'evidence in context':>22}{'correct':>10}{'avg prompt tokens':>20}")
+    print(
+        f"{'size':>5}{'chunks':>8}{'evidence in context':>22}{'correct':>10}{'avg prompt tokens':>20}"
+    )
     for size in [120, 240, 480]:
         store = store_with_size(size)
         hits, correct, tokens = evaluate(store, questions, k=3)
-        print(f"{size:>5}{store.count():>8}{hits:>16}/{answerable:<5}{correct:>6}/{len(questions):<3}{tokens:>18.0f}")
+        print(
+            f"{size:>5}{store.count():>8}{hits:>16}/{answerable:<5}{correct:>6}/{len(questions):<3}{tokens:>18.0f}"
+        )
 
 
 HARD_IDS = ["q08", "q09", "q10", "q22", "h02", "h03", "h08", "h11"]
 
 
 def e3():
-    print(f"\n=== e3: basic vs strict prompt with a weak local model ({LOCAL_WEAK_MODEL}), k=5 ===")
+    print(
+        f"\n=== e3: basic vs strict prompt with a weak local model ({LOCAL_WEAK_MODEL}), k=5 ==="
+    )
     questions = [q for q in all_questions() if q["id"] in HARD_IDS]
     store = store_with_size(240)
     for prompt in ["basic", "strict"]:
         correct = 0
         for q in questions:
-            result = rag_query(q["question"], store, k=5, prompt=prompt, model=LOCAL_WEAK_MODEL, url=OLLAMA_CHAT)
+            result = rag_query(
+                q["question"],
+                store,
+                k=5,
+                prompt=prompt,
+                model=LOCAL_WEAK_MODEL,
+                url=OLLAMA_CHAT,
+            )
             ok = answer_correct(q, result.answer)
             correct += ok
-            print(f"  [{prompt}] {q['id']} {'ok' if ok else 'X '} {result.answer.strip().replace(chr(10), ' ')[:70]}")
+            print(
+                f"  [{prompt}] {q['id']} {'ok' if ok else 'X '} {result.answer.strip().replace(chr(10), ' ')[:70]}"
+            )
         print(f"  [{prompt}] correct {correct}/{len(questions)}\n")
 
 
-def recency_boost(results: list[SearchResult], per_year: float = 0.1) -> list[SearchResult]:
+def recency_boost(
+    results: list[SearchResult], per_year: float = 0.1
+) -> list[SearchResult]:
     """Business rule, not semantics: newer documents get a small score bonus so a newer rule outranks an older one."""
     newest = max((r.chunk.metadata.get("year", 0) for r in results), default=0)
-    boosted = [SearchResult(r.score - per_year * (newest - r.chunk.metadata.get("year", newest)), r.chunk) for r in results]
+    boosted = [
+        SearchResult(
+            r.score - per_year * (newest - r.chunk.metadata.get("year", newest)),
+            r.chunk,
+        )
+        for r in results
+    ]
     return sorted(boosted, key=lambda r: r.score, reverse=True)
 
 
 def e4():
     print("\n=== e4: conflicts at k=1, with and without recency boost ===")
     store = store_with_size(240)
-    for question in ["出差去上海, 住宿每晚最多能报多少钱?", "去深圳出差, 一晚 550 元的酒店能全额报销吗?", "现在每周最多可以远程办公几天?"]:
+    for question in [
+        "出差去上海, 住宿每晚最多能报多少钱?",
+        "去深圳出差, 一晚 550 元的酒店能全额报销吗?",
+        "现在每周最多可以远程办公几天?",
+    ]:
         plain = store.search(question, k=5)
         boosted = recency_boost(plain)
         print(f"  {question}")
-        print(f"    plain top-1:   {plain[0].chunk.metadata['source']} ({plain[0].score:.3f})")
-        print(f"    boosted top-1: {boosted[0].chunk.metadata['source']} ({boosted[0].score:.3f})")
+        print(
+            f"    plain top-1:   {plain[0].chunk.metadata['source']} ({plain[0].score:.3f})"
+        )
+        print(
+            f"    boosted top-1: {boosted[0].chunk.metadata['source']} ({boosted[0].score:.3f})"
+        )
 
 
 REWRITES = [
-    ("哪些费用报销的时候不需要发票?", ["无需发票的费用", "餐补 说明 无需发票"], [["无需发票"]]),
-    ("研发部报销 6 万元, 需要哪几位领导审批? 请说出名字。", ["报销 50000 元以上需要谁审批", "研发部总监是谁", "财务总监是谁"], [["50000元及以上的", "财务总监审批"], ["研发部总监是周明", "财务总监是陈静"]]),
+    (
+        "哪些费用报销的时候不需要发票?",
+        ["无需发票的费用", "餐补 说明 无需发票"],
+        [["无需发票"]],
+    ),
+    (
+        "研发部报销 6 万元, 需要哪几位领导审批? 请说出名字。",
+        ["报销 50000 元以上需要谁审批", "研发部总监是谁", "财务总监是谁"],
+        [["50000元及以上的", "财务总监审批"], ["研发部总监是周明", "财务总监是陈静"]],
+    ),
 ]
 
 
 def e5(k: int = 1):
-    print(f"\n=== e5: manual rewrite / decomposition for retrieval failures (k={k} per query) ===")
+    print(
+        f"\n=== e5: manual rewrite / decomposition for retrieval failures (k={k} per query) ==="
+    )
     store = store_with_size(240)
     for original, rewrites, evidence in REWRITES:
         q = {"evidence": evidence}
         merged = [r.chunk.text for r in store.search(original, k=k)]
-        print(f"  original: {original} -> evidence found: {evidence_rank(q, merged) is not None}")
+        print(
+            f"  original: {original} -> evidence found: {evidence_rank(q, merged) is not None}"
+        )
         for rewrite in rewrites:
             hits = [r.chunk.text for r in store.search(rewrite, k=k)]
             merged += [t for t in hits if t not in merged]
-            print(f"    + {rewrite:<26} -> cumulative evidence found: {evidence_rank(q, merged) is not None}")
+            print(
+                f"    + {rewrite:<26} -> cumulative evidence found: {evidence_rank(q, merged) is not None}"
+            )
 
 
 if __name__ == "__main__":

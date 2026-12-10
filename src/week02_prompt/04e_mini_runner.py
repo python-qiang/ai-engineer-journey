@@ -67,11 +67,16 @@ from framework.consts import LOCAL_WEAK_MODEL, ollama_base_url
 from framework.experiment import Variant, print_report, run_experiment, save
 
 _TASK_DIR = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("task04c", _TASK_DIR / "04c_prompt_json_constraints.py")
+_spec = importlib.util.spec_from_file_location(
+    "task04c", _TASK_DIR / "04c_prompt_json_constraints.py"
+)
 task04c = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(task04c)
 
-DATASET = [{"review": review, "gt": gt, "category": category} for review, gt, category in task04c.DATASET]
+DATASET = [
+    {"review": review, "gt": gt, "category": category}
+    for review, gt, category in task04c.DATASET
+]
 
 SENTIMENT_ONLY_SYSTEM = """你是商品评论情感分析器。对用户给出的评论, 只输出一个 JSON 对象, 结构如下:
 {"sentiment": "正面" | "负面" | "中性"}
@@ -82,7 +87,10 @@ SENTIMENT_ONLY_SYSTEM = """你是商品评论情感分析器。对用户给出�
 
 
 def build_c2s(review):
-    return [{"role": "system", "content": SENTIMENT_ONLY_SYSTEM}, {"role": "user", "content": f"评论：{review}"}]
+    return [
+        {"role": "system", "content": SENTIMENT_ONLY_SYSTEM},
+        {"role": "user", "content": f"评论：{review}"},
+    ]
 
 
 def build_c2s_framed(review):
@@ -98,7 +106,12 @@ def evaluate(content, item):
 
 
 def variant(name, build):
-    return Variant(name, lambda item: build(item["review"]), model=LOCAL_WEAK_MODEL, url=ollama_base_url)
+    return Variant(
+        name,
+        lambda item: build(item["review"]),
+        model=LOCAL_WEAK_MODEL,
+        url=ollama_base_url,
+    )
 
 
 VARIANTS = [
@@ -109,7 +122,9 @@ VARIANTS = [
     variant("C4", task04c.build_c4),
 ]
 
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week02"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week02"
+)
 
 
 if __name__ == "__main__":
@@ -118,7 +133,9 @@ if __name__ == "__main__":
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     out_path = RESULTS_DIR / "04e_mini_runner.md"
-    result = run_experiment(f"04c rerun on {LOCAL_WEAK_MODEL}", DATASET, VARIANTS, evaluate, repeats=3)
+    result = run_experiment(
+        f"04c rerun on {LOCAL_WEAK_MODEL}", DATASET, VARIANTS, evaluate, repeats=3
+    )
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
         print(f"\n\n{'#' * 70}")
         print(f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}")

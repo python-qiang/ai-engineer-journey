@@ -213,4 +213,3 @@ if __name__ == "__main__":
         results = run_config(build_fn)
         print(f"{name}: {score(results)}")
         print(f"  details: {results}")
-

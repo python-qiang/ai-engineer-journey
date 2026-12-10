@@ -100,22 +100,36 @@ def e1():
 
 
 def _e1(model_url):
-    print(f"\n=== e1: exact codes / versions: semantic vs naive keyword overlap ({model_url[0]}) ===")
+    print(
+        f"\n=== e1: exact codes / versions: semantic vs naive keyword overlap ({model_url[0]}) ==="
+    )
     sims = cosine_matrix([q for q, _ in ERROR_QUERIES], ERROR_DOCS, model_url)
-    print(f"{'query':<28}{'semantic top1':>16}{'keyword top1':>15}  (expected doc index)")
+    print(
+        f"{'query':<28}{'semantic top1':>16}{'keyword top1':>15}  (expected doc index)"
+    )
     for (query, expected), row in zip(ERROR_QUERIES, sims):
         sem_rank = list(np.argsort(-row))
         kw_scores = [char_overlap_score(query, d) for d in ERROR_DOCS]
         kw_top = int(np.argmax(kw_scores))
-        sem_mark = "ok" if sem_rank[0] == expected else f"miss(rank {sem_rank.index(expected) + 1})"
+        sem_mark = (
+            "ok"
+            if sem_rank[0] == expected
+            else f"miss(rank {sem_rank.index(expected) + 1})"
+        )
         kw_mark = "ok" if kw_top == expected else "miss"
         print(f"{query:<28}{sem_mark:>16}{kw_mark:>15}  ({expected})")
-        print(f"    semantic top3 scores: {[f'{i}:{row[i]:.3f}' for i in sem_rank[:3]]}")
+        print(
+            f"    semantic top3 scores: {[f'{i}:{row[i]:.3f}' for i in sem_rank[:3]]}"
+        )
 
 
 NEGATION_PAIRS = [
     ("我喜欢用 Python 写代码", "我不喜欢用 Python 写代码", "我很爱用 Python 编程"),
-    ("这个接口需要登录才能访问", "这个接口不需要登录就能访问", "访问该接口前必须先登录"),
+    (
+        "这个接口需要登录才能访问",
+        "这个接口不需要登录就能访问",
+        "访问该接口前必须先登录",
+    ),
     ("员工可以在家办公", "员工不可以在家办公", "公司允许员工远程办公"),
     ("报销需要提供发票", "报销不需要提供发票", "报销时必须附上发票"),
 ]
@@ -149,12 +163,16 @@ def e3():
         for position in ["start", "end"]:
             if repeats == 0 and position == "end":
                 continue
-            doc = KEY_SENTENCE + filler if position == "start" else filler + KEY_SENTENCE
+            doc = (
+                KEY_SENTENCE + filler if position == "start" else filler + KEY_SENTENCE
+            )
             cloud = cosine_matrix([KEY_QUERY], [doc], CLOUD)[0, 0]
             nomic = cosine_matrix([KEY_QUERY], [doc], NOMIC)[0, 0]
             print(f"{len(filler):>12}{position:>10}{cloud:>9.3f}{nomic:>9.3f}")
     baseline = cosine_matrix([KEY_QUERY], [FILLER * 8], CLOUD)[0, 0]
-    print(f"(reference: query vs pure filler without the key sentence, cloud = {baseline:.3f})")
+    print(
+        f"(reference: query vs pure filler without the key sentence, cloud = {baseline:.3f})"
+    )
 
 
 CODENAME_DOCS = [
@@ -173,7 +191,9 @@ def e4():
 
 
 def _e4(model_url):
-    print(f"\n=== e4: internal code names the model has never seen ({model_url[0]}) ===")
+    print(
+        f"\n=== e4: internal code names the model has never seen ({model_url[0]}) ==="
+    )
     sims = cosine_matrix([q for q, _ in CODENAME_QUERIES], CODENAME_DOCS, model_url)
     for (query, expected), row in zip(CODENAME_QUERIES, sims):
         ranked = list(np.argsort(-row))

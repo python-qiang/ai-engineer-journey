@@ -52,24 +52,43 @@ class AgentResult:
 def _call(messages, model, url, tools, print_content):
     calls = []
     start = time.perf_counter()
-    content, usage, _ = stream_chat(messages, model, url, print_content=print_content, tools=tools, tool_calls=calls)
+    content, usage, _ = stream_chat(
+        messages, model, url, print_content=print_content, tools=tools, tool_calls=calls
+    )
     usage = usage or {}
-    return content, calls, usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0, \
-        time.perf_counter() - start
+    return (
+        content,
+        calls,
+        usage.get("prompt_tokens") or 0,
+        usage.get("completion_tokens") or 0,
+        time.perf_counter() - start,
+    )
 
 
-def run_agent(messages: list[dict], registry: ToolRegistry, *, model: str,
-              url: str = beijing_openai_base_http_api_url, max_iterations: int = 5, finalize: bool = False,
-              parallel: bool = True, print_content: bool = False,
-              on_step: Callable[[Step, "AgentResult"], None] | None = None) -> AgentResult:
+def run_agent(
+    messages: list[dict],
+    registry: ToolRegistry,
+    *,
+    model: str,
+    url: str = beijing_openai_base_http_api_url,
+    max_iterations: int = 5,
+    finalize: bool = False,
+    parallel: bool = True,
+    print_content: bool = False,
+    on_step: Callable[[Step, "AgentResult"], None] | None = None,
+) -> AgentResult:
     """messages is copied, not modified. Every model call counts as one iteration (including the final answer)."""
     history = list(messages)
     result = AgentResult("", "max_iterations", history)
     for iteration in range(1, max_iterations + 1):
         problems = check_tool_protocol(history)
         if problems:
-            raise RuntimeError(f"broken tool protocol before iteration {iteration}: {problems}")
-        content, calls, p_tok, c_tok, latency = _call(history, model, url, registry.schemas(), print_content)
+            raise RuntimeError(
+                f"broken tool protocol before iteration {iteration}: {problems}"
+            )
+        content, calls, p_tok, c_tok, latency = _call(
+            history, model, url, registry.schemas(), print_content
+        )
         if not calls:
             history.append({"role": "assistant", "content": content})
             step = Step(iteration, [], [], content, p_tok, c_tok, latency)
@@ -88,7 +107,9 @@ def run_agent(messages: list[dict], registry: ToolRegistry, *, model: str,
 
     if finalize:
         history.append({"role": "user", "content": FINALIZE_PROMPT})
-        content, _, p_tok, c_tok, latency = _call(history, model, url, None, print_content)
+        content, _, p_tok, c_tok, latency = _call(
+            history, model, url, None, print_content
+        )
         history.append({"role": "assistant", "content": content})
         step = Step(max_iterations + 1, [], [], content, p_tok, c_tok, latency)
         result.steps.append(step)
@@ -104,10 +125,16 @@ def print_step(step: Step, result: AgentResult):
     """A ready-made on_step callback: one line per tool call plus the running token total."""
     total = result.prompt_tokens + result.completion_tokens
     if not step.tool_calls:
-        print(f"[step {step.iteration}] answer ({step.latency:.1f}s, total tokens {total})")
+        print(
+            f"[step {step.iteration}] answer ({step.latency:.1f}s, total tokens {total})"
+        )
         return
     for call, res in zip(step.tool_calls, step.results, strict=True):
         status = "ok" if res.ok else res.payload.get("error_type")
-        print(f"[step {step.iteration}] {call['function']['name']}({call['function']['arguments']}) -> {status}")
-    print(f"[step {step.iteration}] model {step.latency:.1f}s, prompt {step.prompt_tokens} + out "
-          f"{step.completion_tokens} tokens, total so far {total}")
+        print(
+            f"[step {step.iteration}] {call['function']['name']}({call['function']['arguments']}) -> {status}"
+        )
+    print(
+        f"[step {step.iteration}] model {step.latency:.1f}s, prompt {step.prompt_tokens} + out "
+        f"{step.completion_tokens} tokens, total so far {total}"
+    )

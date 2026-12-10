@@ -12,7 +12,16 @@ from framework.consts import RAG_MODEL as DEFAULT_MODEL
 from framework.rag import NOT_FOUND, RagAnswer, build_context
 from framework.retrieval import _compact, evidence_rank
 
-REFUSAL_MARKERS = [NOT_FOUND, "没有找到", "未找到", "没有提到", "未提及", "无法回答", "不知道", "没有相关"]
+REFUSAL_MARKERS = [
+    NOT_FOUND,
+    "没有找到",
+    "未找到",
+    "没有提到",
+    "未提及",
+    "无法回答",
+    "不知道",
+    "没有相关",
+]
 
 TRIAD_PROMPT = """你是 RAG 系统的评测员。根据<问题>、<资料>和<回答>, 判断三件事, 只输出 JSON, 不要输出其他内容:
 {{"context_relevance": 0 或 1, "groundedness": 0 或 1, "answer_relevance": 0 或 1, "unsupported_claims": ["回答中资料不支持的说法, 没有就留空"]}}
@@ -42,8 +51,14 @@ def answer_correct(question: dict, answer: str) -> bool:
 
 def judge_triad(result: RagAnswer, model: str = DEFAULT_MODEL) -> dict:
     """LLM-as-judge for the RAG Triad. Returns the three 0/1 scores, or None values if the judge output is unusable."""
-    prompt = TRIAD_PROMPT.format(question=result.question, context=build_context(result.retrieved) or "(无)", answer=result.answer)
-    raw, _, _ = stream_chat([{"role": "user", "content": prompt}], model=model, print_content=False)
+    prompt = TRIAD_PROMPT.format(
+        question=result.question,
+        context=build_context(result.retrieved) or "(无)",
+        answer=result.answer,
+    )
+    raw, _, _ = stream_chat(
+        [{"role": "user", "content": prompt}], model=model, print_content=False
+    )
     match = re.search(r"\{.*\}", raw, re.S)
     try:
         data = json.loads(match.group(0)) if match else {}
@@ -55,7 +70,9 @@ def judge_triad(result: RagAnswer, model: str = DEFAULT_MODEL) -> dict:
     return scores
 
 
-def attribute_failure(question: dict, result: RagAnswer, indexed_texts: list[str]) -> str:
+def attribute_failure(
+    question: dict, result: RagAnswer, indexed_texts: list[str]
+) -> str:
     """Which stage failed first: parsing/chunking -> retrieval -> generation.
 
     - parse_or_chunk: the evidence is not inside any single chunk in the whole index (lost during parsing or cut by chunking)

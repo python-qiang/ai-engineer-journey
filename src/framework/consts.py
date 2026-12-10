@@ -16,7 +16,9 @@ ollama_embedding_url = "http://localhost:11434/v1/embeddings"
 DEFAULT_MODEL = os.environ.get("DEFAULT_MODEL", "auto")
 # Embeddings stay on one fixed model: query and documents must use the same vector space.
 # qwen3-vl-embedding is free (2026-12-08); the week 5-8 numbers in the notes were measured with qwen3.7-text-embedding-flash.
-DEFAULT_EMBEDDING_MODEL = os.environ.get("DEFAULT_EMBEDDING_MODEL", "qwen3-vl-embedding")
+DEFAULT_EMBEDDING_MODEL = os.environ.get(
+    "DEFAULT_EMBEDDING_MODEL", "qwen3-vl-embedding"
+)
 LOCAL_MODEL = os.environ.get("LOCAL_MODEL", "qwen3:4b")
 LOCAL_WEAK_MODEL = os.environ.get("LOCAL_WEAK_MODEL", "qwen2.5:1.5b")
 LOCAL_EMBEDDING_MODEL = os.environ.get("LOCAL_EMBEDDING_MODEL", "embeddinggemma-2:270m")

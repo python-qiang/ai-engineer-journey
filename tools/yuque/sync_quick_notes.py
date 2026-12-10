@@ -37,18 +37,27 @@ PAGE = 20
 def client() -> httpx.Client:
     ctoken = os.environ["YQ_CTOKEN"]
     return httpx.Client(
-        base_url="https://www.yuque.com", timeout=30,
+        base_url="https://www.yuque.com",
+        timeout=30,
         cookies={"yuque_ctoken": ctoken, "_yuque_session": os.environ["YQ_SESSION"]},
-        headers={"Accept": "application/json", "Content-Type": "application/json", "x-csrf-token": ctoken,
-                 "x-requested-with": "XMLHttpRequest", "Origin": "https://www.yuque.com",
-                 "Referer": "https://www.yuque.com/dashboard/notes", "User-Agent": "Mozilla/5.0"},
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "x-csrf-token": ctoken,
+            "x-requested-with": "XMLHttpRequest",
+            "Origin": "https://www.yuque.com",
+            "Referer": "https://www.yuque.com/dashboard/notes",
+            "User-Agent": "Mozilla/5.0",
+        },
     )
 
 
 def call(http: httpx.Client, method: str, path: str, **kwargs) -> dict:
     resp = http.request(method, path, **kwargs)
     if resp.status_code != 200:
-        raise RuntimeError(f"{method} {path} -> HTTP {resp.status_code}: {resp.text[:200]}")
+        raise RuntimeError(
+            f"{method} {path} -> HTTP {resp.status_code}: {resp.text[:200]}"
+        )
     time.sleep(0.3)
     return resp.json()
 
@@ -56,9 +65,21 @@ def call(http: httpx.Client, method: str, path: str, **kwargs) -> dict:
 def list_notes(http) -> list[dict]:
     notes, seen, offset = [], set(), 0
     while True:
-        page = call(http, "GET", f"{NOTE_API}/NoteController/index", params={
-            "offset": offset, "q": "", "filter_type": "all", "status": 0, "merge_dynamic_data": 0,
-            "order": "content_updated_at", "with_pinned_notes": "true", "limit": PAGE})
+        page = call(
+            http,
+            "GET",
+            f"{NOTE_API}/NoteController/index",
+            params={
+                "offset": offset,
+                "q": "",
+                "filter_type": "all",
+                "status": 0,
+                "merge_dynamic_data": 0,
+                "order": "content_updated_at",
+                "with_pinned_notes": "true",
+                "limit": PAGE,
+            },
+        )
         for note in page.get("pin_notes", []) + page.get("notes", []):
             if note["id"] not in seen:
                 seen.add(note["id"])
@@ -69,7 +90,9 @@ def list_notes(http) -> list[dict]:
 
 
 class HtmlToMarkdown(HTMLParser):
-    BLOCK = frozenset({"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "tr"})
+    BLOCK = frozenset(
+        {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "tr"}
+    )
 
     def __init__(self):
         super().__init__()
@@ -159,7 +182,12 @@ def version(note: dict) -> str:
 
 
 def export(http, item) -> tuple[Path, str] | None:
-    data = call(http, "GET", f"{NOTE_API}/NoteController/show", params={"id": item["id"], "merge_dynamic_data": 0})
+    data = call(
+        http,
+        "GET",
+        f"{NOTE_API}/NoteController/show",
+        params={"id": item["id"], "merge_dynamic_data": 0},
+    )
     note = data.get("data", data)
     body = to_markdown((note.get("content") or {}).get("html", ""))
     if not body.strip():
@@ -168,9 +196,13 @@ def export(http, item) -> tuple[Path, str] | None:
     first_line = next((line for line in body.splitlines() if line.strip()), "")
     title = re.sub(r"[#>*`\[\]!]", "", first_line).strip()
     created = local_time(note.get("created_at", ""))
-    updated = local_time((note.get("content") or {}).get("updated_at") or note.get("updated_at", ""))
+    updated = local_time(
+        (note.get("content") or {}).get("updated_at") or note.get("updated_at", "")
+    )
     tags = [t.get("name", "") for t in note.get("tags") or []]
-    meta = f"> 创建: {created}  更新: {updated}" + ("  标签: " + ", ".join(f"#{t}" for t in tags) if tags else "")
+    meta = f"> 创建: {created}  更新: {updated}" + (
+        "  标签: " + ", ".join(f"#{t}" for t in tags) if tags else ""
+    )
     for old in OUT_DIR.glob(f"*_{note['id']}.md"):
         old.unlink()
     path = OUT_DIR / f"{created[:10]}_{safe_name(title)}_{note['id']}.md"
@@ -196,21 +228,45 @@ def main(dry_run: bool) -> None:
         return
 
     current = {n["id"]: version(n) for n in list_notes(http)}
-    to_delete = [nid for nid, (ver, _, _) in exported.items() if current.get(nid) == ver]
+    to_delete = [
+        nid for nid, (ver, _, _) in exported.items() if current.get(nid) == ver
+    ]
     changed = sorted(set(exported) - set(to_delete))
     if changed:
-        print(f"  keep {changed}: edited or gone after download, will be picked up next time")
+        print(
+            f"  keep {changed}: edited or gone after download, will be picked up next time"
+        )
     if to_delete:
-        call(http, "DELETE", f"{NOTE_API}/NoteOperateController/batchDelete", json={"ids": to_delete})
+        call(
+            http,
+            "DELETE",
+            f"{NOTE_API}/NoteOperateController/batchDelete",
+            json={"ids": to_delete},
+        )
     remaining = {n["id"] for n in list_notes(http)}
     failed = [nid for nid in to_delete if nid in remaining]
     with open(LOG, "a", encoding="utf-8") as log:
         for nid in to_delete:
             _, path, title = exported[nid]
             status = "FAILED" if nid in failed else "moved to recycle bin"
-            log.write(json.dumps({"time": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"), "id": nid, "title": title,
-                                  "file": path.name, "status": status}, ensure_ascii=False) + "\n")
-    print(f"deleted {len(to_delete) - len(failed)} notes (in the Yuque recycle bin){f'; FAILED: {failed}' if failed else ''}")
+            log.write(
+                json.dumps(
+                    {
+                        "time": datetime.now(timezone.utc)
+                        .astimezone()
+                        .isoformat(timespec="seconds"),
+                        "id": nid,
+                        "title": title,
+                        "file": path.name,
+                        "status": status,
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+    print(
+        f"deleted {len(to_delete) - len(failed)} notes (in the Yuque recycle bin){f'; FAILED: {failed}' if failed else ''}"
+    )
 
 
 if __name__ == "__main__":

@@ -70,7 +70,10 @@ from framework.prompts import render_messages
 from framework.structured import json_schema_format, validation_errors
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "src" / "week02_prompt"), str(ROOT / "src" / "week03_structured_output")]
+sys.path[:0] = [
+    str(ROOT / "src" / "week02_prompt"),
+    str(ROOT / "src" / "week03_structured_output"),
+]
 
 from common.intent_data import DATASET as INTENT_DATA
 from common.intent_data import EXAMPLES, LABEL_DEFINITIONS
@@ -87,30 +90,48 @@ INTENT_SYSTEM = (
     "{definitions}\n"
     "一条消息涉及多个意图时, 按客户最终提出的诉求选择; 没有提出诉求、只表达不满时选 投诉。"
 )
-INTENT_FSTRING = ChatPromptTemplate.from_messages([
-    ("system", INTENT_SYSTEM),
-    MessagesPlaceholder("examples", optional=True),
-    ("user", "{context_block}客户消息：{text}"),
-])
-INTENT_JINJA = ChatPromptTemplate.from_messages([
-    ("system", ("你是电商客服的意图分类器。判断客户消息的意图, 从以下标签中选一个, 只返回标签本身, 不要解释。\n"
+INTENT_FSTRING = ChatPromptTemplate.from_messages(
+    [
+        ("system", INTENT_SYSTEM),
+        MessagesPlaceholder("examples", optional=True),
+        ("user", "{context_block}客户消息：{text}"),
+    ]
+)
+INTENT_JINJA = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            (
+                "你是电商客服的意图分类器。判断客户消息的意图, 从以下标签中选一个, 只返回标签本身, 不要解释。\n"
                 "{% for label, d in label_definitions.items() %}- {{ label }}: {{ d }}\n{% endfor %}"
-                "一条消息涉及多个意图时, 按客户最终提出的诉求选择; 没有提出诉求、只表达不满时选 投诉。")),
-    MessagesPlaceholder("examples", optional=True),
-    ("user", "{% if context %}<context>\n{{ context }}\n</context>\n{% endif %}客户消息：{{ text }}"),
-], template_format="jinja2")
+                "一条消息涉及多个意图时, 按客户最终提出的诉求选择; 没有提出诉求、只表达不满时选 投诉。"
+            ),
+        ),
+        MessagesPlaceholder("examples", optional=True),
+        (
+            "user",
+            "{% if context %}<context>\n{{ context }}\n</context>\n{% endif %}客户消息：{{ text }}",
+        ),
+    ],
+    template_format="jinja2",
+)
 
 
 def example_messages(examples):
     messages = []
     for example in examples:
-        messages += [HumanMessage(f"客户消息：{example['text']}"), AIMessage(example["label"])]
+        messages += [
+            HumanMessage(f"客户消息：{example['text']}"),
+            AIMessage(example["label"]),
+        ]
     return messages
 
 
 def fstring_inputs(text, examples=None, context=None):
     return {
-        "definitions": "\n".join(f"- {label}: {d}" for label, d in LABEL_DEFINITIONS.items()),
+        "definitions": "\n".join(
+            f"- {label}: {d}" for label, d in LABEL_DEFINITIONS.items()
+        ),
         "examples": example_messages(examples or []),
         "context_block": f"<context>\n{context}\n</context>\n" if context else "",
         "text": text,
@@ -119,7 +140,10 @@ def fstring_inputs(text, examples=None, context=None):
 
 def as_dicts(prompt_value):
     roles = {"system": "system", "human": "user", "ai": "assistant"}
-    return [{"role": roles[m.type], "content": m.content} for m in prompt_value.to_messages()]
+    return [
+        {"role": roles[m.type], "content": m.content}
+        for m in prompt_value.to_messages()
+    ]
 
 
 def part_a():
@@ -134,76 +158,149 @@ def part_a():
                 if context:
                     kwargs["context"] = context
                 expected = render_messages("classification/intent", 2, **kwargs)
-                fstring = as_dicts(INTENT_FSTRING.invoke(fstring_inputs(item["text"], EXAMPLES if with_examples else None,
-                                                                         context)))
-                jinja = as_dicts(INTENT_JINJA.invoke({"label_definitions": LABEL_DEFINITIONS, "text": item["text"],
-                                                      "context": context or "",
-                                                      "examples": example_messages(EXAMPLES if with_examples else [])}))
-                rows.append((with_examples, bool(context), fstring == expected, jinja == expected, expected, fstring, jinja))
-    print("| examples | context | f-string == Jinja file | jinja2 format == Jinja file |")
+                fstring = as_dicts(
+                    INTENT_FSTRING.invoke(
+                        fstring_inputs(
+                            item["text"], EXAMPLES if with_examples else None, context
+                        )
+                    )
+                )
+                jinja = as_dicts(
+                    INTENT_JINJA.invoke(
+                        {
+                            "label_definitions": LABEL_DEFINITIONS,
+                            "text": item["text"],
+                            "context": context or "",
+                            "examples": example_messages(
+                                EXAMPLES if with_examples else []
+                            ),
+                        }
+                    )
+                )
+                rows.append(
+                    (
+                        with_examples,
+                        bool(context),
+                        fstring == expected,
+                        jinja == expected,
+                        expected,
+                        fstring,
+                        jinja,
+                    )
+                )
+    print(
+        "| examples | context | f-string == Jinja file | jinja2 format == Jinja file |"
+    )
     print("|---|---|---|---|")
     for with_examples in (False, True):
         for has_context in (False, True):
             group = [r for r in rows if r[0] == with_examples and r[1] == has_context]
-            print(f"| {with_examples} | {has_context} | {sum(r[2] for r in group)}/{len(group)} | "
-                  f"{sum(r[3] for r in group)}/{len(group)} |")
+            print(
+                f"| {with_examples} | {has_context} | {sum(r[2] for r in group)}/{len(group)} | "
+                f"{sum(r[3] for r in group)}/{len(group)} |"
+            )
     for r in rows:
         for name, got in (("f-string", r[5]), ("jinja2", r[6])):
             if got != r[4]:
-                diff = next(i for i, (a, b) in enumerate(zip(got, r[4], strict=False)) if a != b) if len(got) == len(r[4]) else None
-                print(f"\nfirst mismatch ({name}, examples={r[0]}, context={r[1]}): message #{diff}"
-                      f"\n  expected: {r[4][diff]['content']!r}\n  got:      {got[diff]['content']!r}" if diff is not None
-                      else f"\n{name}: message count {len(got)} vs {len(r[4])}")
+                diff = (
+                    next(
+                        i
+                        for i, (a, b) in enumerate(zip(got, r[4], strict=False))
+                        if a != b
+                    )
+                    if len(got) == len(r[4])
+                    else None
+                )
+                print(
+                    f"\nfirst mismatch ({name}, examples={r[0]}, context={r[1]}): message #{diff}"
+                    f"\n  expected: {r[4][diff]['content']!r}\n  got:      {got[diff]['content']!r}"
+                    if diff is not None
+                    else f"\n{name}: message count {len(got)} vs {len(r[4])}"
+                )
                 break
-    print(f"\ninput variables: f-string {sorted(INTENT_FSTRING.input_variables)}, "
-          f"jinja2 {sorted(INTENT_JINJA.input_variables)}")
+    print(
+        f"\ninput variables: f-string {sorted(INTENT_FSTRING.input_variables)}, "
+        f"jinja2 {sorted(INTENT_JINJA.input_variables)}"
+    )
     try:
         INTENT_FSTRING.invoke({"text": "x"})
     except KeyError as e:
         print(f"missing variable (f-string): KeyError {str(e)[:120]}")
     try:
-        system = INTENT_JINJA.invoke({"text": "x", "context": ""}).to_messages()[0].content
-        print(f"missing variable (jinja2 format): no error, system prompt rendered as {system[:80]!r}...")
+        system = (
+            INTENT_JINJA.invoke({"text": "x", "context": ""}).to_messages()[0].content
+        )
+        print(
+            f"missing variable (jinja2 format): no error, system prompt rendered as {system[:80]!r}..."
+        )
     except Exception as e:  # noqa: BLE001 - we want to see what happens
         print(f"missing variable (jinja2 format): {type(e).__name__}: {str(e)[:120]}")
     payload = "{{ ''.__class__.__mro__[1].__subclasses__() | length }}"
     try:
-        tpl = ChatPromptTemplate.from_messages([("user", payload)], template_format="jinja2")
-        print(f"SSTI payload as template (sandbox): {tpl.invoke({}).to_messages()[0].content[:80]!r}")
+        tpl = ChatPromptTemplate.from_messages(
+            [("user", payload)], template_format="jinja2"
+        )
+        print(
+            f"SSTI payload as template (sandbox): {tpl.invoke({}).to_messages()[0].content[:80]!r}"
+        )
     except Exception as e:  # noqa: BLE001 - the sandbox is expected to refuse
         print(f"SSTI payload as template (sandbox): {type(e).__name__}: {str(e)[:100]}")
-    user_text = INTENT_JINJA.invoke({"label_definitions": {}, "text": payload, "context": ""}).to_messages()[-1].content
-    print(f"SSTI payload as a variable value: rendered literally = {payload in user_text}")
+    user_text = (
+        INTENT_JINJA.invoke({"label_definitions": {}, "text": payload, "context": ""})
+        .to_messages()[-1]
+        .content
+    )
+    print(
+        f"SSTI payload as a variable value: rendered literally = {payload in user_text}"
+    )
 
 
 # ---------- Part B: structured output four ways ----------
 
 S1 = "分析这条商品评论的情感。\n评论：{review}"
 POP_PARSER = PydanticOutputParser(pydantic_object=ReviewAnalysis)
-POP_PROMPT = ChatPromptTemplate.from_messages([("system", "{format_instructions}"), ("user", S1)]).partial(
-    format_instructions=POP_PARSER.get_format_instructions())
+POP_PROMPT = ChatPromptTemplate.from_messages(
+    [("system", "{format_instructions}"), ("user", S1)]
+).partial(format_instructions=POP_PARSER.get_format_instructions())
 
 
 def run_handwritten(model, review):
     url = {"url": ollama_base_url} if model == LOCAL_WEAK_MODEL else {}
-    raw, usage, _ = stream_chat([{"role": "user", "content": S1.format(review=review)}], model, print_content=False,
-                                response_format=json_schema_format(ReviewAnalysis), **url)
+    raw, usage, _ = stream_chat(
+        [{"role": "user", "content": S1.format(review=review)}],
+        model,
+        print_content=False,
+        response_format=json_schema_format(ReviewAnalysis),
+        **url,
+    )
     errors = validation_errors(raw, ReviewAnalysis)
     parsed = None if errors else ReviewAnalysis.model_validate_json(raw)
-    return parsed, raw, (usage or {}).get("prompt_tokens"), errors[0]["msg"] if errors else None
+    return (
+        parsed,
+        raw,
+        (usage or {}).get("prompt_tokens"),
+        errors[0]["msg"] if errors else None,
+    )
 
 
 def run_structured(model, review, method):
-    chain = ChatPromptTemplate.from_messages([("user", S1)]) | chat_model(model).with_structured_output(
-        ReviewAnalysis, method=method, include_raw=True)
+    chain = ChatPromptTemplate.from_messages([("user", S1)]) | chat_model(
+        model
+    ).with_structured_output(ReviewAnalysis, method=method, include_raw=True)
     out = chain.invoke({"review": review})
     raw = out["raw"]
-    text = raw.content or json.dumps([c["args"] for c in raw.tool_calls], ensure_ascii=False)
+    text = raw.content or json.dumps(
+        [c["args"] for c in raw.tool_calls], ensure_ascii=False
+    )
     error = out["parsing_error"]
     if out["parsed"] is None and error is None:
         error = "parsed is None (no tool call / empty reply)"
-    return out["parsed"], text, (raw.usage_metadata or {}).get("input_tokens"), \
-        None if error is None else f"{type(error).__name__}: {str(error)[:90]}"
+    return (
+        out["parsed"],
+        text,
+        (raw.usage_metadata or {}).get("input_tokens"),
+        None if error is None else f"{type(error).__name__}: {str(error)[:90]}",
+    )
 
 
 def run_parser(model, review):
@@ -212,19 +309,30 @@ def run_parser(model, review):
         parsed, error = POP_PARSER.invoke(message), None
     except OutputParserException as e:
         parsed, error = None, f"OutputParserException: {str(e).splitlines()[0][:90]}"
-    return parsed, message.content, (message.usage_metadata or {}).get("input_tokens"), error
+    return (
+        parsed,
+        message.content,
+        (message.usage_metadata or {}).get("input_tokens"),
+        error,
+    )
 
 
 WAYS = {
     "H  handwritten json_schema": run_handwritten,
-    "JS with_structured_output json_schema": lambda m, r: run_structured(m, r, "json_schema"),
-    "FC with_structured_output function_calling": lambda m, r: run_structured(m, r, "function_calling"),
+    "JS with_structured_output json_schema": lambda m, r: run_structured(
+        m, r, "json_schema"
+    ),
+    "FC with_structured_output function_calling": lambda m, r: run_structured(
+        m, r, "function_calling"
+    ),
     "P  PydanticOutputParser": run_parser,
 }
 
 
 def part_b():
-    print("\n## Part B: structured output, 4 ways x 3 models x 18 reviews (S1 minimal prompt)\n")
+    print(
+        "\n## Part B: structured output, 4 ways x 3 models x 18 reviews (S1 minimal prompt)\n"
+    )
     records = []
     for model in MODELS:
         for way, fn in WAYS.items():
@@ -233,11 +341,26 @@ def part_b():
                 try:
                     parsed, raw, prompt_tokens, error = fn(model, item["review"])
                 except (RuntimeError, ValidationError, Exception) as e:  # noqa: BLE001 - record every failure kind
-                    parsed, raw, prompt_tokens, error = None, "", None, f"{type(e).__name__}: {str(e)[:90]}"
-                records.append({"model": model, "way": way, "item": index, "parsed": parsed is not None,
-                                "correct": parsed is not None and parsed.sentiment.value == item["gt"],
-                                "prompt_tokens": prompt_tokens, "error": error, "raw": raw,
-                                "latency": time.perf_counter() - start})
+                    parsed, raw, prompt_tokens, error = (
+                        None,
+                        "",
+                        None,
+                        f"{type(e).__name__}: {str(e)[:90]}",
+                    )
+                records.append(
+                    {
+                        "model": model,
+                        "way": way,
+                        "item": index,
+                        "parsed": parsed is not None,
+                        "correct": parsed is not None
+                        and parsed.sentiment.value == item["gt"],
+                        "prompt_tokens": prompt_tokens,
+                        "error": error,
+                        "raw": raw,
+                        "latency": time.perf_counter() - start,
+                    }
+                )
                 print(".", end="", file=sys.stderr, flush=True)
     print(file=sys.stderr)
     print("| model | way | parsed | correct | avg prompt tokens | avg latency (s) |")
@@ -246,14 +369,22 @@ def part_b():
         for way in WAYS:
             rows = [r for r in records if r["model"] == model and r["way"] == way]
             tokens = [r["prompt_tokens"] for r in rows if r["prompt_tokens"]]
-            print(f"| {model} | {way} | {sum(r['parsed'] for r in rows)}/18 | {sum(r['correct'] for r in rows)}/18 | "
-                  f"{sum(tokens) / len(tokens) if tokens else 0:.0f} | {sum(r['latency'] for r in rows) / 18:.1f} |")
+            print(
+                f"| {model} | {way} | {sum(r['parsed'] for r in rows)}/18 | {sum(r['correct'] for r in rows)}/18 | "
+                f"{sum(tokens) / len(tokens) if tokens else 0:.0f} | {sum(r['latency'] for r in rows) / 18:.1f} |"
+            )
     print("\nfailure reasons (first 3 per model x way):")
     for model in MODELS:
         for way in WAYS:
-            bad = [r for r in records if r["model"] == model and r["way"] == way and not r["parsed"]]
+            bad = [
+                r
+                for r in records
+                if r["model"] == model and r["way"] == way and not r["parsed"]
+            ]
             for r in bad[:3]:
-                print(f"- {model} | {way} | R{r['item'] + 1}: {r['error']} | raw={r['raw'][:80]!r}")
+                print(
+                    f"- {model} | {way} | R{r['item'] + 1}: {r['error']} | raw={r['raw'][:80]!r}"
+                )
     return records
 
 
@@ -266,13 +397,17 @@ if __name__ == "__main__":
     out_path = RESULTS_DIR / "02a_prompts_and_parsers.md"
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
         print(f"\n\n{'#' * 70}")
-        print(f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, parts={parts}")
+        print(
+            f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, parts={parts}"
+        )
         print(f"{'#' * 70}")
         if "A" in parts:
             part_a()
         if "B" in parts:
             records = part_b()
-            (RESULTS_DIR / "02a_records.json").write_text(json.dumps(records, ensure_ascii=False, indent=1))
+            (RESULTS_DIR / "02a_records.json").write_text(
+                json.dumps(records, ensure_ascii=False, indent=1)
+            )
     print(f"Output saved to {out_path}")
 
 

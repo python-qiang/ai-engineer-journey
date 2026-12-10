@@ -72,7 +72,9 @@ from langchain_core.runnables.history import RunnableWithMessageHistory
 from framework.lc import chat_model
 from framework.tokens import count_message_tokens
 
-RESULTS_DIR = Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week09"
+RESULTS_DIR = (
+    Path(__file__).resolve().parents[2] / "devenv_temp" / "test_results" / "week09"
+)
 MODEL = "qwen4-35b-a3b"
 SYSTEM = "你是一个友好的生活助手, 回答简洁, 不超过三句话。"
 FACTS = "我叫小明, 这次旅行预算 3000 元, 我对花生过敏。"
@@ -88,7 +90,9 @@ SCRIPT = [
 ]
 CHECKS = {"name": r"小明", "budget": r"3000|三千", "allergy": r"花生"}
 
-PROMPT = ChatPromptTemplate.from_messages([("system", "{system}"), MessagesPlaceholder("history"), ("user", "{input}")])
+PROMPT = ChatPromptTemplate.from_messages(
+    [("system", "{system}"), MessagesPlaceholder("history"), ("user", "{input}")]
+)
 
 
 def to_dicts(messages):
@@ -105,11 +109,19 @@ def strategy_full(history):
 
 
 def strategy_last_rounds(history):
-    return SYSTEM, trim_messages(history, max_tokens=4, token_counter=len, strategy="last", start_on="human")
+    return SYSTEM, trim_messages(
+        history, max_tokens=4, token_counter=len, strategy="last", start_on="human"
+    )
 
 
 def strategy_token_budget(history):
-    return SYSTEM, trim_messages(history, max_tokens=200, token_counter=real_tokens, strategy="last", start_on="human")
+    return SYSTEM, trim_messages(
+        history,
+        max_tokens=200,
+        token_counter=real_tokens,
+        strategy="last",
+        start_on="human",
+    )
 
 
 def strategy_facts_in_system(history):
@@ -129,7 +141,9 @@ def run_script(strategy, model):
     history, prompt_tokens, sent_sizes = [], [], []
     for turn in SCRIPT:
         system, kept = strategy(history)
-        reply = (PROMPT | model).invoke({"system": system, "history": kept, "input": turn})
+        reply = (PROMPT | model).invoke(
+            {"system": system, "history": kept, "input": turn}
+        )
         prompt_tokens.append((reply.usage_metadata or {}).get("input_tokens", 0))
         sent_sizes.append(len(kept))
         history += [HumanMessage(turn), AIMessage(reply.content)]
@@ -138,7 +152,9 @@ def run_script(strategy, model):
 
 def part_a(model):
     print(f"\n## Part A: 8 scripted turns, 4 history strategies ({MODEL})\n")
-    print("| strategy | facts recalled at turn 8 | history msgs sent per turn | turn-8 prompt tokens | 8-turn prompt total |")
+    print(
+        "| strategy | facts recalled at turn 8 | history msgs sent per turn | turn-8 prompt tokens | 8-turn prompt total |"
+    )
     print("|---|---|---|---|---|")
     answers = {}
     for name, strategy in STRATEGIES.items():
@@ -146,7 +162,9 @@ def part_a(model):
         final = history[-1].content
         recalled = [k for k, pattern in CHECKS.items() if re.search(pattern, final)]
         answers[name] = final
-        print(f"| {name} | {len(recalled)}/3 {recalled} | {sizes} | {tokens[-1]} | {sum(tokens)} |")
+        print(
+            f"| {name} | {len(recalled)}/3 {recalled} | {sizes} | {tokens[-1]} | {sum(tokens)} |"
+        )
         print(".", end="", file=sys.stderr, flush=True)
     print(file=sys.stderr)
     print("\nturn-8 answers:")
@@ -168,23 +186,41 @@ def part_b(model):
     print(f"- count_tokens_approximately: {approx}  ({approx / api:.0%} of API)")
     print(f"- framework.tokens (week 1 tokenizer): {ours}  ({ours / api:.0%} of API)")
     print(f"- API usage input_tokens: {api}")
-    cut = trim_messages(history, max_tokens=200, token_counter=count_tokens_approximately, strategy="last",
-                        start_on="human")
-    print(f"- trim to 200 with the approximate counter keeps {len(cut)} messages = {real_tokens(cut)} real tokens")
+    cut = trim_messages(
+        history,
+        max_tokens=200,
+        token_counter=count_tokens_approximately,
+        strategy="last",
+        start_on="human",
+    )
+    print(
+        f"- trim to 200 with the approximate counter keeps {len(cut)} messages = {real_tokens(cut)} real tokens"
+    )
 
 
 def part_c(model, path):
     print("\n## Part C: persist and resume\n")
     history = []
     for turn in SCRIPT[:2]:
-        reply = (PROMPT | model).invoke({"system": SYSTEM, "history": history, "input": turn})
+        reply = (PROMPT | model).invoke(
+            {"system": SYSTEM, "history": history, "input": turn}
+        )
         history += [HumanMessage(turn), AIMessage(reply.content)]
-    path.write_text(json.dumps(messages_to_dict(history), ensure_ascii=False, indent=1), encoding="utf-8")
+    path.write_text(
+        json.dumps(messages_to_dict(history), ensure_ascii=False, indent=1),
+        encoding="utf-8",
+    )
     loaded = messages_from_dict(json.loads(path.read_text(encoding="utf-8")))
-    same = [(m.type, m.content) for m in loaded] == [(m.type, m.content) for m in history]
+    same = [(m.type, m.content) for m in loaded] == [
+        (m.type, m.content) for m in history
+    ]
     print(f"- saved {len(history)} messages to {path.name}, reloaded identical: {same}")
-    print(f"- one stored message: {json.dumps(messages_to_dict(history[:1]), ensure_ascii=False)[:160]}")
-    reply = (PROMPT | model).invoke({"system": SYSTEM, "history": loaded, "input": "我刚才说我叫什么?"})
+    print(
+        f"- one stored message: {json.dumps(messages_to_dict(history[:1]), ensure_ascii=False)[:160]}"
+    )
+    reply = (PROMPT | model).invoke(
+        {"system": SYSTEM, "history": loaded, "input": "我刚才说我叫什么?"}
+    )
     print(f"- resumed answer: {reply.content!r}")
     path.unlink()
 
@@ -192,26 +228,44 @@ def part_c(model, path):
 def part_d(model):
     print("\n## Part D: RunnableWithMessageHistory (deprecated)\n")
     store = {}
-    chain = ChatPromptTemplate.from_messages([("system", SYSTEM), MessagesPlaceholder("history"), ("user", "{input}")]) | model
+    chain = (
+        ChatPromptTemplate.from_messages(
+            [("system", SYSTEM), MessagesPlaceholder("history"), ("user", "{input}")]
+        )
+        | model
+    )
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         with_history = RunnableWithMessageHistory(
-            chain, lambda session_id: store.setdefault(session_id, InMemoryChatMessageHistory()),
-            input_messages_key="input", history_messages_key="history")
+            chain,
+            lambda session_id: store.setdefault(
+                session_id, InMemoryChatMessageHistory()
+            ),
+            input_messages_key="input",
+            history_messages_key="history",
+        )
     for w in caught:
         print(f"- warning {w.category.__name__}: {str(w.message)[:160]}")
     config = {"configurable": {"session_id": "demo"}}
     with_history.invoke({"input": FACTS}, config=config)
     reply = with_history.invoke({"input": "我对什么过敏?"}, config=config)
-    print(f"- second turn answer: {reply.content!r}; stored messages: {len(store['demo'].messages)}")
+    print(
+        f"- second turn answer: {reply.content!r}; stored messages: {len(store['demo'].messages)}"
+    )
 
 
 def part_e():
-    print("\n## Part E: SummarizationMiddleware defaults (read from the installed source)\n")
+    print(
+        "\n## Part E: SummarizationMiddleware defaults (read from the installed source)\n"
+    )
     print(f"- default keep: messages={summarization._DEFAULT_MESSAGES_TO_KEEP}")
-    sections = re.findall(r"^## (.+)$", summarization.DEFAULT_SUMMARY_PROMPT, re.MULTILINE)
+    sections = re.findall(
+        r"^## (.+)$", summarization.DEFAULT_SUMMARY_PROMPT, re.MULTILINE
+    )
     print(f"- summary prompt sections: {sections}")
-    print(f"- summary is inserted as: {summarization.SummarizationMiddleware._build_new_messages('S')[0]!r}")
+    print(
+        f"- summary is inserted as: {summarization.SummarizationMiddleware._build_new_messages('S')[0]!r}"
+    )
 
 
 if __name__ == "__main__":

@@ -70,8 +70,20 @@ def stream_chat(
         for candidate in free_models("text"):
             try:
                 return stream_chat(
-                    messages, candidate, url, max_tokens, enable_thinking, show_thinking, print_content, timing,
-                    response_format, tools, tool_choice, parallel_tool_calls, tool_calls, extra_body,
+                    messages,
+                    candidate,
+                    url,
+                    max_tokens,
+                    enable_thinking,
+                    show_thinking,
+                    print_content,
+                    timing,
+                    response_format,
+                    tools,
+                    tool_choice,
+                    parallel_tool_calls,
+                    tool_calls,
+                    extra_body,
                 )
             except RuntimeError as e:
                 if not str(e).startswith(("HTTP 403", "HTTP 400")):
@@ -121,7 +133,9 @@ def stream_chat(
     usage_info = None
     finish_reason = None
 
-    logger.debug("stream_chat: model=%s, messages=%d, url=%s", model, len(messages), url[:40])
+    logger.debug(
+        "stream_chat: model=%s, messages=%d, url=%s", model, len(messages), url[:40]
+    )
 
     start_time = time.perf_counter()
     with httpx.stream(
@@ -162,8 +176,14 @@ def stream_chat(
             choice = choices[0]
             delta = choice.get("delta", {})
 
-            if timing is not None and "ttft" not in timing and (
-                delta.get("reasoning_content") or delta.get("reasoning") or delta.get("content")
+            if (
+                timing is not None
+                and "ttft" not in timing
+                and (
+                    delta.get("reasoning_content")
+                    or delta.get("reasoning")
+                    or delta.get("content")
+                )
             ):
                 timing["ttft"] = time.perf_counter() - start_time
 
@@ -192,7 +212,12 @@ def stream_chat(
             # Cloud models send id/name in the first fragment and only argument pieces afterwards, so merge by index.
             for fragment in delta.get("tool_calls") or []:
                 call = partial_calls.setdefault(
-                    fragment.get("index", 0), {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+                    fragment.get("index", 0),
+                    {
+                        "id": "",
+                        "type": "function",
+                        "function": {"name": "", "arguments": ""},
+                    },
                 )
                 if fragment.get("id"):
                     call["id"] = fragment["id"]

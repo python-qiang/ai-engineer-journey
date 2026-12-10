@@ -97,24 +97,60 @@ class StoreRetriever(BaseRetriever):
     def _get_relevant_documents(self, query, *, run_manager=None):
         results = self.store.search(query, k=self.k * 2 if self.dedup else self.k)
         results = (dedup_results(results) if self.dedup else results)[: self.k]
-        return [Document(page_content=r.chunk.text, id=r.chunk.id, metadata={**r.chunk.metadata, "score": r.score})
-                for r in results]
+        return [
+            Document(
+                page_content=r.chunk.text,
+                id=r.chunk.id,
+                metadata={**r.chunk.metadata, "score": r.score},
+            )
+            for r in results
+        ]
 
 
 def to_results(docs):
-    return [SearchResult(d.metadata["score"], Chunk(d.id, d.page_content,
-                                                    {k: v for k, v in d.metadata.items() if k != "score"}))
-            for d in docs]
+    return [
+        SearchResult(
+            d.metadata["score"],
+            Chunk(
+                d.id,
+                d.page_content,
+                {k: v for k, v in d.metadata.items() if k != "score"},
+            ),
+        )
+        for d in docs
+    ]
 
 
 def build_lcel_rag(retriever, model=MODEL):
     """{"question"} -> {"question", "docs", "message", "answer"}; no docs -> NOT_FOUND without calling the model."""
     prompt = ChatPromptTemplate.from_messages([("user", PROMPTS["strict"])])
-    generate = (RunnableLambda(lambda x: {"context": build_context(to_results(x["docs"])), "question": x["question"]})
-                | prompt | chat_model(model))
-    return (RunnablePassthrough.assign(docs=RunnableLambda(lambda x: x["question"]) | retriever)
-            .assign(message=RunnableBranch((lambda x: not x["docs"], RunnableLambda(lambda _: None)), generate))
-            .assign(answer=lambda x: NOT_FOUND if x["message"] is None else StrOutputParser().invoke(x["message"])))
+    generate = (
+        RunnableLambda(
+            lambda x: {
+                "context": build_context(to_results(x["docs"])),
+                "question": x["question"],
+            }
+        )
+        | prompt
+        | chat_model(model)
+    )
+    return (
+        RunnablePassthrough.assign(
+            docs=RunnableLambda(lambda x: x["question"]) | retriever
+        )
+        .assign(
+            message=RunnableBranch(
+                (lambda x: not x["docs"], RunnableLambda(lambda _: None)), generate
+            )
+        )
+        .assign(
+            answer=lambda x: (
+                NOT_FOUND
+                if x["message"] is None
+                else StrOutputParser().invoke(x["message"])
+            )
+        )
+    )
 
 
 def get_store():
@@ -129,33 +165,57 @@ def questions():
 
 
 def part_a(store):
-    print(f"\n## Part A: hand-written rag_query vs LCEL chain on 36 questions ({MODEL}, k={K})\n")
+    print(
+        f"\n## Part A: hand-written rag_query vs LCEL chain on 36 questions ({MODEL}, k={K})\n"
+    )
     chain = build_lcel_rag(StoreRetriever(store=store))
     rows = []
     for q in questions():
         hand = rag_query(q["question"], store, k=K, model=MODEL)
         lcel = chain.invoke({"question": q["question"]})
-        usage = (lcel["message"].usage_metadata or {}) if lcel["message"] is not None else {}
-        rows.append({
-            "id": q["id"], "same_chunks": [r.chunk.id for r in hand.retrieved] == [d.id for d in lcel["docs"]],
-            "hand_prompt": (hand.usage or {}).get("prompt_tokens"), "lcel_prompt": usage.get("input_tokens"),
-            "hand_ok": answer_correct(q, hand.answer), "lcel_ok": answer_correct(q, lcel["answer"]),
-            "hand": hand.answer, "lcel": lcel["answer"],
-        })
+        usage = (
+            (lcel["message"].usage_metadata or {})
+            if lcel["message"] is not None
+            else {}
+        )
+        rows.append(
+            {
+                "id": q["id"],
+                "same_chunks": [r.chunk.id for r in hand.retrieved]
+                == [d.id for d in lcel["docs"]],
+                "hand_prompt": (hand.usage or {}).get("prompt_tokens"),
+                "lcel_prompt": usage.get("input_tokens"),
+                "hand_ok": answer_correct(q, hand.answer),
+                "lcel_ok": answer_correct(q, lcel["answer"]),
+                "hand": hand.answer,
+                "lcel": lcel["answer"],
+            }
+        )
         print(".", end="", file=sys.stderr, flush=True)
     print(file=sys.stderr)
     n = len(rows)
     print("| metric | result |")
     print("|---|---|")
-    print(f"| same retrieved chunk ids (in order) | {sum(r['same_chunks'] for r in rows)}/{n} |")
-    print(f"| same prompt tokens | {sum(r['hand_prompt'] == r['lcel_prompt'] for r in rows)}/{n} |")
+    print(
+        f"| same retrieved chunk ids (in order) | {sum(r['same_chunks'] for r in rows)}/{n} |"
+    )
+    print(
+        f"| same prompt tokens | {sum(r['hand_prompt'] == r['lcel_prompt'] for r in rows)}/{n} |"
+    )
     print(f"| answer_correct, hand-written | {sum(r['hand_ok'] for r in rows)}/{n} |")
     print(f"| answer_correct, LCEL | {sum(r['lcel_ok'] for r in rows)}/{n} |")
     print("\nrows where anything differs:")
     for r in rows:
-        if not (r["same_chunks"] and r["hand_prompt"] == r["lcel_prompt"] and r["hand_ok"] == r["lcel_ok"] and r["hand_ok"]):
-            print(f"- {r['id']}: chunks_same={r['same_chunks']} prompt {r['hand_prompt']} vs {r['lcel_prompt']} "
-                  f"ok {r['hand_ok']} vs {r['lcel_ok']}\n  hand: {r['hand'][:110]!r}\n  lcel: {r['lcel'][:110]!r}")
+        if not (
+            r["same_chunks"]
+            and r["hand_prompt"] == r["lcel_prompt"]
+            and r["hand_ok"] == r["lcel_ok"]
+            and r["hand_ok"]
+        ):
+            print(
+                f"- {r['id']}: chunks_same={r['same_chunks']} prompt {r['hand_prompt']} vs {r['lcel_prompt']} "
+                f"ok {r['hand_ok']} vs {r['lcel_ok']}\n  hand: {r['hand'][:110]!r}\n  lcel: {r['lcel'][:110]!r}"
+            )
     return rows
 
 
@@ -174,10 +234,15 @@ class FrameworkEmbeddings(Embeddings):
 
 def part_b(store):
     print("\n## Part B: langchain_chroma.Chroma on the same collection\n")
-    lc_store = Chroma(collection_name=store.collection.name, client=store.client,
-                      embedding_function=FrameworkEmbeddings(store.model))
-    print(f"collection {store.collection.name!r}: {lc_store._collection.count()} chunks, "
-          f"metadata {store.collection.metadata}")
+    lc_store = Chroma(
+        collection_name=store.collection.name,
+        client=store.client,
+        embedding_function=FrameworkEmbeddings(store.model),
+    )
+    print(
+        f"collection {store.collection.name!r}: {lc_store._collection.count()} chunks, "
+        f"metadata {store.collection.metadata}"
+    )
     same = 0
     qs = questions()[:10]
     for q in qs:
@@ -187,28 +252,46 @@ def part_b(store):
     print(f"top-{K} ids identical (no dedup on either side): {same}/{len(qs)}")
     ours = store.search(qs[0]["question"], k=3)
     theirs = lc_store.similarity_search_with_score(qs[0]["question"], k=3)
-    print(f"scores for {qs[0]['question']!r}: ChromaVectorStore similarity {[round(r.score, 3) for r in ours]}, "
-          f"Chroma.similarity_search_with_score {[round(s, 3) for _, s in theirs]}")
+    print(
+        f"scores for {qs[0]['question']!r}: ChromaVectorStore similarity {[round(r.score, 3) for r in ours]}, "
+        f"Chroma.similarity_search_with_score {[round(s, 3) for _, s in theirs]}"
+    )
     relevance = lc_store.similarity_search_with_relevance_scores(qs[0]["question"], k=3)
-    print(f"similarity_search_with_relevance_scores {[round(s, 3) for _, s in relevance]}")
+    print(
+        f"similarity_search_with_relevance_scores {[round(s, 3) for _, s in relevance]}"
+    )
     retriever = lc_store.as_retriever(search_kwargs={"k": 3, "filter": {"year": 2024}})
-    print(f"as_retriever with filter year=2024 -> {[d.metadata.get('source') for d in retriever.invoke('住宿标准')]}")
+    print(
+        f"as_retriever with filter year=2024 -> {[d.metadata.get('source') for d in retriever.invoke('住宿标准')]}"
+    )
     try:
-        Chroma(collection_name=store.collection.name, client=store.client,
-               embedding_function=FrameworkEmbeddings(LOCAL_EMBEDDING_MODEL, ollama_embedding_url)
-               ).similarity_search("住宿标准", k=1)
-        print(f"wrong embedding model ({LOCAL_EMBEDDING_MODEL}): no error raised by langchain_chroma")
+        Chroma(
+            collection_name=store.collection.name,
+            client=store.client,
+            embedding_function=FrameworkEmbeddings(
+                LOCAL_EMBEDDING_MODEL, ollama_embedding_url
+            ),
+        ).similarity_search("住宿标准", k=1)
+        print(
+            f"wrong embedding model ({LOCAL_EMBEDDING_MODEL}): no error raised by langchain_chroma"
+        )
     except Exception as e:  # noqa: BLE001 - we want to see what happens
-        print(f"wrong embedding model ({LOCAL_EMBEDDING_MODEL}): {type(e).__name__}: {str(e)[:120]}")
+        print(
+            f"wrong embedding model ({LOCAL_EMBEDDING_MODEL}): {type(e).__name__}: {str(e)[:120]}"
+        )
 
 
 class TraceHandler(BaseCallbackHandler):
     def on_retriever_end(self, documents, **kwargs):
-        print(f"  [retriever] {len(documents)} docs: "
-              f"{[(d.metadata.get('source'), round(d.metadata.get('score', 0), 2)) for d in documents]}")
+        print(
+            f"  [retriever] {len(documents)} docs: "
+            f"{[(d.metadata.get('source'), round(d.metadata.get('score', 0), 2)) for d in documents]}"
+        )
 
     def on_chat_model_start(self, serialized, messages, **kwargs):
-        print(f"  [model start] {sum(len(m.content) for m in messages[0])} chars of prompt")
+        print(
+            f"  [model start] {sum(len(m.content) for m in messages[0])} chars of prompt"
+        )
 
     def on_llm_end(self, response, **kwargs):
         message = response.generations[0][0].message
@@ -220,16 +303,27 @@ def part_c(store):
     chain = build_lcel_rag(StoreRetriever(store=store))
     for question in ("出差去上海, 住宿每晚最多能报多少钱?", "公司年会在哪里举办?"):
         print(f"question: {question}")
-        out = chain.invoke({"question": question}, config={"callbacks": [TraceHandler()]})
+        out = chain.invoke(
+            {"question": question}, config={"callbacks": [TraceHandler()]}
+        )
         print(f"  answer: {out['answer'][:80]!r}")
 
 
 def part_d():
     print("\n## Part D: lines of code\n")
-    hand = sum(len(inspect.getsource(f).splitlines()) for f in (rag_query, build_context))
-    lcel = sum(len(inspect.getsource(o).splitlines()) for o in (StoreRetriever, to_results, build_lcel_rag))
-    print(f"- hand-written rag_query + build_context: {hand} lines (plus stream_chat in framework/chat.py)")
-    print(f"- LCEL: StoreRetriever + to_results + build_lcel_rag: {lcel} lines (and it reuses build_context)")
+    hand = sum(
+        len(inspect.getsource(f).splitlines()) for f in (rag_query, build_context)
+    )
+    lcel = sum(
+        len(inspect.getsource(o).splitlines())
+        for o in (StoreRetriever, to_results, build_lcel_rag)
+    )
+    print(
+        f"- hand-written rag_query + build_context: {hand} lines (plus stream_chat in framework/chat.py)"
+    )
+    print(
+        f"- LCEL: StoreRetriever + to_results + build_lcel_rag: {lcel} lines (and it reuses build_context)"
+    )
 
 
 if __name__ == "__main__":
@@ -242,12 +336,16 @@ if __name__ == "__main__":
     store = get_store()
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
         print(f"\n\n{'#' * 70}")
-        print(f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, parts={parts}, "
-              f"embedding={store.model}, {store.count()} chunks")
+        print(
+            f"# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}, parts={parts}, "
+            f"embedding={store.model}, {store.count()} chunks"
+        )
         print(f"{'#' * 70}")
         if "A" in parts:
             rows = part_a(store)
-            (RESULTS_DIR / "03a_records.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
+            (RESULTS_DIR / "03a_records.json").write_text(
+                json.dumps(rows, ensure_ascii=False, indent=1)
+            )
         if "B" in parts:
             part_b(store)
         if "C" in parts:

@@ -68,8 +68,17 @@ WEATHER_SCHEMA = {
     "properties": {
         "city": {"type": "string", "description": "城市名, 如 北京"},
         "temperature": {"type": "number", "description": "摄氏度, 可以是小数"},
-        "condition": {"type": "string", "enum": ["晴", "多云", "阴", "雨", "雪"], "description": "天气状况"},
-        "humidity": {"type": "integer", "minimum": 0, "maximum": 100, "description": "相对湿度百分比, 0-100"},
+        "condition": {
+            "type": "string",
+            "enum": ["晴", "多云", "阴", "雨", "雪"],
+            "description": "天气状况",
+        },
+        "humidity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "相对湿度百分比, 0-100",
+        },
     },
     "required": ["city", "temperature", "condition", "humidity"],
     "additionalProperties": False,
@@ -87,15 +96,26 @@ ORDER_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "sku": {"type": "string", "description": "商品编号, 如 SKU-017"},
-                    "quantity": {"type": "integer", "minimum": 1, "description": "购买数量"},
-                    "unit_price": {"type": "number", "minimum": 0, "description": "单价(元)"},
+                    "quantity": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "购买数量",
+                    },
+                    "unit_price": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "单价(元)",
+                    },
                 },
                 "required": ["sku", "quantity", "unit_price"],
                 "additionalProperties": False,
             },
         },
         "total": {"type": "number", "minimum": 0, "description": "订单总价(元)"},
-        "coupon": {"type": ["string", "null"], "description": "优惠券码, 没有则为 null"},
+        "coupon": {
+            "type": ["string", "null"],
+            "description": "优惠券码, 没有则为 null",
+        },
     },
     "required": ["order_id", "items", "total"],
     "additionalProperties": False,
@@ -146,19 +166,35 @@ class Order(BaseModel):
 
 
 ORDER_SAMPLES = {
-    "valid": {"order_id": "A1", "items": [{"sku": "SKU-017", "quantity": 2, "unit_price": 99.5}], "total": 199.0},
-    "quantity 0": {"order_id": "A2", "items": [{"sku": "SKU-017", "quantity": 0, "unit_price": 99.5}], "total": 0},
+    "valid": {
+        "order_id": "A1",
+        "items": [{"sku": "SKU-017", "quantity": 2, "unit_price": 99.5}],
+        "total": 199.0,
+    },
+    "quantity 0": {
+        "order_id": "A2",
+        "items": [{"sku": "SKU-017", "quantity": 0, "unit_price": 99.5}],
+        "total": 0,
+    },
     "no items": {"order_id": "A3", "items": [], "total": 0},
     "extra field in item": {
-        "order_id": "A4", "items": [{"sku": "SKU-1", "quantity": 1, "unit_price": 5, "color": "红"}], "total": 5,
+        "order_id": "A4",
+        "items": [{"sku": "SKU-1", "quantity": 1, "unit_price": 5, "color": "红"}],
+        "total": 5,
     },
-    "wrong total": {"order_id": "A5", "items": [{"sku": "SKU-1", "quantity": 3, "unit_price": 10}], "total": 20},
+    "wrong total": {
+        "order_id": "A5",
+        "items": [{"sku": "SKU-1", "quantity": 3, "unit_price": 10}],
+        "total": 20,
+    },
 }
 
 
 def schema_errors(schema, data):
-    return [f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}"
-            for e in Draft202012Validator(schema).iter_errors(data)]
+    return [
+        f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}"
+        for e in Draft202012Validator(schema).iter_errors(data)
+    ]
 
 
 def pydantic_errors(model, data):
@@ -166,7 +202,10 @@ def pydantic_errors(model, data):
         model.model_validate(data)
         return []
     except ValidationError as e:
-        return [f"{'.'.join(map(str, err['loc'])) or '<root>'}: {err['msg']}" for err in e.errors()]
+        return [
+            f"{'.'.join(map(str, err['loc'])) or '<root>'}: {err['msg']}"
+            for err in e.errors()
+        ]
 
 
 def compare_schemas(title, handwritten, generated):
@@ -183,8 +222,10 @@ def main():
 
     print("\n--- validate order samples: handwritten schema vs Pydantic ---")
     for label, data in ORDER_SAMPLES.items():
-        print(f"- {label}:\n    schema:   {schema_errors(ORDER_SCHEMA, data) or 'ok'}"
-              f"\n    pydantic: {pydantic_errors(Order, data) or 'ok'}")
+        print(
+            f"- {label}:\n    schema:   {schema_errors(ORDER_SCHEMA, data) or 'ok'}"
+            f"\n    pydantic: {pydantic_errors(Order, data) or 'ok'}"
+        )
 
     print("\n--- Order.model_json_schema() -> to_strict_json_schema(Order) ---")
     print("coupon before:", Order.model_json_schema()["properties"]["coupon"])

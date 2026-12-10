@@ -29,7 +29,10 @@ class Section:
 
 
 def table_to_markdown(rows: list[list]) -> str:
-    rows = [["" if cell is None else str(cell).replace("\n", " ") for cell in row] for row in rows]
+    rows = [
+        ["" if cell is None else str(cell).replace("\n", " ") for cell in row]
+        for row in rows
+    ]
     header, body = rows[0], rows[1:]
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     lines += ["| " + " | ".join(row) + " |" for row in body]
@@ -63,7 +66,13 @@ def _find_repeated_edge_lines(doc: pymupdf.Document) -> set[str]:
 
 def normalize_ocr_text(text: str) -> str:
     """OCR output often inserts spaces between CJK chars and digits ('8 8 9 9', '须知( 扫描件)'); remove them."""
-    text = text.replace("\u3000", " ").replace("．", ".").replace("，", ", ").replace("（", "(").replace("）", ")")
+    text = (
+        text.replace("\u3000", " ")
+        .replace("．", ".")
+        .replace("，", ", ")
+        .replace("（", "(")
+        .replace("）", ")")
+    )
     text = re.sub(r"(?<=[\u4e00-\u9fff0-9(])\s+(?=[\u4e00-\u9fff0-9)])", "", text)
     text = re.sub(r"\s+(?=[,.;:!?])", "", text)
     text = re.sub(r"[ \t]{2,}", " ", text)
@@ -100,7 +109,18 @@ def parse_pdf(path: Path, clean: bool = True, ocr: bool = False) -> list[Section
         nonlocal buffer, buffer_page
         if buffer:
             text = join_wrapped_lines("\n".join(buffer))
-            sections.append(Section(text, {"source": path.name, "format": "pdf", "page": buffer_page, "section": title, "kind": "text"}))
+            sections.append(
+                Section(
+                    text,
+                    {
+                        "source": path.name,
+                        "format": "pdf",
+                        "page": buffer_page,
+                        "section": title,
+                        "kind": "text",
+                    },
+                )
+            )
         buffer, buffer_page = [], None
 
     for page_number, page in enumerate(doc, start=1):
@@ -109,18 +129,54 @@ def parse_pdf(path: Path, clean: bool = True, ocr: bool = False) -> list[Section
             flush()
             if ocr:
                 text = _ocr_page(page, path)
-                sections.append(Section(text, {"source": path.name, "format": "pdf", "page": page_number, "section": text.split("\n", 1)[0][:40], "kind": "ocr"}))
+                sections.append(
+                    Section(
+                        text,
+                        {
+                            "source": path.name,
+                            "format": "pdf",
+                            "page": page_number,
+                            "section": text.split("\n", 1)[0][:40],
+                            "kind": "ocr",
+                        },
+                    )
+                )
             else:
-                sections.append(Section("", {"source": path.name, "format": "pdf", "page": page_number, "section": "", "kind": "scanned", "needs_ocr": True}))
+                sections.append(
+                    Section(
+                        "",
+                        {
+                            "source": path.name,
+                            "format": "pdf",
+                            "page": page_number,
+                            "section": "",
+                            "kind": "scanned",
+                            "needs_ocr": True,
+                        },
+                    )
+                )
             continue
         if not clean:
-            sections.append(Section(raw, {"source": path.name, "format": "pdf", "page": page_number, "section": "", "kind": "raw_page"}))
+            sections.append(
+                Section(
+                    raw,
+                    {
+                        "source": path.name,
+                        "format": "pdf",
+                        "page": page_number,
+                        "section": "",
+                        "kind": "raw_page",
+                    },
+                )
+            )
             continue
 
         tables = page.find_tables().tables
         table_rects = [pymupdf.Rect(t.bbox) for t in tables]
         emitted_tables = set()
-        for x0, y0, x1, y1, text, *_ in sorted(page.get_text("blocks"), key=lambda b: (b[1], b[0])):
+        for x0, y0, x1, y1, text, *_ in sorted(
+            page.get_text("blocks"), key=lambda b: (b[1], b[0])
+        ):
             block_rect = pymupdf.Rect(x0, y0, x1, y1)
             if _normalize_edge_text(text) in edge_lines:
                 continue
@@ -130,7 +186,18 @@ def parse_pdf(path: Path, clean: bool = True, ocr: bool = False) -> list[Section
                     if i not in emitted_tables:
                         flush()
                         emitted_tables.add(i)
-                        sections.append(Section(table_to_markdown(tables[i].extract()), {"source": path.name, "format": "pdf", "page": page_number, "section": title, "kind": "table"}))
+                        sections.append(
+                            Section(
+                                table_to_markdown(tables[i].extract()),
+                                {
+                                    "source": path.name,
+                                    "format": "pdf",
+                                    "page": page_number,
+                                    "section": title,
+                                    "kind": "table",
+                                },
+                            )
+                        )
                 continue
             text = text.strip()
             if not text:
@@ -146,13 +213,25 @@ def parse_pdf(path: Path, clean: bool = True, ocr: bool = False) -> list[Section
     return sections
 
 
-def _split_by_headings(lines: list[tuple[int, str]], source: str, fmt: str) -> list[Section]:
+def _split_by_headings(
+    lines: list[tuple[int, str]], source: str, fmt: str
+) -> list[Section]:
     """lines: (heading_level or 0 for body text, text). Builds sections whose title is the heading path."""
     sections, path, buffer = [], [], []
 
     def flush():
         if buffer:
-            sections.append(Section("\n".join(buffer), {"source": source, "format": fmt, "section": " > ".join(path), "kind": "text"}))
+            sections.append(
+                Section(
+                    "\n".join(buffer),
+                    {
+                        "source": source,
+                        "format": fmt,
+                        "section": " > ".join(path),
+                        "kind": "text",
+                    },
+                )
+            )
             buffer.clear()
 
     for level, text in lines:
@@ -172,7 +251,9 @@ def parse_markdown(path: Path) -> list[Section]:
         if line.lstrip().startswith("```"):
             in_fence = not in_fence
         match = None if in_fence else re.match(r"^(#{1,6})\s+(.*)", line)
-        lines.append((len(match.group(1)), match.group(2).strip()) if match else (0, line))
+        lines.append(
+            (len(match.group(1)), match.group(2).strip()) if match else (0, line)
+        )
     return _split_by_headings(lines, path.name, "markdown")
 
 
@@ -185,7 +266,10 @@ def parse_html(path: Path) -> list[Section]:
     lines = []
     for element in root.find_all(["h1", "h2", "h3", "h4", "p", "li", "table"]):
         if element.name == "table":
-            rows = [[cell.get_text(strip=True) for cell in tr.find_all(["th", "td"])] for tr in element.find_all("tr")]
+            rows = [
+                [cell.get_text(strip=True) for cell in tr.find_all(["th", "td"])]
+                for tr in element.find_all("tr")
+            ]
             lines.append((0, table_to_markdown(rows)))
         elif element.name.startswith("h"):
             lines.append((int(element.name[1]), element.get_text(strip=True)))
@@ -205,10 +289,21 @@ def parse_docx(path: Path) -> list[Section]:
             paragraph = docx.text.paragraph.Paragraph(child, d)
             style = paragraph.style.name if paragraph.style is not None else ""
             match = re.match(r"Heading (\d)", style)
-            lines.append((int(match.group(1)), paragraph.text.strip()) if match else (0, paragraph.text))
+            lines.append(
+                (int(match.group(1)), paragraph.text.strip())
+                if match
+                else (0, paragraph.text)
+            )
         elif tag == "tbl":
             table = docx.table.Table(child, d)
-            lines.append((0, table_to_markdown([[cell.text for cell in row.cells] for row in table.rows])))
+            lines.append(
+                (
+                    0,
+                    table_to_markdown(
+                        [[cell.text for cell in row.cells] for row in table.rows]
+                    ),
+                )
+            )
     sections.extend(_split_by_headings(lines, path.name, "docx"))
     return sections
 
@@ -222,7 +317,11 @@ def parse_xlsx(path: Path) -> list[Section]:
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     sections = []
     for sheet in wb.worksheets:
-        rows = [row for row in sheet.iter_rows(values_only=True) if any(cell is not None for cell in row)]
+        rows = [
+            row
+            for row in sheet.iter_rows(values_only=True)
+            if any(cell is not None for cell in row)
+        ]
         if not rows:
             continue
         header = [str(h) for h in rows[0]]
@@ -230,11 +329,28 @@ def parse_xlsx(path: Path) -> list[Section]:
             "; ".join(f"{h}={'' if v is None else v}" for h, v in zip(header, row))
             for row in rows[1:]
         ]
-        sections.append(Section("\n".join(lines), {"source": path.name, "format": "xlsx", "section": sheet.title, "kind": "table"}))
+        sections.append(
+            Section(
+                "\n".join(lines),
+                {
+                    "source": path.name,
+                    "format": "xlsx",
+                    "section": sheet.title,
+                    "kind": "table",
+                },
+            )
+        )
     return sections
 
 
-PARSERS = {".pdf": parse_pdf, ".md": parse_markdown, ".html": parse_html, ".htm": parse_html, ".docx": parse_docx, ".xlsx": parse_xlsx}
+PARSERS = {
+    ".pdf": parse_pdf,
+    ".md": parse_markdown,
+    ".html": parse_html,
+    ".htm": parse_html,
+    ".docx": parse_docx,
+    ".xlsx": parse_xlsx,
+}
 
 
 def parse_file(path: Path, ocr: bool = False) -> list[Section]:

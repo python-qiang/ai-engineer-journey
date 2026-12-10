@@ -43,7 +43,11 @@ def json_schema_format(model, name=None):
     """response_format payload for a json_schema request."""
     return {
         "type": "json_schema",
-        "json_schema": {"name": name or model.__name__, "strict": True, "schema": to_strict_json_schema(model)},
+        "json_schema": {
+            "name": name or model.__name__,
+            "strict": True,
+            "schema": to_strict_json_schema(model),
+        },
     }
 
 
@@ -64,14 +68,32 @@ def validation_errors(raw, model_class):
         model_class.model_validate_json(raw)
         return []
     except ValidationError as e:
-        return [{"loc": err["loc"], "type": err["type"], "msg": err["msg"]} for err in e.errors()]
+        return [
+            {"loc": err["loc"], "type": err["type"], "msg": err["msg"]}
+            for err in e.errors()
+        ]
 
 
-def extract(text, model_class, *, model, url=beijing_openai_base_http_api_url, system=EXTRACT_SYSTEM):
+def extract(
+    text,
+    model_class,
+    *,
+    model,
+    url=beijing_openai_base_http_api_url,
+    system=EXTRACT_SYSTEM,
+):
     """One json_schema call + Pydantic validation. API errors propagate; validation errors are returned."""
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": text}]
-    raw, usage, _ = stream_chat(messages, model=model, url=url, print_content=False,
-                                response_format=json_schema_format(model_class))
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": text},
+    ]
+    raw, usage, _ = stream_chat(
+        messages,
+        model=model,
+        url=url,
+        print_content=False,
+        response_format=json_schema_format(model_class),
+    )
     errors = validation_errors(raw, model_class)
     value = None if errors else model_class.model_validate_json(raw)
     return Extraction(value, raw, errors, usage)
@@ -88,12 +110,27 @@ class RetryResult:
 
 
 def feedback_message(errors):
-    lines = [f"- {'.'.join(map(str, e['loc'])) or '<root>'}: {e['msg']}" for e in errors]
-    return "你上一次的输出没有通过 JSON 校验:\n" + "\n".join(lines) + "\n请修正这些问题, 只输出修正后的完整 JSON 对象。"
+    lines = [
+        f"- {'.'.join(map(str, e['loc'])) or '<root>'}: {e['msg']}" for e in errors
+    ]
+    return (
+        "你上一次的输出没有通过 JSON 校验:\n"
+        + "\n".join(lines)
+        + "\n请修正这些问题, 只输出修正后的完整 JSON 对象。"
+    )
 
 
-def extract_with_retry(messages, model_class, *, model, url=beijing_openai_base_http_api_url, response_format=None,
-                       max_attempts=3, feedback=True, fallback=None):
+def extract_with_retry(
+    messages,
+    model_class,
+    *,
+    model,
+    url=beijing_openai_base_http_api_url,
+    response_format=None,
+    max_attempts=3,
+    feedback=True,
+    fallback=None,
+):
     """Call -> validate -> (feed the errors back and call again) up to max_attempts times.
 
     feedback=False re-sends the original messages instead (a control: plain resampling).
@@ -103,16 +140,30 @@ def extract_with_retry(messages, model_class, *, model, url=beijing_openai_base_
     attempts = []
     conversation = list(messages)
     for _ in range(max_attempts):
-        raw, usage, _ = stream_chat(conversation, model=model, url=url, print_content=False,
-                                    response_format=response_format)
+        raw, usage, _ = stream_chat(
+            conversation,
+            model=model,
+            url=url,
+            print_content=False,
+            response_format=response_format,
+        )
         errors = validation_errors(raw, model_class)
-        attempt = Extraction(None if errors else model_class.model_validate_json(raw), raw, errors, usage)
+        attempt = Extraction(
+            None if errors else model_class.model_validate_json(raw), raw, errors, usage
+        )
         attempts.append(attempt)
         if not errors:
             return RetryResult(attempt.value, attempts)
         if feedback:
-            conversation = [*conversation, {"role": "assistant", "content": raw},
-                            {"role": "user", "content": feedback_message(errors)}]
-    logger.warning("extract_with_retry: %s failed %d attempts, last errors: %s", model_class.__name__,
-                   max_attempts, attempts[-1].errors[:3])
+            conversation = [
+                *conversation,
+                {"role": "assistant", "content": raw},
+                {"role": "user", "content": feedback_message(errors)},
+            ]
+    logger.warning(
+        "extract_with_retry: %s failed %d attempts, last errors: %s",
+        model_class.__name__,
+        max_attempts,
+        attempts[-1].errors[:3],
+    )
     return RetryResult(fallback, attempts)
