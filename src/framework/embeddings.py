@@ -112,6 +112,7 @@ def _embed_multimodal(
 
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "embeddings"
+_MEMORY: dict[Path, dict[str, list[float]]] = {}
 
 
 def embed_many(
@@ -134,11 +135,15 @@ def embed_many(
     """
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{model.replace('/', '_').replace(':', '_')}.json"
-    cache: dict[str, list[float]] = (
-        json.loads(cache_file.read_text(encoding="utf-8"))
-        if cache_file.exists()
-        else {}
-    )
+    cache = _MEMORY.get(cache_file)
+    if cache is None:
+        # the qwen3-vl-embedding cache is ~70 MB; re-reading it on every call made 10d take 20 minutes
+        cache = (
+            json.loads(cache_file.read_text(encoding="utf-8"))
+            if cache_file.exists()
+            else {}
+        )
+        _MEMORY[cache_file] = cache
 
     def key(text: str) -> str:
         return f"{dimensions}|{text}"

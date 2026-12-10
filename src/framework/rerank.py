@@ -52,6 +52,26 @@ def _call(query: str, documents: list[str], model: str, instruct: str | None):
     return scores
 
 
+def _key(instruct: str | None, query: str, doc: str) -> str:
+    raw = json.dumps([instruct or "", query, doc], ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _load_cache(model: str) -> dict:
+    cache_file = CACHE_DIR / f"{model}.json"
+    if not cache_file.exists():
+        return {}
+    return json.loads(cache_file.read_text(encoding="utf-8"))
+
+
+def uncached_pairs(
+    pairs: list[tuple[str, str]], instruct: str | None = None, model: str = RERANK_MODEL
+) -> int:
+    """How many distinct (query, doc) pairs would actually be billed; for ensure_quota estimates."""
+    cache = _load_cache(model)
+    return len({_key(instruct, q, d) for q, d in pairs} - cache.keys())
+
+
 def rerank_scores(
     query: str,
     documents: list[str],
@@ -64,15 +84,10 @@ def rerank_scores(
     """
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{model}.json"
-    cache = (
-        json.loads(cache_file.read_text(encoding="utf-8"))
-        if cache_file.exists()
-        else {}
-    )
+    cache = _load_cache(model)
 
     def key(doc: str) -> str:
-        raw = json.dumps([instruct or "", query, doc], ensure_ascii=False)
-        return hashlib.sha256(raw.encode()).hexdigest()
+        return _key(instruct, query, doc)
 
     missing = [d for d in dict.fromkeys(documents) if key(d) not in cache]
     for start in range(0, len(missing), MAX_DOCS_PER_CALL):

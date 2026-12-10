@@ -1696,6 +1696,9 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 10c（2026-12-10）：`framework/rerank.py`（qwen3-vl-rerank 原生接口 + 缓存）。召回在 top-20 饱和；dense top-20 → rerank 让 test hit@5 0.79 → 1.00、
   MRR 0.63 → 0.78，中文题提升最大，rerank 后 BM25 没有贡献；qwen4-max listwise 效果接近但更慢、5/24 次输出不完整；
   top-1 rerank 分数区分"有没有答案"比 cosine 好（test AUC 0.91 vs 0.86）但分不干净。详见 week10 notes §3
+- 10d（2026-12-10）：`framework/query_rewrite.py`（翻译 / HyDE / Multi-Query / 分解 / 迭代追问，带缓存）。不用 rerank 时 HyDE / 分解把第一段 hit@5
+  0.79 → 0.88；rerank 之后没有一种改写超过不改写（召回已饱和），HyDE 在冲突题上被模型记忆带偏；q08 是 rerank 解决的，迭代检索只触发 2/24 次；
+  唯一漏召回 m06 是 CHANGELOG 切分问题。10e 流水线不加改写。详见 week10 notes §4
 
 #### 本周验收标准
 
