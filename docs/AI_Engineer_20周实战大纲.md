@@ -1693,6 +1693,9 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 10b（2026-12-10）：`framework/hybrid.py`（4 档分词、BM25Index、RRF、加权融合）。BM25 单独 dev hit@5 0.62 vs dense 0.79，中文问题最差；
   等权 RRF 比纯 dense 差，dense 占 0.7 的加权融合在 dev / test 各多 1 道题；中文回归集上 RRF 把 hit@5 补到 1.00、q08 第 8 → 第 3；
   加了"只给标识符"的探针，dense 也能进前 3，错误码类失败仍没复现。详见 week10 notes §2
+- 10c（2026-12-10）：`framework/rerank.py`（qwen3-vl-rerank 原生接口 + 缓存）。召回在 top-20 饱和；dense top-20 → rerank 让 test hit@5 0.79 → 1.00、
+  MRR 0.63 → 0.78，中文题提升最大，rerank 后 BM25 没有贡献；qwen4-max listwise 效果接近但更慢、5/24 次输出不完整；
+  top-1 rerank 分数区分"有没有答案"比 cosine 好（test AUC 0.91 vs 0.86）但分不干净。详见 week10 notes §3
 
 #### 本周验收标准
 
