@@ -10,13 +10,13 @@ Ollama 提供与部分 [OpenAI API](https://platform.openai.com/docs/api-referen
 from openai import OpenAI
 
 client = OpenAI(
-    base_url='http://localhost:11434/v1/',
-    api_key='ollama',  # 必填但会被忽略
+    base_url="http://localhost:11434/v1/",
+    api_key="ollama",  # 必填但会被忽略
 )
 
 chat_completion = client.chat.completions.create(
-    messages=[{'role': 'user', 'content': 'Say this is a test'}],
-    model='gpt-oss:20b',
+    messages=[{"role": "user", "content": "Say this is a test"}],
+    model="gpt-oss:20b",
 )
 print(chat_completion.choices[0].message.content)
 ```
@@ -36,13 +36,13 @@ curl -X POST http://localhost:11434/v1/chat/completions \
 from openai import OpenAI
 
 client = OpenAI(
-    base_url='http://localhost:11434/v1/',
-    api_key='ollama',  # 必填但会被忽略
+    base_url="http://localhost:11434/v1/",
+    api_key="ollama",  # 必填但会被忽略
 )
 
 responses_result = client.responses.create(
-    model='qwen3:8b',
-    input='Write a short poem about the color blue',
+    model="qwen3:8b",
+    input="Write a short poem about the color blue",
 )
 print(responses_result.output_text)
 ```
@@ -51,14 +51,16 @@ print(responses_result.output_text)
 
 ```python
 response = client.chat.completions.create(
-    model='qwen3-vl:8b',
-    messages=[{
-        'role': 'user',
-        'content': [
-            {'type': 'text', 'text': "What's in this image?"},
-            {'type': 'image_url', 'image_url': 'data:image/png;base64,...'},
-        ],
-    }],
+    model="qwen3-vl:8b",
+    messages=[
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "What's in this image?"},
+                {"type": "image_url", "image_url": "data:image/png;base64,..."},
+            ],
+        }
+    ],
     max_tokens=300,
 )
 print(response.choices[0].message.content)

@@ -126,7 +126,8 @@
 ## Git Push 前检查
 
 每次 push 前检查:
-- 改过的 .py 先跑 `ruff format`, 再跑 `ruff check`(配置在仓库根目录的 ruff.toml, 和 VS Code 保存时格式化一致)
+- 改过的文件先跑 `ruff format`(Markdown 里的 Python 代码块也会被格式化), 再跑 `ruff check`;
+  `ruff check` 报出的问题不管是不是本次引入的, 看见就修(配置在仓库根目录的 ruff.toml, 和 VS Code 保存时格式化一致)
 - README.md 的"当前进度"是否需要更新
 - README.md 的"项目结构"是否有新增目录/文件需要体现
 

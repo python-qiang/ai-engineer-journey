@@ -98,6 +98,7 @@ messages 构造规则:
 def get_messages(self):
     return self.messages  # 返回的是引用, 不是副本!
 
+
 result = self.get_messages()
 result.append(new_item)  # 同时修改了 self.messages!
 ```
