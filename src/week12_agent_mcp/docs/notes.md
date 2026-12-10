@@ -83,3 +83,64 @@ LangChain 默认"不认识的异常就停下"，第 4 周的 ToolRegistry 则把
 3. 同步工具也是并行执行的（线程池），总耗时约等于最慢的那个。async 的价值在高并发服务里省线程，而不是"才能并行"
 4. 靠工具结果本身：工具返回空列表或 BusinessError（附最接近的候选名），模型就有了"没有"的证据。只靠 prompt 不够，1.2 里模型会跳过工具直接凭记忆回答；要在流程里检查"有没有调用过工具"，或者在评估里把没有证据的回答判错
 5. 业务逻辑只写一次，三种入口（ToolRegistry / LangChain / MCP）只是不同的包装，改一处三处同时生效。12c 只需写 MCP 那层包装（名字、描述、参数到业务函数的映射），检索和调用图的代码不用再碰
+
+## 2. 12b：手写 JSON-RPC 走一遍 MCP 协议
+
+Server 是 `mini_server.py`（FastMCP，SDK 1.30.0）。客户端不用 SDK，往子进程的 stdin 写一行一个 JSON，从 stdout 读回复。完整收发记录在 `12b_protocol.md`。下面和规范的对照来自 2026-12-10 读的规范 2025-11-25 版（`modelcontextprotocol.io/specification/2025-11-25/` 的 server/tools 和 basic/transports 两页）。
+
+### 2.1 时序
+
+```mermaid
+sequenceDiagram
+    participant C as Client (agent / IDE)
+    participant S as MCP Server (subprocess, stdio)
+    C->>S: initialize {protocolVersion, capabilities, clientInfo}
+    S-->>C: result {protocolVersion, capabilities, serverInfo, instructions}
+    C->>S: notifications/initialized (no id, no reply)
+    C->>S: tools/list
+    S-->>C: tools [{name, description, inputSchema, outputSchema}]
+    C->>S: tools/call {name, arguments}
+    S-->>C: result {content, structuredContent, isError}
+    C->>S: resources/read {uri} / prompts/get {name, arguments}
+    S-->>C: contents / messages
+    C->>S: close stdin
+    Note over S: process exits (stdio has no shutdown message)
+```
+
+### 2.2 观察到的行为
+
+| 步骤 | 服务端回复 | 说明 |
+|---|---|---|
+| initialize 之前就 tools/list | JSON-RPC error -32602 "Invalid request parameters" | SDK 内部抛"初始化之前收到请求"，统一转成 -32602 |
+| initialize（2025-11-25） | 版本原样返回；capabilities 有 tools / resources / prompts（`listChanged: false`）；带 `instructions` | `instructions` 是 server 给模型的说明，客户端可以放进 system prompt |
+| ping | `{}` | 心跳 |
+| tools/list | 每个工具有 `inputSchema` 和 `outputSchema` | FastMCP 从类型注解自动生成；参数**没有 description**（只有函数 docstring），12c 要用 `Annotated[..., Field(description=...)]` 补上 |
+| tools/call 成功 | `content`（列表的每一项变成一个 text 块）+ `structuredContent: {"result": [...]}` | 同一份结果两种形式：给模型读的文本、给程序用的结构化数据 |
+| 业务错误（符号不存在） | `result.isError: true`，文本 "Error executing tool get_callers: unknown qualname ..." | 工具执行错误，模型能读到并自己修正 |
+| 缺参数 | 同样是 `isError: true`，内容是 Pydantic 的校验信息 | 规范把输入校验错误归为工具执行错误，一致 |
+| 工具不存在 | `isError: true`，"Unknown tool: delete_repo" | **和规范不一致**：规范把 unknown tools 列为协议错误（JSON-RPC error） |
+| 方法不存在（tools/delete） | -32602 | **和 JSON-RPC 不一致**：标准是 -32601 Method not found。SDK 先用请求类型的联合体（union）校验整条消息，方法名不在里面就校验失败，返回 -32602 |
+| 资源 | 静态 `httpx://version` + 模板 `source://{qualname}`；read 返回 `contents` | URI 模板让一个资源定义覆盖所有函数的源码 |
+| prompts/get | 返回填好参数的 `messages` | 是给用户选用的模板，不是模型调用的 |
+| 往 stdout 打印的工具 | 回复前多了一行非 JSON 的 `debug: echo hi` | 规范：server MUST NOT 往 stdout 写非 MCP 消息，日志写 stderr |
+| 关闭 stdin | 进程退出，exit code 0 | stdio 没有 shutdown 消息 |
+
+版本协商：客户端报 2024-11-05 和 2025-11-25，服务端原样回；报不存在的 1999-01-01，服务端回自己最新的 2025-11-25，由客户端决定继续还是断开。
+
+### 2.3 SDK 客户端
+
+`stdio_client` + `ClientSession` 大约 10 行就能完成 initialize / list_tools / call_tool：启动子进程、按 id 配对请求和回复、发 initialized 通知、把回复解析成 Pydantic 对象，SDK 都做了。往 stdout 打印的那一行，SDK 客户端跳过了，后面的调用照常工作；手写客户端则收到了一行无法解析的内容。**不能指望每个客户端都这么宽容**：要是打印出来的东西恰好像 JSON，或者和协议消息混在同一行，就会出错。
+
+### 2.4 小结
+
+- MCP 就是 JSON-RPC 2.0 加一套固定的方法名；stdio transport 就是"一行一条消息"，和第 1 周看到的 SSE `data:` 行一样朴素
+- 写 server 要注意：stdio 下不要 print（logging 写 stderr）；参数要有 description；业务错误让工具抛异常，SDK 会转成 `isError: true`
+- 写客户端要注意：不能假设 server 完全照规范来（工具不存在时这个 SDK 不返回协议错误，方法不存在时返回 -32602），两种错误都要处理
+
+### 2.5 "讲给我听"参考答案
+
+1. 有 `id` 和 `method` 的是 request，必须回复；有 `id` 和 `result` / `error` 的是 response，`id` 对应请求；只有 `method` 没有 `id` 的是 notification，不回复。`notifications/initialized` 只是告诉服务端"我准备好了，可以开始正常通信"，没什么需要回复的，所以设计成通知
+2. 放在 result 里，客户端会照常把它当工具结果交给模型，模型读到"符号不存在，最接近的是 ..."就能自己改参数重试（第 4 周 03a 的做法）。放在 JSON-RPC error 里，通常被客户端当成调用失败处理，模型看不到具体原因
+3. Tools 由模型决定调用（如 `get_callers`）；Resources 由应用决定读取（如 IDE 把当前打开文件的 `source://...` 附进上下文）；Prompts 由用户选择（如在客户端菜单里选"解释调用者"模板，填一个函数名）
+4. 手写客户端在真正的回复前收到了一行 `debug: echo hi`，不是 JSON；SDK 客户端跳过了它。HTTP transport 下每条消息是独立的 HTTP 响应或 SSE 事件，进程的 stdout 不在协议通道里，就没有这个问题（但日志仍然不该混进响应体）
+5. 服务端回它自己支持的版本（这个 SDK 回最新的 2025-11-25）。客户端检查这个版本自己是否支持：支持就按这个版本继续，不支持就断开

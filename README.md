@@ -19,7 +19,8 @@
 - **云端 API**: 阿里云百炼 (OpenAI 兼容格式, qwen3.7-plus)
 - **框架**: LangChain 1.5 (langchain-core / -openai / -ollama / -chroma), DSPy 3.5
 - **检索**: Chroma, rank-bm25 + jieba (BM25 关键词检索)
-- **后续**: LangGraph, FastAPI, Next.js, MCP
+- **Agent / 工具协议**: LangChain create_agent, MCP Python SDK 1.30 (FastMCP), langchain-mcp-adapters
+- **后续**: LangGraph, FastAPI, Next.js
 
 ## 项目结构
 
@@ -48,6 +49,7 @@ ai-engineer-journey/
 │   ├── week09_langchain/          # LangChain 1.x: LCEL、模板与结构化输出、LCEL 版 RAG、对话历史、框架边界、DSPy 入门
 │   ├── week10_advanced_rag/       # Advanced RAG: httpx 语料与 56 题评测集(corpus.py), Hybrid(10b) / Rerank(10c) / Query Rewrite(10d) / Pipeline 与评估(10e) / 调用图(10f)
 │   ├── week11_multimodal/         # 多模态: media.py 生成测试图片(data/images/), 图片理解(11a) / 语音识别(11b) / 语音问答(11c) / 多模态 RAG(11d, data/report/)
+│   ├── week12_agent_mcp/          # Agent 与 MCP: codebase_tools.py(httpx 代码库工具) + adapters.py(ToolRegistry / LangChain 包装), create_agent(12a) / 手写 MCP 协议(12b, mini_server.py)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
