@@ -2212,6 +2212,7 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 **实际完成情况（进行中）：** 结果见 `src/week13_langgraph/docs/notes.md`。
 - 准备（00）：qwen3-vl-rerank 额度不够，search_docs 改用方舟 doubao-seed-2.1-lite listwise 重排，在 10a 评测集上不比专用 reranker 差
 - 13a：`react_graph.py` 手写图，和 create_agent 消息序列一致；reducer、stream_mode、普通线程池丢 LangGraph 上下文的坑。12a 的题在 10 个候选配置上全部 12/12（到顶），按额度选 SCNet-Max 为主、方舟 glm-5.4 交叉验证；修了 12a 拒答判分的漏洞
+- 13b：路由函数 vs Command（不写 path_map / 返回类型时图画不对）、Send 并行、默认 RetryPolicy 会重试业务异常、TimeoutPolicy 只支持 async 节点、CachePolicy；原计划"查询 / 创建 / 删除分流"换成按问题类型的 Router 工作流：省 32-55% prompt token，错误都来自分类，加"信息不够就升级到 Agent"后强制分错的 4 次全部救回
 
 #### 本周验收标准
 
