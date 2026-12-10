@@ -229,13 +229,33 @@ def ensure_quota(estimates: dict[str, float], margin: float = 2.0) -> None:
     """Fail fast before an experiment: every model needs at least margin x its estimated tokens left.
 
     Raises RuntimeError listing the short models, instead of hitting HTTP 403 halfway through a run.
-    Local Ollama models (names with ":") are skipped.
+    Local Ollama models (names with ":") are skipped. "ark/..." and "scnet/..." models are checked against
+    those platforms' own balances; SCNet has no auto-stop, so its check is never skipped.
     """
-    quotas = {q["model"]: q.get("quotaTotal", 0) for q in load_quotas(refresh=True)}
+    from framework.providers import ark_free_quota, scnet_free_quota, split
+
+    needs_bailian = any(":" not in m and "/" not in m for m in estimates)
+    quotas = (
+        {q["model"]: q.get("quotaTotal", 0) for q in load_quotas(refresh=True)}
+        if needs_bailian
+        else {}
+    )
+    ark = ark_free_quota() if any(m.startswith("ark/") for m in estimates) else {}
+    scnet = scnet_free_quota() if any(m.startswith("scnet/") for m in estimates) else {}
+
+    def left(model: str) -> float:
+        if model.startswith("ark/"):
+            model_id = split(model)[1]
+            matches = [k for k in ark if model_id.startswith(k)]
+            return ark[max(matches, key=len)] if matches else 0
+        if model.startswith("scnet/"):
+            return scnet.get(split(model)[1], 0)
+        return quotas.get(model, 0)
+
     short = {
-        m: (quotas.get(m, 0), need)
+        m: (left(m), need)
         for m, need in estimates.items()
-        if ":" not in m and quotas.get(m, 0) < need * margin
+        if ":" not in m and left(m) < need * margin
     }
     if short:
         detail = ", ".join(

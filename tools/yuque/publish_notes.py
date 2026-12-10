@@ -256,6 +256,11 @@ THEORY_DOCS = [
         "08 多模态",
     ),
     (
+        "问: 各平台都说兼容 OpenAI 接口, 为什么参数和行为还不一样?",
+        "theory_openai_compatible.md",
+        "02 模型选型与本地运行",
+    ),
+    (
         "问: MCP 和 Function Calling 是什么关系? 协议里有什么、部署时要注意什么?",
         "theory_mcp_protocol.md",
         "Agent 与 MCP",

@@ -389,6 +389,62 @@ Kiro 的做法相同：system prompt 里只有 skill 目录（id + 描述），�
 | 12f | Agent Skills | skill 管格式和步骤（无 skill 格式 0/4 → 4/4）；按需加载 5/5 选对，且是唯一每道题都去拿证据的配置 |
 | 12g | 工具路由 | 143 个工具没有断崖，只是贵 5 倍；LLM 预选 12/12、省一半；embedding 路由最省但召回只有 9/12 |
 
+注意：本周 kimi-k3.1-pro 都是关思考跑的，后来发现关思考的 kimi 约 1/3 的情况会不调用工具、编造结果（§9.3），涉及 kimi 的结论要按"关思考的 kimi"理解。
+
 北极星产品现在有了：代码库工具（文档检索 + 调用图）的 MCP server、变更影响分析的 skill 和闭环（git diff → 函数 → 影响 → 报告 + 审批）、接第三方 server 时的安全基线。还缺的：状态持久化和断点恢复（第 13 / 15 周）、可观测性（第 14 周）、产品级评估（第 16 周）。
 
 额度：本周用掉 kimi-k3.1-pro 约 61 万、glm-5.4 约 55 万、qwen4-max 约 19 万（其中约 18.5 万是 12e 撞上限浪费的），能做 tool calling 的免费模型额度都不多了（见 progress）。
+
+## 9. 附: 三个 "OpenAI 兼容" 平台的实测差异(2026-12-10)
+
+第 12 周之后百炼的免费额度不够了，又接入了火山方舟和超算互联网(SCNet)。同一组探测在三个平台上各跑一遍：脚本是 `tools/provider_probe.py`，用原始 HTTP 请求，结果在 `devenv_temp/test_results/provider_probe/probe.json`；平台配置在 `framework/providers.py`。每格只跑一次，"调用工具"那一行跑了 4 次。
+
+### 9.1 接入层面
+
+| | 百炼 | 方舟 | SCNet |
+|---|---|---|---|
+| 地址 | `{API_HOST}/compatible-mode/v1` | `ark.cn-beijing.volces.com/api/v3` | `api.scnet.cn/api/llm/v1` |
+| 模型 ID | 别名(`kimi-k3.1-pro`) | **必须带版本**(`kimi-k3-1-pro-261024`)，裸名 404 | 别名(`SCNet-Max`) |
+| 关思考 | `enable_thinking: false` | `thinking: {"type": "disabled"}`，另有 7 档 `reasoning_effort` | `enable_thinking: false` |
+| 免费额度用完 | 控制台"用完即停" | 安心体验模式自动暂停(必须在开通任何模型之前开启) | **不停，直接从现金余额扣**；只有 SCNet-Max 有免费额度 |
+| 额度查询 | `bl usage free` | `arkcli usage balance --type free-quota` | 控制台接口(Cookie `Token` + `userName` + `accountId`) |
+
+### 9.2 行为探测
+
+| 探测 | 百炼 kimi(关思考) | 百炼 glm-5.4 | 百炼 deepseek-v4.1-flash | 方舟 kimi(effort low) | 方舟 glm-5.4 | 方舟 deepseek | 方舟 doubao-seed-2.1-pro | SCNet-Max |
+|---|---|---|---|---|---|---|---|---|
+| 按文档关思考 | 生效 | **400**(只能开) | 生效 | 生效(文档说 kimi 不接受这个参数) | 生效 | 生效 | 生效 | 生效 |
+| json_object | 合法 JSON | 合法 | 合法 | 合法 | 合法 | 合法 | 合法 | 合法 |
+| json_schema(strict) | 符合 | 符合 | 符合 | 符合 | 符合 | 符合 | 符合 | **不报错、不执行**(返回普通文本) |
+| 问天气时调用工具(4 次) | **1/4**(2 次编了天气，1 次复述问题) | 4/4 | 4/4 | 4/4 | 4/4 | 4/4 | 4/4 | 4/4 |
+| `tool_choice=required` + 无关问题 | 调用(编参数) | 调用 | 调用，城市编成 "Beizhen" | 调用 | **不执行**(没调用) | 调用 2 个，编了 AAPL | **不执行** | 调用 2 个，编了 AAPL |
+| `tool_choice=none` | 遵守 | 遵守 | 遵守 | 遵守 | **不遵守**(照样调用) | 遵守 | **不遵守** | 遵守 |
+| 指定函数(问天气、指定股票工具) | 遵守，symbol 填"北京" | 遵守，编了 2 个代码 | 遵守 | **400**：思考模式不支持 | **不遵守**(调了天气) | 遵守 | 遵守 | 遵守 |
+| `parallel_tool_calls=false` | 不遵守 | 遵守 | 遵守 | 不遵守 | 不遵守 | 不遵守 | 遵守 | 不遵守 |
+| 流式 tool_calls | (没调用) | 第一片带 id + name，后续只带 index 和参数片段，最后一片带 usage | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 |
+| 工具结果回传(不回传思考字段) | - | 正常 | 正常 | 正常 | 正常 | 正常 | 正常 | 正常 |
+| 漏掉 tool 消息直接问下一轮 | - | 200，不报错 | 200 | 200 | 200 | 200 | 200 | 200 |
+
+- **结构性的部分基本兼容**：JSON Mode、工具调用的格式、流式分片(按 index 拼接，第 4 周的写法在三个平台都适用)、工具结果回传
+- **控制类参数各不相同**：`tool_choice` 的 none / required / 指定函数、`parallel_tool_calls`、json_schema 的 strict，都有平台或模型"收下但不执行"。同一个 glm-5.4，在百炼遵守 `tool_choice=none` 和 `parallel_tool_calls=false`，在方舟两个都不遵守；同一个 kimi，指定函数在百炼可以，在方舟返回 400
+- **强制调用会编参数**：8 个配置里，`required` 加一个无关问题，6 个都调用了工具，编了城市或股票代码(第 4 周 01a 的结论在新平台上仍然成立)
+- **文档和实际不一致**：方舟文档说 kimi "始终开启思考，不使用 thinking 参数"，实测 `thinking.type=disabled` 生效(reasoning_tokens 为 0)；SCNet 的 Chat API 文档没写 tools，实测支持
+- **没有一个平台校验工具协议**：漏掉 tool 消息照样返回 200(第 4 周在百炼上的发现，三个平台都一样)
+- doubao 开思考时会多返回 `encrypted_content`，文档要求多轮工具调用时原样回传。单轮回传测试里，回传和不回传都能正常回答(prompt 532 vs 557 token)。文档说不回传"效果下降"，要在多步任务里才看得出来，这次没测
+
+### 9.3 kimi 关思考时会编造工具结果
+
+上表里百炼的 kimi(关思考)4 次里只有 1 次调用了天气工具：2 次凭空给出了"晴、22°C、湿度 40%"这类数字，1 次只是把问题复述了一遍。为了确认是平台问题还是思考开关的问题，补跑了 4 种配置各 8 次：
+
+| 配置 | 调用了工具 | 没调用、编了带数字的天气 |
+|---|---|---|
+| 百炼，关思考 | 5/8 | 3/8 |
+| 百炼，开思考 | 8/8 | 0/8 |
+| 方舟，关思考 | 5/8 | 2/8 |
+| 方舟，reasoning_effort=low | 8/8 | 0/8 |
+
+问题出在思考开关上，与平台无关：kimi 关思考时，大约 1/3 的情况不调用工具，直接编结果。这影响对第 12 周结论的解读：12a-12g 用的都是"关思考的 kimi"(当时按 progress 里的约定，批量对比时关思考省 token)。12a 里 t06 的"不调用工具、凭记忆回答"，可能有一部分就是这个原因。kimi 相关的结论应理解为"关思考配置下的 kimi"。之后有工具调用的实验，kimi 一律开思考(`reasoning_effort` 用 low 控制成本)。
+
+### 9.4 怎么用
+
+`chat_model("ark/kimi-k3.1-pro")`、`chat_model("scnet/SCNet-Max")`：前缀选平台，`framework/providers.py` 补上带版本的模型 ID，并按平台的写法传思考开关。前缀用 `/` 而不用 `:`，因为 Ollama 的模型名已经用了 `:`(`qwen3:4b`)。SCNet 只允许 SCNet-Max，其他模型在发请求之前就报错。`ensure_quota` 会按前缀去对应平台查余额。

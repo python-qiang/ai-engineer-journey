@@ -16,7 +16,7 @@
 
 - **语言**: Python / JavaScript
 - **本地模型**: Ollama (qwen3:4b, qwen2.5:1.5b)
-- **云端 API**: 阿里云百炼 (OpenAI 兼容格式, qwen3.7-plus)
+- **云端 API**: 阿里云百炼、火山方舟、超算互联网 SCNet (都是 OpenAI 兼容格式, 差异见 week12 notes §9)
 - **框架**: LangChain 1.5 (langchain-core / -openai / -ollama / -chroma), DSPy 3.5
 - **检索**: Chroma, rank-bm25 + jieba (BM25 关键词检索)
 - **Agent / 工具协议**: LangChain create_agent, MCP Python SDK 1.30 (FastMCP), langchain-mcp-adapters
@@ -33,8 +33,9 @@ ai-engineer-journey/
 │   ├── month1_rag_share.md        # 团队 Month 1 RAG 技术总结与分享材料
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
 ├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
+├── tools/provider_probe.py        # 多平台 OpenAI 兼容性探测(思考开关 / JSON / tool_choice / 流式 tool_calls 等)
 ├── src/
-│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、hybrid、rerank、query_rewrite、callgraph、vision、audio、text_metrics、rag、experiment、prompts、structured、tools、agent、lc、skills 等
+│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、hybrid、rerank、query_rewrite、callgraph、vision、audio、text_metrics、rag、experiment、prompts、structured、tools、agent、lc、providers、skills 等
 │   ├── prompts/                   # Prompt 模板库(Jinja2, <类别>/<名字>.v<版本>.j2)
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
 │   │   └── docs/                  # Week 1 学习笔记
