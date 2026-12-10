@@ -568,3 +568,93 @@ HyDE 的假答案几乎写出了原文（"deprecated and removed in the 0.28 rel
    两者交叉检查，不一致的逐条看
 5. 精确匹配：几乎没有误命中的风险，但问法稍微不同就命中不了，命中率低；另外资料更新后缓存要清掉，否则返回旧答案。
    语义缓存：命中率高，但"问题很像、答案不同"的情况会直接给出错误答案。Part E 里只差一个参数名的问题 cosine 在 0.9 以上，说明靠向量相似度判断"是不是同一个问题"不可靠
+
+## 6. 10f 调用图检索（北极星：改这里会影响哪里）
+
+### 6.1 做了什么
+
+- `framework/callgraph.py`：只用 Python 自带的 `ast`。收集每个模块的函数、类、方法定义和 import（含相对导入、`__init__.py` 的再导出），
+  再把每个函数体里的每个 `Call` 解析到项目里的定义，每条边标 confirmed / inferred / unresolved 和原因；调用标准库、第三方库的不算边
+- 语料：httpx 0.29.0 的 `httpx/` 源码（约 8800 行），和 10a-10e 的文档同一个版本
+- 原始输出：`devenv_temp/test_results/week10/10f_call_graph.md`。建图是确定性的；embedding 跑一次、有缓存
+
+### 6.2 三类标注
+
+| 标注 | 边数 | 主要原因 |
+|---|---|---|
+| confirmed | 375 | 类构造 139、模块函数 / 导入 113、`self.方法()` 沿继承找到 107、`super()` 8、模块或类属性 8 |
+| inferred | 285 | 接收者类型不知道、按方法名匹配 274；按参数类型注解 11（`request: Request` 等） |
+| unresolved | 27 | 调用局部变量 14（event hook、DigestAuth 的哈希函数）、self 上项目里没定义的属性 12、调用某个调用的结果 1 |
+
+- 典型的真动态调用：`hook(request)`（用户注册的 event hook）、`self.app(...)`（用户传进来的 WSGI / ASGI 应用）、`self.handler(...)`（MockTransport 的回调）。
+  这些调用的目标在 httpx 源码里根本不存在，任何静态分析都找不到
+- 分析器自己的局限也落在 unresolved 里：`Headers.update` 里的 `self.pop` 继承自标准库 `MutableMapping`；
+  `Cookies` 里嵌套定义的类（`self._CookieCompatRequest`）没有收集；函数内部的 import（`URL.raw` 里的 `RawURL`、`URLPattern` 里的 `URL`）被当成了局部变量。
+  所以 unresolved 不全是"真动态"，有一部分是"这个简单分析器没处理"
+
+### 6.3 推测边靠不靠谱：人工核对 15 条，9 条是对的
+
+| 目标 | inferred 调用者 | 真的 | 错的原因 |
+|---|---|---|---|
+| `Client.send` | 3 | 0 | 都是 `flow.send(response)`：生成器（generator）的 send，和 Client.send 同名 |
+| `URL.copy_with` | 5 | 4 | `URL.__init__` 里调的是 `ParseResult.copy_with` |
+| `Response.read` | 7 | 5 | `self._stream.read()`、`self.file.read()` 是文件对象的 read |
+
+- 方法名越常见越不可靠：`Headers.get` 有 15 个推测调用者，大部分是 `dict.get`、`os.environ.get`
+- 推测边要带"候选数"：`response.close()` 匹配到 8 个 `close` 方法，可信度显然低于只有 1 个候选的边
+- 参数类型注解（type hint）能把一部分推测变准：`_enforce_trailing_slash(self, url: URL)` 里的 `url.copy_with` 只有 1 个候选，是对的
+
+### 6.4 影响范围：只用 confirmed 会漏，加上 inferred 会多
+
+改 `URL.copy_with`，两跳以内的调用者：
+
+| 用哪些边 | 函数数 | 情况 |
+|---|---|---|
+| 只用 confirmed | 4 | 只有 `URL` 自己的 4 个 `copy_*_param` 方法 |
+| confirmed + inferred | 18 | 多出 Client 的 `_merge_url`、`_redirect_url`、`build_request`、代理配置、两个 transport 的 `__init__` 等 |
+
+只用 confirmed 会漏掉真正重要的影响（URL 合并、重定向），因为这些调用的接收者是 `self.base_url`、`url` 这种看不出类型的变量；
+加上 inferred 又会混进错误的边（`URL.__init__` 那条）。产品里应该把两类分开展示：确认的直接列出；推测的标"需要验证"并给出调用所在的那一行代码，
+让用户自己判断——这就是北极星"证据不足时明确标注需要验证"的具体做法。
+
+### 6.5 语义检索 vs 调用图
+
+424 个函数 / 方法各做一个 chunk（带"文件 | 类.方法"标题），用"谁调用了 X？改 X 会影响哪些代码？"（中英各一）检索：
+
+| 目标 | 目标本身的排名（en / zh） | 真实调用者 | 语义 top-10 召回（en / zh） |
+|---|---|---|---|
+| `Client.send` | 1 / 1 | 2 | 1 / 1 |
+| `BaseClient._merge_url` | 1 / 1 | 1 | 0 / 0 |
+| `URL.copy_with` | 1 / 1 | 8 | 6 / 6 |
+| `_api.request` | 14 / 16 | 7 | 0 / 0 |
+| `create_ssl_context` | 1 / 1 | 2 | 2 / 2 |
+| `Response.read` | 3 / 4 | 6 | 0 / 0 |
+
+- **语义检索擅长找入口，不擅长找调用者**：12 次查询里 8 次把目标排第 1，但 52 个真实调用者只召回 18 个。
+  `URL.copy_with` 召回得多，是因为 4 个调用者叫 `copy_add_param` 之类，名字和代码都很像；`Response.read` 的调用者（`Client.send`、auth flow）和 read 本身长得一点都不像
+- 入口找错的两个：`_api.request`（"request"这个词到处都是，排第 14-16）、`Response.read`（排第 3-4，第 1 名是 `ResponseNotRead` 异常）
+- 入口找对的 8 次，沿调用图找到了全部调用者。**这个"全部"不是独立验证**：真实调用者 = confirmed + 人工核对过的 inferred，本来就来自这张图。
+  另外用 grep（`\bname\(`）交叉检查了 6 个目标：grep 多找到的都是同名的其他方法（`AsyncClient.send`、`Request.read`、`Client.request`），没有发现图漏掉的真实调用；
+  但 unresolved 的那 27 条（hook、用户回调）grep 和图都确认不了
+- 结论：两步各管一件事——语义检索把自然语言问题对到代码里的某个函数，调用图从这个函数沿关系扩展；入口错了，后面的扩展全错，所以入口要给用户确认（或取前几名都展开）
+
+### 6.6 结论（限于 httpx 源码、这个约 300 行的分析器）
+
+1. "谁调用了 X"是关系问题，向量检索找不全（18/52）；调用图在入口正确时能找到静态可见的调用
+2. 静态分析的边界很清楚：多态（`transport.handle_request` 有 4 个候选）、同名方法、回调和用户代码，都只能推测或无法解析，必须标出来
+3. 推测边的准确率在 15 条样本上是 60%，所以"影响范围"不能只给一个数字，要分可信程度展示
+4. 本分析器自己也有漏洞（嵌套类、函数内 import、标准库基类），生产环境应换成类型检查器或 LSP（pyright 的 find references）提供的信息
+
+### 6.7 检查题参考答案（10f 文末）
+
+1. 调用者的代码在做别的事，只是其中一行调用了 Client.send，整体语义和 send 不像（比如 `Client.request` 在讲构造请求），向量检索按"像不像"排序，自然排不上来。
+   调用图直接看代码里的调用语句，不管两个函数像不像
+2. `self.send(...)` 在 Client 的方法里，self 就是 Client（或子类），可以沿类和基类找到 `send` 的定义，所以能确认；`flow.send(...)` 里的 flow 是什么类型，
+   静态分析看不出来，只能按方法名去找，项目里叫 send 的有 Client.send 和 AsyncClient.send，就都当候选。实际上 flow 是生成器，`flow.send` 是生成器协议的 send，
+   推测的 3 条全错
+3. `hook` 是从 `self._event_hooks["request"]` 里取出来的变量，里面是用户注册的函数，httpx 源码里根本没有它的定义，只有运行时才知道调用了什么。
+   改 Client.send（或请求 / 响应对象）时，用户的 hook 代码也可能受影响，但静态分析列不出来，只能提示"这里会调用用户代码"
+4. 只用 confirmed：精度高但会漏（URL.copy_with 只有 4 个，漏掉了 Client 的 URL 合并和重定向）；加上 inferred：更全但混进错的边（60% 准确）。
+   产品里应该分开展示：确认的直接列；推测的标"需要验证"，附上调用所在的那行代码和候选数；无法解析的单独提示"这里有动态调用"
+5. 语义检索负责把用户的自然语言问题（"改 URL 拼接会影响哪里"）对到具体的函数；调用图负责从这个函数出发沿调用关系找影响范围。
+   入口找错了，图会忠实地扩展一个错误的函数，给出完全无关的影响范围（`_api.request` 那次第 1 名是 `FunctionAuth.__init__`），所以入口要让用户确认，或者对前几个候选都展开
