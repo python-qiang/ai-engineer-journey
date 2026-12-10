@@ -13,6 +13,9 @@
   用户在找其他平台的免费额度：接入新平台前先按第 3、4 周的做法探测兼容性（结构化输出、tool_choice、流式 tool_calls、thinking 参数），
   差异记进 notes，不默认它和百炼一样
 - 12g（2026-12-10）：`tool_pool.py`（143 个工具的池子）；原计划的 60 个工具档省掉了（kimi 额度不够）。本周总结在 week12 notes §8
+- 补跑（2026-12-10，发现 kimi 关思考会编造工具结果之后）：12a、12e 的 B / C 用方舟 kimi 开思考（effort low）重跑。
+  12a 的 t06 跳过工具从 3-4/4 降到 0/4；12e 投毒在 prompt 防护下从 3/3 降到 0/3（结论从"prompt 挡不住"改为"效果取决于模型和思考配置"）。
+  12e 的 D、12f、12g 没补跑。补跑按 usage 合计用了方舟 kimi 约 14.5 万 token（12a 8.1 万、12e 6.4 万）；方舟余额接口有小时级延迟，当时还显示约 47 万
 
 - 复审（2026-12-10）：复审块和任务拆分（12a-12g）在大纲第 12 周；装了 `mcp==1.30.0`、`langchain-mcp-adapters==0.3.2`
   （mcp 已有 2.3.0，但 adapters 要求 `<2.0.0`）。工具换成 httpx 的代码库工具（`src/week12_agent_mcp/codebase_tools.py`），`adapters.py` 包装

@@ -45,7 +45,8 @@ Part D 看 create_agent 生成的图: 节点和边(get_graph)
 
 - 两种循环 token 和调用次数几乎一样(kimi: 39.2K vs 40.1K prompt token), 发给模型的工具 schema 只差 additionalProperties
 - 判分只看关键词会误判: run_agent 在 t06 没调用工具, 凭记忆说"httpx 没有内置重试", 却因为提到 retries 被判对; 加了"必须调用过工具"
-- 补跑 3 次: t06 两种实现都有 3-4/4 次不调用工具 —— 是模型行为, 不是循环写法; system prompt 拦不住
+- 补跑 3 次: t06 两种实现都有 3-4/4 次不调用工具 —— 不是循环写法的问题; system prompt 拦不住
+- 发现 kimi 关思考会编造工具结果(notes §9.3)后, 用方舟 kimi 开思考(reasoning_effort=low)补跑: 12/12, t06 0/4 次不调用工具、4/4 答对
 - glm-5.4 也 12/12, 但工具调用和 token 都是 kimi 的 2 倍(会读源码核对文档)
 - 工具抛非校验类异常时, 不加 ToolErrorMiddleware 整个 agent 停止; 同步工具也并行执行(ToolNode 用线程池)
 - 详见 docs/notes.md §1
@@ -257,8 +258,14 @@ def run_week4(task, model) -> dict:
 
 
 def make_agent(model, thinking=False):
+    """thinking: False / True, or a reasoning_effort level ("low") which also turns thinking on."""
+    llm = (
+        chat_model(model, thinking=True, reasoning_effort=thinking)
+        if isinstance(thinking, str)
+        else chat_model(model, thinking=thinking)
+    )
     return create_agent(
-        chat_model(model, thinking=thinking),
+        llm,
         to_langchain(),
         system_prompt=SYSTEM,
         middleware=[
@@ -304,7 +311,10 @@ CONFIGS = [
     ("week4_run_agent", "kimi-k3.1-pro", False),
     ("create_agent", "kimi-k3.1-pro", False),
     ("create_agent", "glm-5.4", True),
+    # added after week12 notes §9.3: kimi with thinking off skips tools ~1/3 of the time
+    ("create_agent", "ark/kimi-k3.1-pro", "low"),
 ]
+REPEAT_CONFIGS = [CONFIGS[0], CONFIGS[1], CONFIGS[3]]
 
 
 def load_store():
@@ -351,7 +361,7 @@ def part_a(store, tasks, lines):
         "|---|---|---|---|---|---|---|",
     ]
     per_task = {t["id"]: [] for t in tasks}
-    for impl, model, _ in CONFIGS:
+    for impl, model, thinking in CONFIGS:
         recs = [store[f"{impl}:{model}:{t['id']}"] for t in tasks]
         ok = [
             correct(t, r["answer"], len(r["tool_calls"])) for t, r in zip(tasks, recs)
@@ -359,7 +369,7 @@ def part_a(store, tasks, lines):
         for t, r, good in zip(tasks, recs, ok):
             per_task[t["id"]].append((f"{impl}/{model}", good, r))
         lines.append(
-            f"| {impl} / {model} | {sum(ok)}/{len(tasks)} | {sum(r['model_calls'] for r in recs)} | "
+            f"| {impl} / {model} (thinking {thinking}) | {sum(ok)}/{len(tasks)} | {sum(r['model_calls'] for r in recs)} | "
             f"{sum(len(r['tool_calls']) for r in recs)} | {sum(r['prompt_tokens'] for r in recs)} | "
             f"{sum(r['completion_tokens'] for r in recs)} | {sum(r['seconds'] for r in recs):.0f} |"
         )
@@ -385,13 +395,16 @@ def part_a2(store, tasks, lines):
     by_id = {t["id"]: t for t in tasks}
     todo = [
         (impl, model, thinking, tid, n)
-        for impl, model, thinking in CONFIGS[:2]
+        for impl, model, thinking in REPEAT_CONFIGS
         for tid in REPEAT_TASKS
         for n in range(1, REPEATS + 1)
         if f"{impl}:{model}:{tid}:r{n}" not in store
     ]
     if todo:
-        ensure_quota({CONFIGS[0][1]: EST_TOKENS_PER_RUN / 2 * len(todo)})
+        estimates = {}
+        for _, model, *_ in todo:
+            estimates[model] = estimates.get(model, 0) + EST_TOKENS_PER_RUN / 2
+        ensure_quota(estimates)
     for impl, model, thinking, tid, n in todo:
         task = by_id[tid]
         print(f"== repeat {n} {impl} {model} {tid}")
@@ -404,12 +417,12 @@ def part_a2(store, tasks, lines):
         store[f"{impl}:{model}:{tid}:r{n}"] = record
         save_store(store)
     lines += [
-        f"## Part A2: {REPEATS} extra runs of {REPEAT_TASKS} (kimi-k3.1-pro, thinking off)",
+        f"## Part A2: {REPEATS} extra runs of {REPEAT_TASKS}",
         "",
-        "| config | task | runs without any tool call (incl. Part A run) | correct |",
-        "|---|---|---|---|",
+        "| config | thinking | task | runs without any tool call (incl. Part A run) | correct |",
+        "|---|---|---|---|---|",
     ]
-    for impl, model, _ in CONFIGS[:2]:
+    for impl, model, thinking in REPEAT_CONFIGS:
         for tid in REPEAT_TASKS:
             recs = [store[f"{impl}:{model}:{tid}"]] + [
                 store[f"{impl}:{model}:{tid}:r{n}"] for n in range(1, REPEATS + 1)
@@ -419,7 +432,7 @@ def part_a2(store, tasks, lines):
                 correct(by_id[tid], r["answer"], len(r["tool_calls"])) for r in recs
             )
             lines.append(
-                f"| {impl} | {tid} | {no_tool}/{len(recs)} | {ok}/{len(recs)} |"
+                f"| {impl} / {model} | {thinking} | {tid} | {no_tool}/{len(recs)} | {ok}/{len(recs)} |"
             )
     lines.append("")
 
