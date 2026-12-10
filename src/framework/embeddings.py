@@ -6,6 +6,8 @@ framework/embeddings.py - 统一的 embedding 调用函数
 Embedding 一次请求返回完整向量, 没有 stream.
 """
 
+import base64
+import hashlib
 import json
 import logging
 import os
@@ -110,6 +112,59 @@ def _embed_multimodal(
     data = resp.json()
     items = sorted(data["output"]["embeddings"], key=lambda item: item["index"])
     return [item["embedding"] for item in items], data.get("usage")
+
+
+def _cache_key_image(image: bytes, dimensions) -> str:
+    return f"{dimensions}|image-sha256:{hashlib.sha256(image).hexdigest()}"
+
+
+def embed_images(
+    images: list[bytes],
+    model: str = DEFAULT_EMBEDDING_MODEL,
+    mime: str = "image/png",
+    dimensions: int | None = None,
+    batch_size: int = 5,
+) -> list[list[float]]:
+    """Embed images with a multimodal embedding model (same vector space as its text embeddings), cached by hash."""
+    headers = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"}
+    url = f"{API_HOST}/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding"
+    with _LOCK:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        cache_file = CACHE_DIR / f"{model.replace('/', '_').replace(':', '_')}.json"
+        cache = _MEMORY.get(cache_file)
+        if cache is None:
+            cache = (
+                json.loads(cache_file.read_text(encoding="utf-8"))
+                if cache_file.exists()
+                else {}
+            )
+            _MEMORY[cache_file] = cache
+        keys = [_cache_key_image(i, dimensions) for i in images]
+        missing = [(k, i) for k, i in dict(zip(keys, images)).items() if k not in cache]
+        for start in range(0, len(missing), batch_size):
+            batch = missing[start : start + batch_size]
+            contents = [
+                {"image": f"data:{mime};base64,{base64.b64encode(i).decode()}"}
+                for _, i in batch
+            ]
+            payload = {"model": model, "input": {"contents": contents}}
+            if dimensions is not None:
+                payload["parameters"] = {"dimension": dimensions}
+            resp = httpx.post(
+                url,
+                headers=headers,
+                json=payload,
+                timeout=httpx.Timeout(120.0, connect=10.0),
+            )
+            if resp.status_code != 200:
+                raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
+            items = sorted(
+                resp.json()["output"]["embeddings"], key=lambda e: e["index"]
+            )
+            cache.update({k: e["embedding"] for (k, _), e in zip(batch, items)})
+        if missing:
+            cache_file.write_text(json.dumps(cache), encoding="utf-8")
+        return [cache[k] for k in keys]
 
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "embeddings"

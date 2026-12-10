@@ -47,7 +47,7 @@ ai-engineer-journey/
 │   ├── week08_naive_rag/          # Naive RAG、失败案例集、rag_demo.py
 │   ├── week09_langchain/          # LangChain 1.x: LCEL、模板与结构化输出、LCEL 版 RAG、对话历史、框架边界、DSPy 入门
 │   ├── week10_advanced_rag/       # Advanced RAG: httpx 语料与 56 题评测集(corpus.py), Hybrid(10b) / Rerank(10c) / Query Rewrite(10d) / Pipeline 与评估(10e) / 调用图(10f)
-│   ├── week11_multimodal/         # 多模态: media.py 生成测试图片(data/images/), 图片理解(11a) / 语音识别(11b) / 语音问答(11c) / 多模态 RAG(进行中)
+│   ├── week11_multimodal/         # 多模态: media.py 生成测试图片(data/images/), 图片理解(11a) / 语音识别(11b) / 语音问答(11c) / 多模态 RAG(11d, data/report/)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
@@ -113,4 +113,4 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Month 1 团队交付：Demo + 技术总结与分享材料（`docs/month1_rag_share.md`）
 - [x] Week 9: LangChain 1.x 与 LCEL (01a Runnable 协议, 02a 模板与结构化输出, 03a LCEL 版 RAG, 04a 对话历史, 05a 框架边界与 Workflow vs Agent, 05b DSPy 入门)
 - [x] Week 10: Advanced RAG (10a 语料与评测集, 10b Hybrid BM25 + 融合, 10c Rerank, 10d Query Rewrite, 10e LCEL Pipeline + 端到端评估, 10f 调用图检索)
-- [ ] Week 11: 多模态 (11a 图片理解 ✅, 11b 语音识别 ✅, 11c 语音问答闭环 ✅, 11d 进行中)
+- [x] Week 11: 多模态 (11a 图片理解, 11b 语音识别, 11c 语音问答闭环, 11d 多模态 RAG)

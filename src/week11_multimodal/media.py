@@ -338,3 +338,265 @@ HOTWORDS = [
 if __name__ == "__main__":
     truth = build()
     print({k: v for k, v in truth["sizes"].items()})
+
+
+# ---------- multimodal RAG corpus (11d): a report whose key numbers live only in charts / diagrams ----------
+REPORT_DIR = Path(__file__).resolve().parent / "data" / "report"
+REGIONS = {"华东": 412, "华南": 356, "华北": 298, "西南": 187, "西北": 96}  # 百万元
+PRODUCT_SHARE = {"云服务": 46, "硬件": 31, "咨询": 15, "其他": 8}  # %
+COMPLAINTS = [42, 38, 51, 29, 33, 27]  # 1-6 月
+REPORT_TEXT = {
+    1: (
+        "示例公司 2026 年上半年经营报告",
+        [
+            "编制：经营分析部",
+            "目录：一、经营概况  二、区域销售  三、产品结构  四、系统架构  五、客户服务  六、人员与办公  七、风险与展望",
+        ],
+    ),
+    2: (
+        "一、经营概况",
+        [
+            "上半年公司营业收入同比增长 18%，毛利率保持在 37% 左右。",
+            "新签合同金额创历史新高，其中政府和金融行业客户贡献最大。",
+            "经营现金流连续两个季度为正，应收账款周转天数缩短到 64 天。",
+        ],
+    ),
+    3: ("二、区域销售", ["各区域上半年销售额见图 1。"]),
+    4: ("三、产品结构", ["各产品线收入占比见图 2。"]),
+    5: ("四、系统架构", ["订单系统的服务调用关系见图 3。"]),
+    6: ("五、客户服务", ["上半年每月收到的客户投诉数量见图 4。"]),
+    7: (
+        "六、人员与办公",
+        [
+            "截至 6 月底，公司员工共 1260 人，其中研发人员占 43%。",
+            "新办公楼位于杭州市滨江区江南大道 588 号，预计 10 月启用。",
+            "上半年员工主动离职率为 4.2%，低于行业平均水平。",
+        ],
+    ),
+    8: (
+        "七、风险与展望",
+        [
+            "主要风险：海外芯片供应不稳定，可能影响下半年硬件交付。",
+            "下半年目标：云服务收入占比提升到 50% 以上，并在西北区域新设两个销售网点。",
+        ],
+    ),
+}
+REPORT_QUESTIONS = [
+    {
+        "id": "v1",
+        "kind": "chart",
+        "page": 3,
+        "question": "上半年华东区域的销售额是多少?",
+        "answer": ["412"],
+    },
+    {
+        "id": "v2",
+        "kind": "chart",
+        "page": 3,
+        "question": "哪个区域上半年销售额最低?",
+        "answer": ["西北"],
+    },
+    {
+        "id": "v3",
+        "kind": "chart",
+        "page": 4,
+        "question": "云服务收入占公司总收入的百分之几?",
+        "answer": ["46"],
+    },
+    {
+        "id": "v4",
+        "kind": "chart",
+        "page": 4,
+        "question": "硬件产品线的收入占比是多少?",
+        "answer": ["31"],
+    },
+    {
+        "id": "v5",
+        "kind": "diagram",
+        "page": 5,
+        "question": "订单服务直接连到哪几个组件?",
+        "answer": ["支付服务", "库存服务", "消息队列"],
+    },
+    {
+        "id": "v6",
+        "kind": "diagram",
+        "page": 5,
+        "question": "通知服务的消息是从哪里来的?",
+        "answer": ["消息队列"],
+    },
+    {
+        "id": "v7",
+        "kind": "chart",
+        "page": 6,
+        "question": "上半年哪个月的客户投诉最多?",
+        "answer": ["3月"],
+    },
+    {
+        "id": "v8",
+        "kind": "chart",
+        "page": 6,
+        "question": "6 月份收到了多少起客户投诉?",
+        "answer": ["27"],
+    },
+    {
+        "id": "t1",
+        "kind": "text",
+        "page": 2,
+        "question": "上半年营业收入同比增长了多少?",
+        "answer": ["18%"],
+    },
+    {
+        "id": "t2",
+        "kind": "text",
+        "page": 2,
+        "question": "应收账款周转天数现在是多少天?",
+        "answer": ["64"],
+    },
+    {
+        "id": "t3",
+        "kind": "text",
+        "page": 7,
+        "question": "公司现在一共有多少员工?",
+        "answer": ["1260"],
+    },
+    {
+        "id": "t4",
+        "kind": "text",
+        "page": 7,
+        "question": "新办公楼在哪里, 什么时候启用?",
+        "answer": ["江南大道", "10月"],
+    },
+    {
+        "id": "t5",
+        "kind": "text",
+        "page": 8,
+        "question": "下半年硬件交付面临什么风险?",
+        "answer": ["芯片"],
+    },
+    {
+        "id": "t6",
+        "kind": "text",
+        "page": 8,
+        "question": "下半年计划在哪个区域新设销售网点?",
+        "answer": ["西北"],
+    },
+]
+
+
+def _figure_png(draw_fn, size=(6.4, 3.6)) -> bytes:
+    font_manager.fontManager.addfont(str(FONT_PATH))
+    plt.rcParams["font.family"] = font_manager.FontProperties(
+        fname=str(FONT_PATH)
+    ).get_name()
+    fig, ax = plt.subplots(figsize=size, dpi=120)
+    draw_fn(ax)
+    fig.tight_layout()
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png")
+    plt.close(fig)
+    return buf.getvalue()
+
+
+def _region_chart(ax):
+    ax.bar(list(REGIONS), list(REGIONS.values()), color="#4C72B0")
+    ax.set_title("图 1  2026 年上半年各区域销售额（百万元）")
+    ax.set_ylim(0, 480)
+    ax.grid(axis="y", alpha=0.3)
+
+
+def _share_chart(ax):
+    ax.pie(
+        list(PRODUCT_SHARE.values()),
+        labels=list(PRODUCT_SHARE),
+        autopct="%d%%",
+        startangle=90,
+    )
+    ax.set_title("图 2  各产品线收入占比")
+
+
+def _complaint_chart(ax):
+    ax.plot([f"{m}月" for m in range(1, 7)], COMPLAINTS, marker="o", color="#C44E52")
+    ax.set_title("图 4  月度客户投诉数量（起）")
+    ax.set_ylim(0, 60)
+    ax.grid(alpha=0.3)
+
+
+def _architecture_png() -> bytes:
+    image = Image.new("RGB", (900, 420), "white")
+    draw = ImageDraw.Draw(image)
+    boxes = {
+        "用户": (30, 180),
+        "API 网关": (190, 180),
+        "订单服务": (370, 180),
+        "支付服务": (580, 70),
+        "库存服务": (580, 290),
+        "消息队列": (580, 180),
+        "通知服务": (760, 180),
+    }
+    for name, (x, y) in boxes.items():
+        draw.rectangle(
+            (x, y, x + 120, y + 50), outline=(40, 40, 40), width=2, fill=(235, 242, 252)
+        )
+        draw.text((x + 10, y + 12), name, fill="black", font=font(20))
+
+    def arrow(a, b):
+        (x1, y1), (x2, y2) = boxes[a], boxes[b]
+        start, end = (x1 + 120, y1 + 25), (x2, y2 + 25)
+        draw.line((start, end), fill=(60, 60, 60), width=3)
+        draw.polygon(
+            [end, (end[0] - 12, end[1] - 6), (end[0] - 12, end[1] + 6)],
+            fill=(60, 60, 60),
+        )
+
+    for a, b in [
+        ("用户", "API 网关"),
+        ("API 网关", "订单服务"),
+        ("订单服务", "支付服务"),
+        ("订单服务", "库存服务"),
+        ("订单服务", "消息队列"),
+        ("消息队列", "通知服务"),
+    ]:
+        arrow(a, b)
+    draw.text((330, 380), "图 3  订单系统服务调用关系", fill="black", font=font(18))
+    return png_bytes(image)
+
+
+def build_report() -> list[Path]:
+    """report.pdf (8 A4 pages) + one PNG per page rendered at 100 dpi."""
+    figures = {
+        3: _figure_png(_region_chart),
+        4: _figure_png(_share_chart, size=(5.6, 4.0)),
+        5: _architecture_png(),
+        6: _figure_png(_complaint_chart),
+    }
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    doc = pymupdf.open()
+    for number in range(1, 9):
+        title, paragraphs = REPORT_TEXT[number]
+        page = doc.new_page()
+        page.insert_text((60, 80), title, fontname="china-s", fontsize=20)
+        y = 120
+        for paragraph in paragraphs:
+            for k in range(0, len(paragraph), 34):
+                page.insert_text(
+                    (60, y), paragraph[k : k + 34], fontname="china-s", fontsize=12
+                )
+                y += 20
+            y += 8
+        if number in figures:
+            page.insert_image(
+                pymupdf.Rect(60, y + 10, 535, y + 330), stream=figures[number]
+            )
+        page.insert_text((280, 800), f"- {number} -", fontname="china-s", fontsize=9)
+    pdf = REPORT_DIR / "report.pdf"
+    doc.save(pdf)
+    paths = []
+    for number, page in enumerate(pymupdf.open(pdf), start=1):
+        path = REPORT_DIR / f"page_{number}.png"
+        page.get_pixmap(dpi=100).save(path)
+        paths.append(path)
+    (REPORT_DIR / "questions.json").write_text(
+        json.dumps({"questions": REPORT_QUESTIONS}, ensure_ascii=False, indent=1),
+        encoding="utf-8",
+    )
+    return paths

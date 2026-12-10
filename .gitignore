@@ -16,3 +16,4 @@ sessions/
 
 # Embedding vector cache (regenerable)
 .cache/
+src/week11_multimodal/data/report/report.pdf

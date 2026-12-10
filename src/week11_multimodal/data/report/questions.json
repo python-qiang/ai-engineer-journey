@@ -1,0 +1,133 @@
+{
+ "questions": [
+  {
+   "id": "v1",
+   "kind": "chart",
+   "page": 3,
+   "question": "上半年华东区域的销售额是多少?",
+   "answer": [
+    "412"
+   ]
+  },
+  {
+   "id": "v2",
+   "kind": "chart",
+   "page": 3,
+   "question": "哪个区域上半年销售额最低?",
+   "answer": [
+    "西北"
+   ]
+  },
+  {
+   "id": "v3",
+   "kind": "chart",
+   "page": 4,
+   "question": "云服务收入占公司总收入的百分之几?",
+   "answer": [
+    "46"
+   ]
+  },
+  {
+   "id": "v4",
+   "kind": "chart",
+   "page": 4,
+   "question": "硬件产品线的收入占比是多少?",
+   "answer": [
+    "31"
+   ]
+  },
+  {
+   "id": "v5",
+   "kind": "diagram",
+   "page": 5,
+   "question": "订单服务直接连到哪几个组件?",
+   "answer": [
+    "支付服务",
+    "库存服务",
+    "消息队列"
+   ]
+  },
+  {
+   "id": "v6",
+   "kind": "diagram",
+   "page": 5,
+   "question": "通知服务的消息是从哪里来的?",
+   "answer": [
+    "消息队列"
+   ]
+  },
+  {
+   "id": "v7",
+   "kind": "chart",
+   "page": 6,
+   "question": "上半年哪个月的客户投诉最多?",
+   "answer": [
+    "3月"
+   ]
+  },
+  {
+   "id": "v8",
+   "kind": "chart",
+   "page": 6,
+   "question": "6 月份收到了多少起客户投诉?",
+   "answer": [
+    "27"
+   ]
+  },
+  {
+   "id": "t1",
+   "kind": "text",
+   "page": 2,
+   "question": "上半年营业收入同比增长了多少?",
+   "answer": [
+    "18%"
+   ]
+  },
+  {
+   "id": "t2",
+   "kind": "text",
+   "page": 2,
+   "question": "应收账款周转天数现在是多少天?",
+   "answer": [
+    "64"
+   ]
+  },
+  {
+   "id": "t3",
+   "kind": "text",
+   "page": 7,
+   "question": "公司现在一共有多少员工?",
+   "answer": [
+    "1260"
+   ]
+  },
+  {
+   "id": "t4",
+   "kind": "text",
+   "page": 7,
+   "question": "新办公楼在哪里, 什么时候启用?",
+   "answer": [
+    "江南大道",
+    "10月"
+   ]
+  },
+  {
+   "id": "t5",
+   "kind": "text",
+   "page": 8,
+   "question": "下半年硬件交付面临什么风险?",
+   "answer": [
+    "芯片"
+   ]
+  },
+  {
+   "id": "t6",
+   "kind": "text",
+   "page": 8,
+   "question": "下半年计划在哪个区域新设销售网点?",
+   "answer": [
+    "西北"
+   ]
+  }
+ ]
+}
