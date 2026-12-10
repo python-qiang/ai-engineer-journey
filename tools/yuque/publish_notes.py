@@ -71,6 +71,17 @@ def week_notes() -> list[tuple[str, str]]:
         ),
         ("Month 1 RAG 全链路技术总结", re.sub(r"^# .*\n", "", share)),
         (
+            "第 11 周 多模态(图片理解 / 语音识别 / 语音问答 / 多模态 RAG)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week11_multimodal/docs/notes.md").read_text(
+                    encoding="utf-8"
+                ),
+            ),
+        ),
+        (
             "第 10 周 Advanced RAG(Hybrid / Rerank / 改写 / 端到端评估 / 调用图)",
             repo_link
             + re.sub(
@@ -214,6 +225,16 @@ THEORY_DOCS = [
         '问: 代码"改这里会影响哪里"怎么查? 调用图能确认什么?',
         "theory_call_graph.md",
         "RAG 原理",
+    ),
+    (
+        "问: 文档里有图表和架构图, RAG 怎么做? 三种做法怎么选?",
+        "theory_multimodal_rag.md",
+        "08 多模态",
+    ),
+    (
+        "问: 语音识别和语音问答怎么选型、怎么评估?",
+        "theory_speech_pipeline.md",
+        "08 多模态",
     ),
 ]
 
