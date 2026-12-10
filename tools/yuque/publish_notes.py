@@ -70,6 +70,17 @@ def week_notes() -> list[tuple[str, str]]:
             .split("\n", 1)[1],
         ),
         ("Month 1 RAG 全链路技术总结", re.sub(r"^# .*\n", "", share)),
+        (
+            "第 10 周 Advanced RAG(Hybrid / Rerank / 改写 / 端到端评估 / 调用图)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week10_advanced_rag/docs/notes.md").read_text(
+                    encoding="utf-8"
+                ),
+            ),
+        ),
     ]
 
 
@@ -187,6 +198,21 @@ THEORY_DOCS = [
     (
         "问: RAG 评测集怎么出题? 怎么检查题目有没有照抄原文?",
         "theory_eval_set_design.md",
+        "RAG 原理",
+    ),
+    (
+        "问: Hybrid、Rerank、Query Rewrite 该先上哪个? 怎么判断有没有用?",
+        "theory_advanced_rag_choice.md",
+        "RAG 原理",
+    ),
+    (
+        "问: 模型可能已经背过资料, RAG 评估还有意义吗? 怎么测?",
+        "theory_rag_contamination.md",
+        "RAG 原理",
+    ),
+    (
+        '问: 代码"改这里会影响哪里"怎么查? 调用图能确认什么?',
+        "theory_call_graph.md",
         "RAG 原理",
     ),
 ]
