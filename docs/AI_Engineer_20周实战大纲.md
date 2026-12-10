@@ -1977,8 +1977,8 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 **追加验收：**
 
-- [ ]  写出至少 1 个能被 Agent 自主发现并加载的 Skill
-- [ ]  有全量 prompt vs 按需加载的 token / 效果对比数据
+- [x]  写出至少 1 个能被 Agent 自主发现并加载的 Skill（12f：4 个 skill，按需加载时 5 道题都选对）
+- [x]  有全量 prompt vs 按需加载的 token / 效果对比数据（12f，week12 notes §6）
 
 #### 开课复审（2026-12-10）
 

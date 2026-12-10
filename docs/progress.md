@@ -5,7 +5,7 @@
 
 ## 当前位置
 
-**Week 12（Agent 与 MCP）进行中（2026-12-10）：12a-12e 完成；下一个是 12f（Agent Skills：SKILL.md + 按需加载 vs 全量 prompt）**
+**Week 12（Agent 与 MCP）进行中（2026-12-10）：12a-12f 完成；下一个是 12g（工具变多时的选择：全量 / LLM 预选 / embedding 语义路由）**
 
 - 复审（2026-12-10）：复审块和任务拆分（12a-12g）在大纲第 12 周；装了 `mcp==1.30.0`、`langchain-mcp-adapters==0.3.2`
   （mcp 已有 2.3.0，但 adapters 要求 `<2.0.0`）。工具换成 httpx 的代码库工具（`src/week12_agent_mcp/codebase_tools.py`），`adapters.py` 包装
@@ -19,6 +19,7 @@
 - 12e（2026-12-10）：`evil_server.py`（模拟投毒的第三方 server）。**额度教训**：第一次 Part D 用 qwen4-max 全部撞上限，白花约 18.5 万；
   12e 之后 qwen4-max 约 18.7 万、kimi 约 50.6 万、glm-5.4 约 46 万（开思考很费）、qwen3-vl-rerank 约 15 万。
   之后的 agent 实验先用 1 次小规模试跑看会不会撞上限，再放量。见 notes §5
+- 12f（2026-12-10）：`framework/skills.py`（SKILL.md 加载器）+ `src/week12_agent_mcp/skills/` 4 个 skill。见 notes §6
 
 **Week 11（多模态）全部完成（2026-12-10）：11a-11d**
 
