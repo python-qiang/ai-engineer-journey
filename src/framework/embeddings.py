@@ -9,6 +9,7 @@ Embedding 一次请求返回完整向量, 没有 stream.
 import json
 import logging
 import os
+import threading
 from pathlib import Path
 
 import httpx
@@ -113,6 +114,7 @@ def _embed_multimodal(
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "embeddings"
 _MEMORY: dict[Path, dict[str, list[float]]] = {}
+_LOCK = threading.Lock()  # LCEL batch() may call embed_many from several threads
 
 
 def embed_many(
@@ -133,6 +135,11 @@ def embed_many(
     Returns:
         One vector per input text, in input order.
     """
+    with _LOCK:
+        return _embed_many(texts, model, url, dimensions, batch_size)
+
+
+def _embed_many(texts, model, url, dimensions, batch_size):
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{model.replace('/', '_').replace(':', '_')}.json"
     cache = _MEMORY.get(cache_file)

@@ -1699,13 +1699,16 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 10d（2026-12-10）：`framework/query_rewrite.py`（翻译 / HyDE / Multi-Query / 分解 / 迭代追问，带缓存）。不用 rerank 时 HyDE / 分解把第一段 hit@5
   0.79 → 0.88；rerank 之后没有一种改写超过不改写（召回已饱和），HyDE 在冲突题上被模型记忆带偏；q08 是 rerank 解决的，迭代检索只触发 2/24 次；
   唯一漏召回 m06 是 CHANGELOG 切分问题。10e 流水线不加改写。详见 week10 notes §4
+- 10e（2026-12-10）：LCEL 流水线（dense top-20 → rerank → top-5 → qwen4-max）+ kimi 评委。闭卷 33/48（数据污染确实存在），naive 41/48，
+  advanced 46/48（test 24/24）；冲突题 advanced 4/4、其他两种 1/4；无答案题 8/8 拒答；反事实语料 4 道有明确数字的题都跟资料走；
+  剩下的错 1 道检索（m06 切分）、1 道生成（p07 搬错示例）；语义缓存风险：只差一个参数名的问题 cosine 0.91。周汇总表见 week10 notes §5.8
 
 #### 本周验收标准
 
-- [ ]  实现了 Query Rewrite、Hybrid Search、Reranking 三大优化
-- [ ]  Advanced RAG 在测试集上的表现明显优于 Naive RAG
-- [ ]  有量化的 A/B 测试数据
-- [ ]  理解每种优化的适用场景和性能开销
+- [x]  实现了 Query Rewrite、Hybrid Search、Reranking 三大优化
+- [x]  Advanced RAG 在测试集上的表现明显优于 Naive RAG（test 答对 24/24 vs 19/24；检索 hit@5 1.00 vs 0.79）
+- [x]  有量化的 A/B 测试数据
+- [x]  理解每种优化的适用场景和性能开销
 
 ---
 

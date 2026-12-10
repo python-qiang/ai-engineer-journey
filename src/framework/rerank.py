@@ -9,6 +9,7 @@ qwen3-vl-rerank 是唯一有免费额度的 rerank 模型, 只能走原生接口
 import hashlib
 import json
 import os
+import threading
 from pathlib import Path
 
 import httpx
@@ -21,6 +22,9 @@ _URL = (
 )
 
 usage_tokens = {"total": 0, "calls": 0}
+_LOCK = (
+    threading.Lock()
+)  # the JSON cache file is read and rewritten whole; LCEL batch() calls from threads
 
 
 def _call(query: str, documents: list[str], model: str, instruct: str | None):
@@ -82,6 +86,11 @@ def rerank_scores(
 
     Scores are only comparable within one model (and one instruct); 0.5 is not "half relevant".
     """
+    with _LOCK:
+        return _rerank_scores(query, documents, instruct, model)
+
+
+def _rerank_scores(query, documents, instruct, model):
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{model}.json"
     cache = _load_cache(model)

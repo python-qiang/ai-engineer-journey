@@ -5,7 +5,7 @@
 
 ## 当前位置
 
-**Week 10（Advanced RAG）进行中：10a-10d 完成，下一个是 10e 完整 Pipeline（LCEL）+ 生成评估**
+**Week 10（Advanced RAG）进行中：10a-10e 完成，下一个是 10f 调用图检索（北极星）**
 
 - 10a（2026-12-09）：语料换成 httpx 0.29.0（clone 到 `devenv_temp/references/repos/`，不入库），`src/week10_advanced_rag/corpus.py`
   和 56 题评测集；dense 基线和发现见 week10 notes §1。复审块和任务拆分（10a-10f）在大纲第 10 周末尾
@@ -15,7 +15,8 @@
   qwen3-vl-rerank 免费额度剩约 44 万（约 215 token / 对，每题约 5K），qwen4-max 剩约 71 万。见 notes §3
 - 10d（2026-12-10）：`framework/query_rewrite.py`；rerank 之后改写没有收益，10e 流水线 = dense top-20 → rerank → 生成，不加改写；
   `embed_many` 加了进程内缓存（70 MB 缓存文件不再每次重读）。见 notes §4
-- 10e 要加 closed-book（闭卷）基线和 counterfactual（改过事实的）语料，应对模型已经背过 httpx 的问题（notes §0，2026-12-10 用户提问）
+- 10e（2026-12-10）：闭卷基线 + 反事实语料都做了（应对数据污染，notes §0）；advanced 46/48、闭卷 33/48；周汇总表在 notes §5.8。
+  `rerank_scores` / `embed_many` 加了线程锁（LCEL batch）。10e 之后 qwen4-max 剩约 44.7 万、kimi-k3.1-pro 约 84.8 万、qwen3-vl-rerank 约 23.6 万
 
 - 2026-12-09 读百炼和 Ollama 文档后回头复查了第 1-9 周：改了 `stream_chat`（本地模型改发 `max_tokens` / `reasoning_effort`，
   新增 `extra_body`），补了第 1-5 周 notes 的"和官方文档对照"段落，04b 新增 Part 3（reasoning_effort / thinking_budget）。
@@ -41,7 +42,7 @@
    和 `qwen3:4b-instruct-2507-q4_K_M`（2026-12-09 拉取，非思考版，可做同尺寸"思考 vs 不思考"对照）
    百炼 CLI 已装（`bailian-cli@2.21.0`，公网 npm、`--ignore-scripts`；遥测在 `~/.bailian/config.json` 关闭；OAuth 已登录）。
    `free_models.load_quotas` 现在优先用 `bl usage free`，控制台抓取只作后备；全部免费模型的"用完即停"都是 ON
-1. 第 10 周按大纲复审块的拆分推进：10e Pipeline → 10f 调用图；
+1. 第 10 周剩 10f 调用图检索（`httpx/` 源码 + `ast`，三类标注：确认 / 推测 / 无法解析）；
    每个任务文件前先跑 `tools/yuque/sync_quick_notes.py`；靶子是多跳、冲突（CHANGELOG）、中文问题，以及回归集的 q08
 2. 可选：04e 留的消融实验；第 3 周 05a 留的两个未验证原因（弱模型复制上一次输出 / 读不懂英文错误信息）；
    第 4 周 02a 没做的"无意义工具名"对照
@@ -62,7 +63,7 @@
 
 ## 用户自己的待办（不阻塞教练推进）
 
-- 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a、第 9 周 01a-05b、第 10 周 10a-10d 都还没答）
+- 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a、第 9 周 01a-05b、第 10 周 10a-10e 都还没答）
 - 重写 4 个核心函数：余弦、hit@k/MRR、`recursive_split`、`build_context`（见 `self_study_guide.md`）
 - 确认百炼控制台"只用免费额度 / 用完即停"仍然开启（2026-12-09 用 `bl usage free` 确认：全部免费模型 Auto-Stop 为 ON）
 - 离职前拷走 `devenv_temp/` 和 `.env.dev`（都不在 git 里）；项目结束后退出语雀和阿里云登录，让 cookie 失效；运行 `bl auth logout` 清掉百炼 CLI 存在 `~/.bailian/oauth/` 的明文凭据
