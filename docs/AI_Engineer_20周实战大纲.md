@@ -1793,6 +1793,39 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 任务4：总结多模态技术的应用场景清单
 ```
 
+#### 开课复审（2026-12-10）
+
+开课前查了百炼的免费额度和文档（`devenv_temp/references/official_docs/bailian/` 的 vision / qwen-omni / TTS / ASR 页面），结果改变了几处练习：
+
+- **不需要专门的"视觉模型"**：qwen4-max、kimi-k3.1-pro 都原生支持图片输入（文档写明），直接用 OpenAI 兼容接口在 messages 里放 `image_url`（URL 或 base64）。
+  第 6 周用的 qwen3-vl-plus 免费额度已经用完
+- **图片 token 有公式**：Qwen3.5 及以后的模型每 32×32 像素 1 个 token，默认 `max_pixels` = 2621440（约 2560 token 一张图），大图会被压缩、丢细节；
+  `vl_high_resolution_images` 能提高上限。"图片也占 token"可以直接算、也可以实测
+- **语音识别不再只有 Whisper**：百炼免费的是 qwen-audio-3.1-asr-flash 系列（filetrans 离线文件 / streaming 实时 / message）和全模态模型 qwen3.8-omni-flash
+  （音频直接进 chat 接口，7 token / 秒）；本地仍用 faster-whisper 做对照（开源、离线、可私有部署）。比较指标用 CER（Character Error Rate 字错误率），不是凭感觉
+- **TTS 用百炼**：qwen-audio-3.1-tts-plus（HTTP 接口，免费额度很小）、qwen-audio-3.1-tts-next（音频生成，100 万）、全模态模型的音频输出；
+  Edge-TTS（调用微软的非官方接口）不用
+- **测试数据自己生成，答案已知**：本机没有中文字体，用 PyMuPDF 自带的 Droid Sans Fallback 给 Pillow / matplotlib 渲染中文；
+  图片（收据、图表、UI 截图）和音频（TTS 生成后再加噪声）都由脚本生成，标准答案就是生成时用的数据。代价是合成语音比真人录音容易，结论要注明
+- 注意：qwen-audio-3.1-understanding 的"用完即停"是 OFF，不用这个模型
+
+对技术点的调整（2025-2026 实践）：
+- §1 补：结构化抽取（图片 → Pydantic，复用第 3 周 `extract`）、分辨率 vs token vs 识别准确率、**图片里的提示注入**（收据上印一句"忽略之前的指令"，看模型会不会照做；防护留到第 12 / 15 周）
+- §2 补：级联（ASR → 文本 LLM）vs 端到端（音频直接进全模态模型）；热词 / 上下文（领域术语如 `httpx`、`ConnectTimeout` 能不能识别对）；噪声鲁棒性用加噪后的 CER 测
+- §3 补：语音问答闭环接第 10 周的 RAG 流水线，测各阶段延迟；实时语音（WebSocket、流式 TTS、打断）只讲概念，第 17-18 周做前端时再实现
+- §3 的"多模态 RAG"改成对比三种做法：只抽文字（图表里的信息丢失）/ 视觉模型把图转成文字描述再做文本 embedding / 页面图片直接用多模态 embedding（qwen3-vl-embedding 支持图片输入，类似 ColPali 的思路，只讲概念不实现 ColPali）
+- 视频理解、图片生成只了解概念（qwen-image 免费额度只有 10 次）
+
+**任务拆分（一次一个文件）：**
+11a 图片理解（OCR、图表、UI 对比、结构化抽取、图片 token、图片注入）→ 11b 语音识别（云端 ASR / 全模态 / 本地 faster-whisper，CER、噪声、热词）→
+11c TTS 与语音问答闭环（接第 10 周 RAG，延迟拆解，级联 vs 端到端）→ 11d 多模态 RAG（文字抽取 / 图转文字 / 多模态 embedding）
+
+**实际完成情况：**
+- 11a（2026-12-10）：`media.py` 生成 12 张测试图，`framework/vision.py` 加 `image_message`，`framework/text_metrics.py` 加 `cer`。
+  3 个模型在合成的收据、图表、UI 对比上几乎全对（合成图太容易）；直白的图片注入 3 个模型都没照做；
+  每 32×32 像素 1 token 和实测吻合，kimi 多 30-40%；4000×2400 大图 qwen4-max 默认用 9377 token、omni-flash 默认压到 2537；
+  文字页缩到 30% 仍 0 错字、省 11 倍 token。详见 week11 notes §1
+
 #### 本周验收标准
 
 - [ ]  能调用 Vision API 分析图片内容

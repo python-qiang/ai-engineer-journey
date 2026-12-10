@@ -69,3 +69,14 @@ def image_to_text(
         raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
     data = resp.json()
     return data["choices"][0]["message"]["content"], data.get("usage")
+
+
+def image_part(image: bytes, mime: str = "image/png") -> dict:
+    """One OpenAI-style content part carrying a base64 image (data URL)."""
+    data_url = f"data:{mime};base64,{base64.b64encode(image).decode()}"
+    return {"type": "image_url", "image_url": {"url": data_url}}
+
+
+def image_message(images: list[bytes], text: str) -> list[dict]:
+    """User content with the images first and the question last (the order used in the Bailian examples)."""
+    return [image_part(i) for i in images] + [{"type": "text", "text": text}]

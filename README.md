@@ -8,7 +8,7 @@
 |------|------|------|------|
 | 一 | 1-4 | 底层原语、成本与本地化 | ✅ |
 | 二 | 5-8 | 手搓 RAG 与 Embedding 选型 | ✅ |
-| 三 | 9-12 | 框架、进阶 RAG、多模态与 MCP | 🚧 下一步 |
+| 三 | 9-12 | 框架、进阶 RAG、多模态与 MCP | 🚧 进行中 |
 | 四 | 13-16 | 编排、可观测性与 Harness | ⏳ |
 | 五 | 17-20 | 全栈整合与业务交付 | ⏳ |
 
@@ -33,7 +33,7 @@ ai-engineer-journey/
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
 ├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
 ├── src/
-│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、hybrid、rerank、query_rewrite、callgraph、rag、experiment、prompts、structured、tools、agent、lc 等
+│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、hybrid、rerank、query_rewrite、callgraph、vision、text_metrics、rag、experiment、prompts、structured、tools、agent、lc 等
 │   ├── prompts/                   # Prompt 模板库(Jinja2, <类别>/<名字>.v<版本>.j2)
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
 │   │   └── docs/                  # Week 1 学习笔记
@@ -47,6 +47,7 @@ ai-engineer-journey/
 │   ├── week08_naive_rag/          # Naive RAG、失败案例集、rag_demo.py
 │   ├── week09_langchain/          # LangChain 1.x: LCEL、模板与结构化输出、LCEL 版 RAG、对话历史、框架边界、DSPy 入门
 │   ├── week10_advanced_rag/       # Advanced RAG: httpx 语料与 56 题评测集(corpus.py), Hybrid(10b) / Rerank(10c) / Query Rewrite(10d) / Pipeline 与评估(10e) / 调用图(10f)
+│   ├── week11_multimodal/         # 多模态: media.py 生成测试图片(data/images/), 图片理解(11a) / 语音 / 多模态 RAG(进行中)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
@@ -112,3 +113,4 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Month 1 团队交付：Demo + 技术总结与分享材料（`docs/month1_rag_share.md`）
 - [x] Week 9: LangChain 1.x 与 LCEL (01a Runnable 协议, 02a 模板与结构化输出, 03a LCEL 版 RAG, 04a 对话历史, 05a 框架边界与 Workflow vs Agent, 05b DSPy 入门)
 - [x] Week 10: Advanced RAG (10a 语料与评测集, 10b Hybrid BM25 + 融合, 10c Rerank, 10d Query Rewrite, 10e LCEL Pipeline + 端到端评估, 10f 调用图检索)
+- [ ] Week 11: 多模态 (11a 图片理解 ✅, 11b-11d 进行中)
