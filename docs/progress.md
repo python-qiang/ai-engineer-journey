@@ -5,7 +5,12 @@
 
 ## 当前位置
 
-**Week 12（Agent 与 MCP）进行中（2026-12-10）：12a-12f 完成；下一个是 12g（工具变多时的选择：全量 / LLM 预选 / embedding 语义路由）**
+**Week 12（Agent 与 MCP）全部完成（2026-12-10）：12a-12g；下一个是 Week 13 LangGraph（开课前先复审大纲第 13 周）**
+
+- **额度告急（2026-12-10，Week 12 之后）**：能做 tool calling 的免费模型只剩 kimi-k3.1-pro 约 20 万、glm-5.4 约 45 万（开思考，很费）、
+  qwen4-max 约 18.7 万、qwen4-35b-a3b 约 13.8 万；qwen3-vl-rerank 约 11.9 万。第 13 周开课前要和用户商量：
+  继续只用免费额度（实验规模要大幅缩小，多用 ScriptedModel 和本地 Ollama），还是另想办法
+- 12g（2026-12-10）：`tool_pool.py`（143 个工具的池子）；原计划的 60 个工具档省掉了（kimi 额度不够）。本周总结在 week12 notes §8
 
 - 复审（2026-12-10）：复审块和任务拆分（12a-12g）在大纲第 12 周；装了 `mcp==1.30.0`、`langchain-mcp-adapters==0.3.2`
   （mcp 已有 2.3.0，但 adapters 要求 `<2.0.0`）。工具换成 httpx 的代码库工具（`src/week12_agent_mcp/codebase_tools.py`），`adapters.py` 包装
@@ -89,11 +94,11 @@
 
 ## 之后的路线
 
-第 10 周 Advanced RAG → 第 11 周多模态 → 第 12 周 Agent + MCP → 阶段四
+第 12 周 Agent + MCP（已完成）→ 阶段四：第 13 周 LangGraph → 第 14 周可观测性 → 第 15 周 Harness → 第 16 周评估
 
 ## 用户自己的待办（不阻塞教练推进）
 
-- 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a、第 9 周 01a-05b、第 10 周 10a-10f、第 11 周 11a-11d 都还没答）
+- 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a、第 9 周 01a-05b、第 10 周 10a-10f、第 11 周 11a-11d、第 12 周 12a-12g 都还没答）
 - 重写 4 个核心函数：余弦、hit@k/MRR、`recursive_split`、`build_context`（见 `self_study_guide.md`）
 - 确认百炼控制台"只用免费额度 / 用完即停"仍然开启（2026-12-09 用 `bl usage free` 确认：全部免费模型 Auto-Stop 为 ON）
 - 离职前拷走 `devenv_temp/` 和 `.env.dev`（都不在 git 里）；项目结束后退出语雀和阿里云登录，让 cookie 失效；运行 `bl auth logout` 清掉百炼 CLI 存在 `~/.bailian/oauth/` 的明文凭据

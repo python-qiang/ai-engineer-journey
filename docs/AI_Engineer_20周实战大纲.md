@@ -2020,11 +2020,20 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 #### 本周验收标准
 
-- [ ]  能用 LangChain 构建带多工具的 ReAct Agent
-- [ ]  理解 MCP 协议规范并能画出通信流程
-- [ ]  独立编写了一个 MCP Server（至少 2 个工具）
-- [ ]  MCP Server 能被外部客户端成功调用
-- [ ]  理解 MCP 在 AI 工具生态中的定位
+- [x]  能用 LangChain 构建带多工具的 ReAct Agent
+- [x]  理解 MCP 协议规范并能画出通信流程
+- [x]  独立编写了一个 MCP Server（至少 2 个工具）
+- [x]  MCP Server 能被外部客户端成功调用（SDK 客户端、langchain-mcp-adapters；Kiro CLI 因公司 MCP registry 解析失败没接成）
+- [x]  理解 MCP 在 AI 工具生态中的定位
+
+**实际完成情况（2026-12-10）：** 7 个任务文件（12a-12g），结果见 `src/week12_agent_mcp/docs/notes.md`（§8 是本周总结）。
+- 12a：`codebase_tools.py`（httpx 代码库工具，业务函数写一次）+ `adapters.py`；create_agent 和第 4 周 run_agent 成本一样；两种实现都会对"像常识"的题跳过工具，判分加了"必须有工具证据"
+- 12b：手写 JSON-RPC 走 MCP 生命周期；SDK 1.30.0 对"工具不存在"返回 isError、对"方法不存在"返回 -32602，和规范不一致
+- 12c：`codebase_server.py`（stdio / Streamable HTTP / stateless）；stateful 会话重启后 404；Kiro CLI 接入没做成
+- 12d：代码库 server + 官方 git server + 人工审批，跑通"git diff → 函数 → 影响 → 报告"；会话复用 30 ms / 次，不复用 1.6 s
+- 12e：工具描述投毒在工具没被调用时就生效，prompt 防护挡不住（kimi 3/3）；代码注释注入 0/8、图片注入 0/12；扫描和描述固定是确定性防护
+- 12f：`framework/skills.py` + 4 个 skill；无 skill 格式 0/4，有 skill 4/4；按需加载选对 5/5
+- 12g：143 个工具全量仍 11/12（贵 5.2 倍）；LLM 预选 12/12、省一半；embedding 路由召回 9/12
 
 ---
 
