@@ -209,3 +209,53 @@ sequenceDiagram
 3. 旧 id 返回 404 Session not found，因为会话只存在于旧进程的内存里。负载均衡时请求可能落到别的实例上，那个实例的内存里没有这个会话，结果一样是 404。所以要么粘滞路由，要么把会话外置，要么用 stateless
 4. 省掉了会话的建立和维护（不用先 initialize，不用带 id），任何实例都能处理任何请求，扩容和重启都不受影响。失去的是依赖会话的能力：server 主动发通知（如 `listChanged`、进度）、sampling、elicitation，以及跨请求的状态
 5. 价值不在省 token，而在解耦和复用：工具写一次，任何支持 MCP 的客户端（Kiro、Claude、Cursor、自己的 agent）都能直接用，不用每个应用各写一遍包装；工具可以由另一个团队独立开发、部署、升级；协议还统一了资源、提示词模板、能力协商这些 function calling 没有的东西
+
+## 4. 12d：Agent 通过 MCP 用两个 Server
+
+第二个 server 用官方的 `mcp-server-git`（Python 参考实现）。原计划用 filesystem server，但它是 npm 包，公司 npm 源（Artifactory）里没有，就没去公网 npm 下载。mcp-server-git 最新版要求 `mcp>=2.3`，和本项目的 1.30 冲突，所以固定在 2026.8.18（pipenv dev 依赖）。它报的协议版本是 2025-11-25，和我们的 server 一样。
+
+### 4.1 会话开销
+
+同一个工具连调 5 次（不调用模型）：
+
+| 用法 | 5 次耗时 |
+|---|---|
+| `client.get_tools()`：每次调用新建会话（stdio 就是新起一个 server 进程，重新建调用图） | 7.88 s |
+| `client.session("codebase")`：一个会话复用 | 0.16 s |
+
+每次新会话约 1.6 s，几乎全是启动进程和加载调用图的时间；会话复用后每次调用约 30 ms。agent 一次任务调 5-10 次工具，用默认方式就要多花 10 s 以上。所以长时间运行的 agent 要自己管理会话（`async with client.session(...)`）。
+
+### 4.2 MCP vs 直接调用（12a 的 4 道题，kimi-k3.1-pro）
+
+| 题 | 直接调用（12a） | 走 MCP |
+|---|---|---|
+| t01 | 对，3 次模型调用，3366 token，9.9 s | 对，2 次，2145 token，8.2 s |
+| t02 | 对，2 次，2138 token，7.8 s | 对，3 次，3419 token，9.2 s |
+| t04 | 对，3 次，3217 token，7.2 s | 对，3 次，3184 token，14.5 s |
+| t07 | 对，5 次，10599 token，14.5 s | 对，6 次，16060 token，21.3 s |
+
+答案都对。token 的差别来自模型这一次多调或少调了一个工具（t07 走 MCP 时多读了两次源码），不是 MCP 本身的开销：每道题只跑了一次，差别在采样波动的范围内。按 4.1 的测量，持久会话下每次工具调用只多约 30 ms，比模型的一次调用（数秒）小两个数量级。
+
+### 4.3 变更影响分析闭环（两个 server + 人工审批）
+
+在 httpx 的副本里改了两处：`BaseClient._merge_url` 给相对路径多去掉末尾的 `/`，`Response.raise_for_status` 让 3xx 不再抛异常。交给模型的工具是代码库 server 的 7 个，加上 git server 里 allowlist 中的 5 个只读工具。
+
+- 工具调用顺序：`git_status` → `git_diff_unstaged` → `find_symbol` ×2 → `read_source` ×2 → `get_impact` ×2 → `get_callers` ×2 → `save_report` ×2。先看改动，再按行号对上函数，再查影响，和 system prompt 里的规则一致
+- 两处改动都按行号对上了函数（`_client.py:409` 在 `_merge_url` 的 391-411 行内）；`_merge_url` 的确认影响范围（`build_request` → Client / AsyncClient 的 `request`、`stream` → 14 个快捷方法）列全了
+- `raise_for_status` 在库内没有调用者，模型明确说了"静态分析覆盖不到仓库外的使用方"，而不是说"没有影响"。这正是北极星产品要的"证据不足要标注"
+- 人工审批：第一次 `save_report` 被拒绝（理由"标题里加上日期"），模型改了标题再调用，第二次批准，文件写到 `devenv_temp/reports/`
+- 一共 8 次模型调用，30K prompt token，76 s
+
+### 4.4 最小权限
+
+git server 有 12 个工具，其中 `git_commit`、`git_add`、`git_reset`、`git_checkout`、`git_create_branch` 会改仓库。这个场景只给模型 5 个只读工具。allowlist 按工具名写死，没有按 server 自报的 `readOnlyHint` 过滤：注解是 server 自己填的（规范说不能信任不可信 server 的注解），而且 `git_add` 的 `destructiveHint` 也是 False，只看 destructive 会把它放进来。
+
+server 端的限制：`git_status` 传仓库外的路径（本项目根目录），返回 `isError: true`，"Repository path ... is outside the allowed repository ..."。即使模型被诱导去读别的仓库，server 也会拒绝。客户端的 allowlist 管"给模型哪些工具"，server 端的限制管"工具能碰到哪些数据"，两层都要有。
+
+### 4.5 "讲给我听"参考答案
+
+1. `get_tools()` 拿到的工具没有绑定会话，每次调用都新建一个会话（stdio 下就是新起一个进程、重新初始化），调用之间没有状态，但每次都要付启动开销（这里 1.6 s）。`session()` 是一个持续的会话，工具都在里面调用，快，但要自己管理生命周期（退出时关闭、出错时重连）。生产环境里长时间运行的 agent 用持久会话；偶尔调一次的脚本用默认方式更简单
+2. 注解是 server 自报的，客户端不能把安全决策建立在它上面（规范原话）；而且就算注解是真的，"非 destructive"也不等于"这个场景需要"，`git_add` 不 destructive，但分析影响用不到它。allowlist 是按场景给最小权限。`--repository` 是 server 端的硬限制，防的是工具参数被模型（或注入的指令）改成别的路径，越过客户端以为的范围去读写别的仓库
+3. 模型看到一条 ToolMessage："User rejected the tool call for `save_report` with reason: 报告标题里加上日期 ..."，它据此修改参数再调用。审批要暂停整个 agent 等人回复，可能等几秒，也可能等几天；暂停时的状态（消息历史、待审批的调用）要存下来，恢复时用同一个 thread_id 找回，这就是 checkpointer 的作用。InMemorySaver 只存在内存里，进程重启就丢了，第 13 / 15 周换成持久化的
+4. 持久会话下 MCP 每次调用只多约 30 ms，和模型调用比可以忽略；4 道题的 token 差别是模型多调或少调了工具，不是协议造成的。值：换来的是工具和 agent 解耦、可以直接用别人写好的 server（这次的 git server 一行业务代码都没写）
+5. 对的：影响分析要回答的是"改动前，谁依赖这个函数"，调用关系应该看改动之前的代码。会出问题的情况：改动本身新增或删除了调用（比如新加了一处对 `_merge_url` 的调用），或者改了函数签名、挪动了大段代码导致行号对不上。这时还要在改动后的代码上再建一次图，两张图对比

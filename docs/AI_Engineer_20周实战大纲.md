@@ -2006,14 +2006,14 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - §3 / §4 先用手写 JSON-RPC（对 stdio 子进程收发原始消息）看协议本身，再用 SDK；和第 1 周"不用 SDK 发 HTTP"同一个思路
 - §5 的安全部分承接 `cross_week_deferrals.md` 分流来的 **instruction hierarchy（指令层级：system > user > 工具返回内容）/ trust boundary（信任边界）**：
   tool poisoning（工具描述里藏指令）和工具结果里的 indirect prompt injection（间接提示注入），加上第 11 周 11a 留下的图片注入；只做攻击复现和轻量防护（结果加隔离标记、副作用工具人工审批、最小权限），护栏工程留第 15 周
-- 开源 MCP Server 用官方的 filesystem server（npx 运行，只给 httpx 仓库目录的只读权限）；GitHub MCP Server 需要 token 和外网，不用
+- 开源 MCP Server 用官方的 git server（`mcp-server-git`，Python，只给只读工具）；原计划的 filesystem server 是 npm 包，公司 npm 源里没有，没用；GitHub MCP Server 需要 token 和外网，不用
 - Agent Skills（北极星对齐）和"工具太多怎么选"分成两个任务
 
 任务拆分（一个任务一个文件）：
 - 12a：`create_agent` + 代码库工具（`@tool`、Pydantic 参数、异步工具、错误处理），和第 4 周 `run_agent` 对比
 - 12b：手写 JSON-RPC 走一遍 MCP 生命周期（initialize → initialized → tools/list → tools/call → resources → prompts → 错误）
 - 12c：用 FastMCP 写代码库 MCP Server（tools + resources + prompts、tool annotations、structured output），stdio 和 Streamable HTTP 两种跑法，接入 Kiro CLI
-- 12d：Agent 通过 `langchain-mcp-adapters` 同时用两个 MCP Server（自己的 + 官方 filesystem），对比直接 function calling 的开销；高风险工具人工审批
+- 12d：Agent 通过 `langchain-mcp-adapters` 同时用两个 MCP Server（自己的 + 官方 git server），做"看 git diff → 找改动的函数 → 影响分析 → 保存报告"的闭环；对比直接 function calling 的开销；保存报告要人工审批
 - 12e：MCP 安全：tool poisoning、工具结果注入、图片注入的复现和防护
 - 12f：Agent Skills：`SKILL.md` + 按需加载，对比全量 prompt 的 token 和效果
 - 12g：工具变多时的选择：全量 / LLM 预选 / embedding 语义路由，在不同工具数量下的准确率和 token

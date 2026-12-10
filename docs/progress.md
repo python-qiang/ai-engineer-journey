@@ -5,7 +5,7 @@
 
 ## 当前位置
 
-**Week 12（Agent 与 MCP）进行中（2026-12-10）：12a-12c 完成；下一个是 12d（agent 通过 langchain-mcp-adapters 用两个 MCP Server + 人工审批）**
+**Week 12（Agent 与 MCP）进行中（2026-12-10）：12a-12d 完成；下一个是 12e（MCP 安全：tool poisoning、工具结果注入、图片注入）**
 
 - 复审（2026-12-10）：复审块和任务拆分（12a-12g）在大纲第 12 周；装了 `mcp==1.30.0`、`langchain-mcp-adapters==0.3.2`
   （mcp 已有 2.3.0，但 adapters 要求 `<2.0.0`）。工具换成 httpx 的代码库工具（`src/week12_agent_mcp/codebase_tools.py`），`adapters.py` 包装
@@ -14,6 +14,8 @@
 - 12b（2026-12-10）：手写 JSON-RPC，不花额度；SDK 和规范的两处不一致见 week12 notes §2
 - 12c（2026-12-10）：`codebase_server.py`（stdio / Streamable HTTP / stateless）。**本机 Kiro CLI 的 `mcp add` 因公司 MCP registry 解析失败用不了**，
   没有手改配置绕过；需要的话用户可以问管理员。见 notes §3
+- 12d（2026-12-10）：装了 dev 依赖 `mcp-server-git==2026.8.18`（更新版要 mcp>=2.3）；filesystem server 是 npm 包、公司 npm 源里没有，没用。
+  改动副本在 `devenv_temp/references/repos/httpx-0.29.0-change/`，报告写到 `devenv_temp/reports/`。12d 之后 kimi 约 65 万。见 notes §4
 
 **Week 11（多模态）全部完成（2026-12-10）：11a-11d**
 

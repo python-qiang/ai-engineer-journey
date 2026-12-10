@@ -32,6 +32,7 @@ langchain-mcp-adapters = "==0.3.2"
 
 [dev-packages]
 playwright = "==1.65.3"
+mcp-server-git = "==2026.8.18"
 
 [requires]
 python_version = "3.13"
