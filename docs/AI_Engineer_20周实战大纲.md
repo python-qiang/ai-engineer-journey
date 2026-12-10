@@ -1828,6 +1828,9 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 11b（2026-12-10）：`framework/audio.py`（SSE 取 TTS 音频、WebSocket 实时 ASR、全模态 chat 转写、按 SNR 加噪）；12 句合成语音 × 4 种条件 × 3 个系统。
   专用 ASR 在白噪声和人声干扰下都最稳；omni-flash 在人声干扰下 5/12 句转写成了背景广播；本地 Whisper small 中文主要错在繁体字，
   initial_prompt 写简体术语表后 CER 0.15 → 0.04。公司网络屏蔽了百炼的 OSS 结果域名，filetrans 用不了。详见 week11 notes §2
+- 11c（2026-12-10）：级联语音问答（ASR → 第 10 周 RAG → qwen4-max → TTS）+ 端到端 qwen3.5-omni-plus。口语版回答比书面版短 2-3 倍（m08 从 86 秒降到 28.5 秒）；
+  扣掉实时 ASR 和缓存写盘后口语版约 7-9 秒；按句流式对短回答只省 0.2-0.9 秒；omni-plus 直接出语音比"LLM 写完 + TTS"快 1.5-2 秒；
+  "httpx"在语音里被听成"HTTP/X""HTTP/2"。详见 week11 notes §3
 
 #### 本周验收标准
 

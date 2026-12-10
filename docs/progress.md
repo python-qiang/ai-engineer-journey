@@ -5,13 +5,14 @@
 
 ## 当前位置
 
-**Week 11（多模态）进行中：11a、11b 完成，下一个是 11c TTS 与语音问答闭环**
+**Week 11（多模态）进行中：11a-11c 完成，下一个是 11d 多模态 RAG**
 
 - 11a（2026-12-10）：复审块和任务拆分（11a-11d）在大纲第 11 周；装了 `pillow==13.0.0`、`matplotlib==3.11.2`；结论见 week11 notes §1。
   语音 / TTS 的免费模型清单见复审块，qwen-audio-3.1-understanding 不要用（用完即停是 OFF）
 - 11b（2026-12-10）：装了 `faster-whisper==1.2.1`；`framework/audio.py`。**公司网络屏蔽了百炼的 OSS 结果域名**（Ericsson 安全策略），
   TTS 只能用 SSE、ASR 只能用 WebSocket / chat 接口，录音文件识别（filetrans）用不了；不要尝试绕过。TTS 用 qwen-audio-3.1-tts-plus，额度只有 1 万（每句约 90 token）。
   合成音频缓存在 `.cache/audio/`。见 week11 notes §2
+- 11c（2026-12-10）：`framework/audio.py` 加 `omni_speak`（qwen3.5-omni-plus 文字 + 语音输出）、`resample`；见 notes §3。11c 之后 tts-plus 剩 5412、qwen4-max 约 41 万、qwen3-vl-rerank 约 21.9 万
 - 百炼 CLI 的 `bl usage free` 这次返回非零，额度查询退回了控制台抓取；之后一直失败的话要 `bl auth login`
 
 **Week 10（Advanced RAG）全部完成（2026-12-10）：10a-10f**
@@ -52,7 +53,7 @@
    和 `qwen3:4b-instruct-2507-q4_K_M`（2026-12-09 拉取，非思考版，可做同尺寸"思考 vs 不思考"对照）
    百炼 CLI 已装（`bailian-cli@2.21.0`，公网 npm、`--ignore-scripts`；遥测在 `~/.bailian/config.json` 关闭；OAuth 已登录）。
    `free_models.load_quotas` 现在优先用 `bl usage free`，控制台抓取只作后备；全部免费模型的"用完即停"都是 ON
-1. Week 11 按复审块拆分推进：11c TTS 与语音问答闭环 → 11d 多模态 RAG；
+1. Week 11 剩 11d 多模态 RAG（文字抽取 / 图转文字 / 多模态 embedding）；
    每个任务文件前先跑 `tools/yuque/sync_quick_notes.py`；靶子是多跳、冲突（CHANGELOG）、中文问题，以及回归集的 q08
 2. 可选：04e 留的消融实验；第 3 周 05a 留的两个未验证原因（弱模型复制上一次输出 / 读不懂英文错误信息）；
    第 4 周 02a 没做的"无意义工具名"对照
@@ -73,7 +74,7 @@
 
 ## 用户自己的待办（不阻塞教练推进）
 
-- 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a、第 9 周 01a-05b、第 10 周 10a-10f、第 11 周 11a-11b 都还没答）
+- 回答各任务文件末尾的"讲给我听"检查题（第 2 周 04c-05b、第 3 周 01a-05a、第 4 周 01a-05a、第 9 周 01a-05b、第 10 周 10a-10f、第 11 周 11a-11c 都还没答）
 - 重写 4 个核心函数：余弦、hit@k/MRR、`recursive_split`、`build_context`（见 `self_study_guide.md`）
 - 确认百炼控制台"只用免费额度 / 用完即停"仍然开启（2026-12-09 用 `bl usage free` 确认：全部免费模型 Auto-Stop 为 ON）
 - 离职前拷走 `devenv_temp/` 和 `.env.dev`（都不在 git 里）；项目结束后退出语雀和阿里云登录，让 cookie 失效；运行 `bl auth logout` 清掉百炼 CLI 存在 `~/.bailian/oauth/` 的明文凭据

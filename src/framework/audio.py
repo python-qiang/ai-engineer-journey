@@ -203,3 +203,65 @@ def asr_omni(pcm: bytes, prompt: str, model: str = OMNI_MODEL) -> tuple[str, dic
         [{"role": "user", "content": content}], model=model, print_content=False
     )
     return text.strip(), usage
+
+
+SPEAKING_OMNI_MODEL = "qwen3.5-omni-plus"
+OMNI_OUTPUT_RATE = 24000  # omni audio output: 16-bit mono PCM at 24 kHz
+
+
+def omni_speak(
+    messages: list[dict], model: str = SPEAKING_OMNI_MODEL, voice: str = "Tina"
+) -> dict:
+    """Ask an omni model for a text + audio answer (streaming is required for audio output).
+
+    Returns {"text", "pcm" (24 kHz), "usage", "first_audio" (s), "seconds"}.
+    """
+    payload = {
+        "model": model,
+        "messages": messages,
+        "modalities": ["text", "audio"],
+        "audio": {"voice": voice, "format": "wav"},
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+    text, transcript, pcm, usage, first = "", "", b"", {}, None
+    start = time.perf_counter()
+    with httpx.stream(
+        "POST",
+        f"{API_HOST}/compatible-mode/v1/chat/completions",
+        headers=_headers(),
+        json=payload,
+        timeout=180,
+    ) as resp:
+        if resp.status_code != 200:
+            raise RuntimeError(f"HTTP {resp.status_code}: {resp.read()[:200]!r}")
+        for line in resp.iter_lines():
+            if not line.startswith("data:") or line.strip() == "data: [DONE]":
+                continue
+            data = json.loads(line[5:])
+            usage = data.get("usage") or usage
+            for choice in data.get("choices", []):
+                delta = choice.get("delta", {})
+                text += delta.get("content") or ""
+                audio = delta.get("audio") or {}
+                transcript += audio.get("transcript") or ""
+                if audio.get("data"):
+                    first = first or time.perf_counter() - start
+                    pcm += base64.b64decode(audio["data"])
+    return {
+        "text": max(text, transcript, key=len),
+        "pcm": pcm,
+        "usage": usage,
+        "first_audio": first or 0.0,
+        "seconds": time.perf_counter() - start,
+    }
+
+
+def resample(pcm: bytes, source_rate: int, target_rate: int = SAMPLE_RATE) -> bytes:
+    """Linear-interpolation resampling (good enough to feed 24 kHz omni output to a 16 kHz ASR)."""
+    samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float64)
+    n = int(len(samples) * target_rate / source_rate)
+    out = np.interp(
+        np.linspace(0, len(samples) - 1, n), np.arange(len(samples)), samples
+    )
+    return out.astype(np.int16).tobytes()
