@@ -36,6 +36,7 @@ Part B 143 个工具时: LLM 预选(LLMToolSelectorMiddleware, max_tools=5)vs em
 - 全量 20 -> 143 个工具: 准确率都是 11/12(唯一的"错"是先调 find_symbol 确认限定名, 算上就是 12/12), prompt token 涨到 5.2 倍
 - LLM 预选 12/12, token 减半; embedding 路由 token 只有 6%, 但正确工具进 top-5 的只有 9/12, 主模型补救不了
 - 外部材料的"断崖"在 143 个、区分明显的工具上没有复现
+- 用开思考的 kimi(方舟, reasoning_effort=low)补跑: 全量 20 / 143 都 12/12, LLM 预选 12/12, embedding 还是错同样 3 道(召回问题), 结论不变
 - 详见 docs/notes.md §7, 本周总结 §8
 
 === 提示 ===
@@ -71,6 +72,8 @@ RESULTS_DIR = ROOT / "devenv_temp" / "test_results" / "week12"
 STORE_PATH = RESULTS_DIR / "12g_runs.json"
 REPORT_PATH = RESULTS_DIR / "12g_routing.md"
 MODEL = "kimi-k3.1-pro"
+# (model, thinking, store-key prefix); the second row was added after week12 notes §9.3
+MODELS = [("kimi-k3.1-pro", False, ""), ("ark/kimi-k3.1-pro", "low", "ark-thinking|")]
 TOP_K = 5
 SIZES = [20, 143]
 # rough prompt tokens per question, measured with a one-question pilot (143 tools all-in: 8137)
@@ -141,7 +144,7 @@ def embed_route(question, names, k=TOP_K):
     return [names[i] for i in np.argsort(-scores)[:k]]
 
 
-def run(question, names, strategy) -> dict:
+def run(question, names, strategy, model=MODEL, thinking=False) -> dict:
     candidates = names
     middleware = [ModelCallLimitMiddleware(run_limit=1, exit_behavior="end")]
     start = time.perf_counter()
@@ -150,7 +153,9 @@ def run(question, names, strategy) -> dict:
     elif strategy == "llm_select":
         middleware.append(LLMToolSelectorMiddleware(max_tools=TOP_K))
     agent = create_agent(
-        chat_model(MODEL),
+        chat_model(model, thinking=True, reasoning_effort=thinking)
+        if isinstance(thinking, str)
+        else chat_model(model, thinking=thinking),
         tools_for(candidates),
         system_prompt=SYSTEM,
         middleware=middleware,
@@ -161,7 +166,8 @@ def run(question, names, strategy) -> dict:
     first = next((m for m in out["messages"] if isinstance(m, AIMessage)), None)
     totals = list(usage.usage_metadata.values())
     return {
-        "model": MODEL,
+        "model": model,
+        "thinking": thinking,
         "candidates": candidates if strategy == "embed" else None,
         "chosen": [c["name"] for c in (first.tool_calls if first else [])],
         "text": (first.content if first else "")[:200],
@@ -194,15 +200,22 @@ def main(pilot=False):
     plan = [("all_in", 143)] if pilot else PLAN
     questions = QUESTIONS[:1] if pilot else QUESTIONS
     todo = [
-        (s, n, q) for s, n in plan for q in questions if f"{s}:{n}:{q[0]}" not in store
+        (m, s, n, q)
+        for m in MODELS
+        for s, n in plan
+        for q in questions
+        if f"{m[2]}{s}:{n}:{q[0]}" not in store
     ]
     if todo:
-        ensure_quota({MODEL: sum(EST_TOKENS[s][n] for s, n, _ in todo)}, margin=1.3)
-    for strategy, size, (qid, question, expected) in todo:
+        estimates = {}
+        for (model, _, _), s, n, _ in todo:
+            estimates[model] = estimates.get(model, 0) + EST_TOKENS[s][n]
+        ensure_quota(estimates, margin=1.3)
+    for (model, thinking, prefix), strategy, size, (qid, question, expected) in todo:
         names = build_pool(size, REQUIRED)
-        record = run(question, names, strategy)
+        record = run(question, names, strategy, model, thinking)
         record["position"] = names.index(expected)
-        store[f"{strategy}:{size}:{qid}"] = record
+        store[f"{prefix}{strategy}:{size}:{qid}"] = record
         save_store(store)
         print(
             f"== {strategy} {size} {qid}: chose {record['chosen']} (expected {expected}), {record['prompt_tokens']} tok"
@@ -213,16 +226,18 @@ def main(pilot=False):
     lines = [
         f"# 12g tool routing ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)",
         "",
-        "| strategy | tools | correct first call | + find_symbol first allowed | codebase (6) | other systems (4) | confusers (2) | candidate recall | prompt tok / q | seconds / q |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| model | strategy | tools | correct first call | + find_symbol first allowed | codebase (6) | other systems (4) | confusers (2) | candidate recall | prompt tok / q | seconds / q |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     groups = {
         "codebase": QUESTIONS[:6],
         "other": QUESTIONS[6:10],
         "confuser": QUESTIONS[10:],
     }
-    for strategy, size in PLAN:
-        recs = {q[0]: store[f"{strategy}:{size}:{q[0]}"] for q in QUESTIONS}
+    for (model, thinking, prefix), (strategy, size) in [
+        (m, p) for m in MODELS for p in PLAN
+    ]:
+        recs = {q[0]: store[f"{prefix}{strategy}:{size}:{q[0]}"] for q in QUESTIONS}
 
         def ok(q, recs=recs):
             return recs[q[0]]["chosen"][:1] == [q[2]]
@@ -239,19 +254,21 @@ def main(pilot=False):
             else "-"
         )
         lines.append(
-            f"| {strategy} | {size} | {sum(ok(q) for q in QUESTIONS)}/{len(QUESTIONS)} | "
+            f"| {model} ({thinking}) | {strategy} | {size} | {sum(ok(q) for q in QUESTIONS)}/{len(QUESTIONS)} | "
             f"{sum(lenient(q) for q in QUESTIONS)}/{len(QUESTIONS)} | "
             + " | ".join(f"{sum(ok(q) for q in g)}/{len(g)}" for g in groups.values())
             + f" | {recall} | {sum(r['prompt_tokens'] for r in recs.values()) // len(recs)} | "
             f"{sum(r['seconds'] for r in recs.values()) / len(recs):.1f} |"
         )
     lines += ["", "Wrong picks:", ""]
-    for strategy, size in PLAN:
+    for (model, thinking, prefix), (strategy, size) in [
+        (m, p) for m in MODELS for p in PLAN
+    ]:
         for qid, question, expected in QUESTIONS:
-            r = store[f"{strategy}:{size}:{qid}"]
+            r = store[f"{prefix}{strategy}:{size}:{qid}"]
             if r["chosen"][:1] != [expected]:
                 lines.append(
-                    f"- {strategy}/{size} {qid} expected {expected} (position {r['position']}): chose {r['chosen']} "
+                    f"- {model}({thinking}) {strategy}/{size} {qid} expected {expected} (position {r['position']}): chose {r['chosen']} "
                     f"candidates={r['candidates']} text={r['text'][:80]!r}"
                 )
     lines.append("")

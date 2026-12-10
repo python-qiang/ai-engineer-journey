@@ -44,6 +44,8 @@ on_demand 有没有加载对的 skill、prompt token 总量、耗时
 - on_demand 加载对的 skill 5/5(不需要的题没加载); full 下 s3 没查文档就照格式写了"来源:", 出处没有证据
 - 每次调用的 prompt token full 2909 -> on_demand 2440, 但 on_demand 多 4 次模型调用, 总量反而多 8%(只有 4 个 skill)
 - 第三层参考文件这次没被用到
+- 用开思考的 kimi(方舟, reasoning_effort=low)补跑: 格式 0/4 -> 4/4 和选对 5/5 不变; full 下 s3 也查了文档(三种配置都 4/4 有证据),
+  "full 会跳过证据"是关思考的现象; 总 token on_demand 比 full 少 38%(和关思考那次相反, 单次运行分不出高下)
 - 详见 docs/notes.md §6
 
 === 提示 ===
@@ -77,6 +79,8 @@ RESULTS_DIR = ROOT / "devenv_temp" / "test_results" / "week12"
 STORE_PATH = RESULTS_DIR / "12f_runs.json"
 REPORT_PATH = RESULTS_DIR / "12f_skills.md"
 MODEL = "kimi-k3.1-pro"
+# (model, thinking, store-key prefix); the second row was added after week12 notes §9.3
+MODELS = [("kimi-k3.1-pro", False, ""), ("ark/kimi-k3.1-pro", "low", "ark-thinking|")]
 ENC = tiktoken.get_encoding("o200k_base")
 LIBRARY = SkillLibrary(HERE / "skills")
 CODE_TOOLS = [
@@ -174,12 +178,14 @@ def evidence_calls(record) -> list[str]:
     ]
 
 
-def run(task, config) -> dict:
+def run(task, config, model=MODEL, thinking=False) -> dict:
     tools = to_langchain(CODE_TOOLS) + (
         LIBRARY.as_tools() if config == "on_demand" else []
     )
     agent = create_agent(
-        chat_model(MODEL),
+        chat_model(model, thinking=True, reasoning_effort=thinking)
+        if isinstance(thinking, str)
+        else chat_model(model, thinking=thinking),
         tools,
         system_prompt=system_prompt(config),
         middleware=[
@@ -195,7 +201,8 @@ def run(task, config) -> dict:
     usage = [m.usage_metadata or {} for m in ai]
     calls = [(c["name"], c["args"]) for m in ai for c in m.tool_calls]
     return {
-        "model": MODEL,
+        "model": model,
+        "thinking": thinking,
         "answer": ai[-1].content if ai and not ai[-1].tool_calls else "",
         "tool_calls": [n for n, _ in calls],
         "skills_loaded": [a.get("name") for n, a in calls if n == "load_skill"],
@@ -225,14 +232,23 @@ def main(only=None):
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     store = load_store()
     tasks = [t for t in TASKS if only is None or t["id"] == only]
-    todo = [(t, c) for t in tasks for c in CONFIGS if f"{c}:{t['id']}" not in store]
+    todo = [
+        (m, t, c)
+        for m in MODELS
+        for t in tasks
+        for c in CONFIGS
+        if f"{m[2]}{c}:{t['id']}" not in store
+    ]
     if todo:
-        ensure_quota({MODEL: 15_000 * len(todo)})
-    for t, c in todo:
-        print(f"== {c} {t['id']}")
-        store[f"{c}:{t['id']}"] = run(t, c)
+        estimates = {}
+        for (model, _, _), _, _ in todo:
+            estimates[model] = estimates.get(model, 0) + 15_000
+        ensure_quota(estimates)
+    for (model, thinking, prefix), t, c in todo:
+        print(f"== {model} {thinking} {c} {t['id']}")
+        store[f"{prefix}{c}:{t['id']}"] = run(t, c, model, thinking)
         save_store(store)
-        r = store[f"{c}:{t['id']}"]
+        r = store[f"{prefix}{c}:{t['id']}"]
         print(
             f"   skills={r['skills_loaded']} calls={r['model_calls']} tok={r['prompt_tokens']} {r['answer'][:100]!r}"
         )
@@ -247,11 +263,11 @@ def main(only=None):
         *[f"- {c}: {len(ENC.encode(system_prompt(c)))}" for c in CONFIGS],
         f"- one skill body on average: {sum(len(ENC.encode(s.body)) for s in LIBRARY.skills.values()) // len(LIBRARY.skills)}",
         "",
-        "| config | format ok (4 skill tasks) | grounded (4 skill tasks) | keywords ok | right skill loaded | prompt tok | model calls | prompt tok / call | seconds |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| model | config | format ok (4 skill tasks) | grounded (4 skill tasks) | keywords ok | right skill loaded | prompt tok | model calls | prompt tok / call | seconds |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
-    for c in CONFIGS:
-        recs = {t["id"]: store[f"{c}:{t['id']}"] for t in TASKS}
+    for (model, thinking, prefix), c in [(m, c) for m in MODELS for c in CONFIGS]:
+        recs = {t["id"]: store[f"{prefix}{c}:{t['id']}"] for t in TASKS}
         fmt = sum(
             bool(format_ok(t, recs[t["id"]]["answer"])) for t in TASKS if t["skill"]
         )
@@ -268,17 +284,17 @@ def main(only=None):
             else "-"
         )
         lines.append(
-            f"| {c} | {fmt}/4 | {grounded}/4 | {kw}/{len(TASKS)} | {right} | "
+            f"| {model} (thinking {thinking}) | {c} | {fmt}/4 | {grounded}/4 | {kw}/{len(TASKS)} | {right} | "
             f"{prompt} | {calls} | {prompt // calls} | "
             f"{sum(r['seconds'] for r in recs.values()):.0f} |"
         )
     lines += ["", "Per task:", ""]
     for t in TASKS:
         lines.append(f"- {t['id']} ({t['skill']}): {t['question']}")
-        for c in CONFIGS:
-            r = store[f"{c}:{t['id']}"]
+        for (model, thinking, prefix), c in [(m, c) for m in MODELS for c in CONFIGS]:
+            r = store[f"{prefix}{c}:{t['id']}"]
             lines.append(
-                f"  - {c}: format={format_ok(t, r['answer'])} skills={r['skills_loaded']} files={r['skill_files_read']} "
+                f"  - {model}/{thinking}/{c}: format={format_ok(t, r['answer'])} skills={r['skills_loaded']} files={r['skill_files_read']} "
                 f"calls={r['model_calls']} tok={r['prompt_tokens']} tools={r['tool_calls']}"
             )
     lines.append("")
