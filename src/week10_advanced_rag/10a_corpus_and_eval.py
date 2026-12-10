@@ -29,7 +29,8 @@
 
 Part A 语料: 下载 httpx 0.29.0(和本项目 venv 里装的一致), 解析 23 篇文档 + CHANGELOG, 统计 section / chunk 数量。
        解析时修了一个第 6 周的 bug: Markdown 代码块里的 "# 注释" 曾被当成标题
-Part B 评测集: data/httpx_questions.json 共 56 题, 检查每条 evidence 在语料里都能找到(找不到说明题目或标注写错了)
+Part B 评测集: data/httpx_questions.json 共 56 题, 检查每条 evidence 在语料里都能找到(找不到说明题目或标注写错了);
+       再算英文题和证据 chunk 共享多少实词, 找出照抄原文措辞的题
 Part C dense 基线: qwen3-vl-embedding, chunk 400 / 800 / 1200 字符(overlap 15%), 只在 dev 上比 hit@k / MRR,
        选定一个大小后, 再按 kind / lang 分组看 dev 和 test
 Part D 回归集: 第 8 周的中文语料 36 题, 用第 7 周的 Chroma collection 重跑检索, 确认 q08 第二跳有没有召回
@@ -40,8 +41,10 @@ Part D 回归集: 第 8 周的中文语料 36 题, 用第 7 周的 Chroma collec
 === 实际完成情况(2026-12-09) ===
 
 - 334 个 section; chunk 400 / 800 / 1200 在 dev 上只差 1-2 题, 选 800(428 个 chunk)
-- dense 基线 hit@5: dev 0.88 / test 0.83, hit@10 都是 0.96; 标识符题 hit@5 = 1.00(错误码类失败仍没复现)
-- 弱点: 多跳 0.50、冲突 0.50(CHANGELOG 那条进不了前 10)、中文问题比英文低约 2 成
+- Part B 加了"问题和证据共享多少词"的检查, 查出 4 道英文题贴着原文写(m06 / m08 / k02 / k04), 已改写;
+  改写后 dense 基线也掉了约 1 成 —— 照抄让 dense 检索同样虚高
+- dense 基线(改写后) hit@5: dev 0.79 / test 0.79, hit@10 0.88 / 0.92; 标识符题 hit@5 = 1.00(错误码类失败仍没复现)
+- 弱点: 多跳(dev hit@5 0.00)、冲突(CHANGELOG 那条进不了前 10), 其次是中文问题(比英文低 5-12 个百分点)
 - 回归集: h01 已能召回(第 2 名), q08 第二跳排第 8。详见 notes §1
 
 === 提示 ===
@@ -53,7 +56,8 @@ Part D 回归集: 第 8 周的中文语料 36 题, 用第 7 周的 Chroma collec
 import collections
 import contextlib
 import json
-from datetime import datetime, timezone
+import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -71,6 +75,11 @@ ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = ROOT / "devenv_temp" / "test_results" / "week10"
 SIZES = (400, 800, 1200)
 K = 10
+_STOPWORDS_TEXT = (
+    "a an the i my me do does how can what which is are to of in on for and or with from when it its be by "
+    "not no than then into there their this that why isn't still now"
+)
+STOPWORDS = frozenset(_STOPWORDS_TEXT.split())
 
 
 def dense_rank(chunks, questions, model=DEFAULT_EMBEDDING_MODEL, k=K):
@@ -80,11 +89,16 @@ def dense_rank(chunks, questions, model=DEFAULT_EMBEDDING_MODEL, k=K):
     queries = np.array(embed_many([q["question"] for q in questions], model=model))
     queries /= np.linalg.norm(queries, axis=1, keepdims=True)
     scores = queries @ matrix.T
-    return {q["id"]: [chunks[i].text for i in np.argsort(-row)[:k]] for q, row in zip(questions, scores)}
+    return {
+        q["id"]: [chunks[i].text for i in np.argsort(-row)[:k]]
+        for q, row in zip(questions, scores)
+    }
 
 
 def fmt(metrics):
-    return " | ".join(f"{metrics[key]:.2f}" for key in ("hit@1", "hit@3", "hit@5", "hit@10", "mrr"))
+    return " | ".join(
+        f"{metrics[key]:.2f}" for key in ("hit@1", "hit@3", "hit@5", "hit@10", "mrr")
+    )
 
 
 def grouped_table(questions, ranked, field):
@@ -93,29 +107,74 @@ def grouped_table(questions, ranked, field):
     for value in sorted({q[field] for q in questions}):
         subset = [q for q in questions if q[field] == value and q["evidence"]]
         if subset:
-            print(f"| {value} | {len(subset)} | {fmt(retrieval_metrics(subset, ranked, ks=(1, 3, 5, 10)))} |")
+            print(
+                f"| {value} | {len(subset)} | {fmt(retrieval_metrics(subset, ranked, ks=(1, 3, 5, 10)))} |"
+            )
 
 
 def part_a():
     print("\n## Part A: corpus\n")
     files, sections = doc_files(), load_sections()
-    print(f"- files: {len(files)} (docs + CHANGELOG), sections: {len(sections)}, "
-          f"characters: {sum(len(s.text) for s in sections)}")
+    print(
+        f"- files: {len(files)} (docs + CHANGELOG), sections: {len(sections)}, "
+        f"characters: {sum(len(s.text) for s in sections)}"
+    )
     print("\n| chunk size | overlap | chunks | avg chars |")
     print("|---|---|---|---|")
     for size in SIZES:
         chunks = build_chunks(size, size * 15 // 100)
-        print(f"| {size} | {size * 15 // 100} | {len(chunks)} | {sum(len(c.text) for c in chunks) // len(chunks)} |")
+        print(
+            f"| {size} | {size * 15 // 100} | {len(chunks)} | {sum(len(c.text) for c in chunks) // len(chunks)} |"
+        )
+
+
+def lexical_overlap(questions, chunks):
+    """English, non-identifier questions: which question words also appear in the first evidence chunk.
+
+    Topic nouns (proxy, timeout) are unavoidable; shared verbs / phrasing mean the question copies the docs
+    and will favour keyword search (BM25) in 10b.
+    """
+    print(
+        "\n### lexical overlap: question words also in the evidence chunk (en, non-identifier)\n"
+    )
+    print("| id | kind | shared / content words | shared |")
+    print("|---|---|---|---|")
+    for q in questions:
+        if q["lang"] != "en" or q["kind"] == "identifier" or not q["evidence"]:
+            continue
+        needles = [_compact(s) for s in q["evidence"][0]]
+        chunk = next(
+            c.text.lower()
+            for c in chunks
+            if all(n in _compact(c.text) for n in needles)
+        )
+        words = [
+            w
+            for w in re.findall(r"[a-z0-9_]+", q["question"].lower())
+            if w not in STOPWORDS
+        ]
+        shared = [w for w in words if re.search(rf"\b{re.escape(w)}\b", chunk)]
+        print(
+            f"| {q['id']} | {q['kind']} | {len(shared)}/{len(words)} | {' '.join(shared)} |"
+        )
 
 
 def part_b(questions):
     print("\n## Part B: evaluation set\n")
     for field in ("kind", "lang", "split"):
         print(f"- {field}: {dict(collections.Counter(q[field] for q in questions))}")
-    texts = [_compact(c.text) for c in build_chunks()]
-    missing = [(q["id"], group) for q in questions for group in q["evidence"]
-               if not any(all(_compact(s) in t for s in group) for t in texts)]
-    print(f"- evidence groups not found in any chunk (size {CHUNK_SIZE}): {missing or 'none'}")
+    chunks = build_chunks()
+    texts = [_compact(c.text) for c in chunks]
+    missing = [
+        (q["id"], group)
+        for q in questions
+        for group in q["evidence"]
+        if not any(all(_compact(s) in t for s in group) for t in texts)
+    ]
+    print(
+        f"- evidence groups not found in any chunk (size {CHUNK_SIZE}): {missing or 'none'}"
+    )
+    lexical_overlap(questions, chunks)
 
 
 def part_c(questions):
@@ -126,21 +185,27 @@ def part_c(questions):
     print("|---|---|---|---|---|---|---|")
     ranked_by_size = {}
     for size in SIZES:
-        ranked_by_size[size] = dense_rank(build_chunks(size, size * 15 // 100), questions)
+        ranked_by_size[size] = dense_rank(
+            build_chunks(size, size * 15 // 100), questions
+        )
         m = retrieval_metrics(dev, ranked_by_size[size], ks=(1, 3, 5, 10))
         print(f"| {size} | {fmt(m)} | {', '.join(m['misses@5'])} |")
 
     ranked = ranked_by_size[CHUNK_SIZE]
     for split in ("dev", "test"):
         subset = [q for q in questions if q["split"] == split]
-        print(f"\n### size {CHUNK_SIZE}, {split}: overall {fmt(retrieval_metrics(subset, ranked, ks=(1, 3, 5, 10)))}")
+        print(
+            f"\n### size {CHUNK_SIZE}, {split}: overall {fmt(retrieval_metrics(subset, ranked, ks=(1, 3, 5, 10)))}"
+        )
         grouped_table(subset, ranked, "kind")
         grouped_table(subset, ranked, "lang")
 
     print(f"\n### per-question rank (size {CHUNK_SIZE}; None = not in top-{K})\n")
     for q in questions:
         if q["evidence"]:
-            print(f"- {q['id']} [{q['split']}/{q['lang']}/{q['kind']}] rank={evidence_rank(q, ranked[q['id']])}")
+            print(
+                f"- {q['id']} [{q['split']}/{q['lang']}/{q['kind']}] rank={evidence_rank(q, ranked[q['id']])}"
+            )
     return ranked
 
 
@@ -148,24 +213,40 @@ def part_d():
     print("\n## Part D: regression set (week 8 Chinese sample docs, 36 questions)\n")
     store = ChromaVectorStore("sample_docs")
     index_directory(store, ROOT / "src" / "week06_chunking" / "data" / "docs")
-    hard = json.loads((ROOT / "src" / "week08_naive_rag" / "data" / "hard_questions.json").read_text(encoding="utf-8"))
+    hard = json.loads(
+        (ROOT / "src" / "week08_naive_rag" / "data" / "hard_questions.json").read_text(
+            encoding="utf-8"
+        )
+    )
     questions = load_regression_questions() + hard["questions"]
-    ranked = {q["id"]: [r.chunk.text for r in store.search(q["question"], k=K)] for q in questions}
-    print(f"- {store.count()} chunks, overall: {fmt(retrieval_metrics(questions, ranked, ks=(1, 3, 5, 10)))}")
+    ranked = {
+        q["id"]: [r.chunk.text for r in store.search(q["question"], k=K)]
+        for q in questions
+    }
+    print(
+        f"- {store.count()} chunks, overall: {fmt(retrieval_metrics(questions, ranked, ks=(1, 3, 5, 10)))}"
+    )
     for qid in ("q08", "h01", "h03"):
         q = next(q for q in questions if q["id"] == qid)
-        found = [any(all(_compact(s) in _compact(t) for s in group) for t in ranked[qid][:5]) for group in q["evidence"]]
-        print(f"- {qid} ({q['kind']}): rank={evidence_rank(q, ranked[qid])}, evidence groups in top-5: {found}")
+        found = [
+            any(all(_compact(s) in _compact(t) for s in group) for t in ranked[qid][:5])
+            for group in q["evidence"]
+        ]
+        print(
+            f"- {qid} ({q['kind']}): rank={evidence_rank(q, ranked[qid])}, evidence groups in top-5: {found}"
+        )
 
 
 if __name__ == "__main__":
     questions = load_questions()
-    chars = sum(len(c.text) for size in SIZES for c in build_chunks(size, size * 15 // 100))
+    chars = sum(
+        len(c.text) for size in SIZES for c in build_chunks(size, size * 15 // 100)
+    )
     ensure_quota({DEFAULT_EMBEDDING_MODEL: chars // 3})
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     out_path = RESULTS_DIR / "10a_corpus_and_eval.md"
     with open(out_path, "a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
-        print(f"\n\n# RUN: {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}")
+        print(f"\n\n# RUN: {datetime.now(UTC).astimezone():%Y-%m-%d %H:%M:%S %Z}")
         part_a()
         part_b(questions)
         part_c(questions)

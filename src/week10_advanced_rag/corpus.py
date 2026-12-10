@@ -27,8 +27,19 @@ def ensure_repo() -> Path:
     if not (HTTPX_DIR / "CHANGELOG.md").exists():
         HTTPX_DIR.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
-            ["git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", HTTPX_TAG,
-             "https://github.com/encode/httpx.git", str(HTTPX_DIR)],
+            [
+                "git",
+                "-c",
+                "advice.detachedHead=false",
+                "clone",
+                "-q",
+                "--depth",
+                "1",
+                "--branch",
+                HTTPX_TAG,
+                "https://github.com/encode/httpx.git",
+                str(HTTPX_DIR),
+            ],
             check=True,
         )
     return HTTPX_DIR
