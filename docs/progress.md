@@ -5,7 +5,14 @@
 
 ## 当前位置
 
-**Week 11（多模态）全部完成（2026-12-10）：11a-11d；下一个是 Week 12 Agent 基础与 MCP（开课前先复审大纲第 12 周）**
+**Week 12（Agent 与 MCP）进行中（2026-12-10）：12a 完成；下一个是 12b（手写 JSON-RPC 走 MCP 协议）**
+
+- 复审（2026-12-10）：复审块和任务拆分（12a-12g）在大纲第 12 周；装了 `mcp==1.30.0`、`langchain-mcp-adapters==0.3.2`
+  （mcp 已有 2.3.0，但 adapters 要求 `<2.0.0`）。工具换成 httpx 的代码库工具（`src/week12_agent_mcp/codebase_tools.py`），`adapters.py` 包装
+- 12a（2026-12-10）：create_agent vs 第 4 周 run_agent，见 week12 notes §1。**新发现可用的免费模型 glm-5.4**（额度 100 万、几乎没用过，只能开思考，
+  tool calling 正常）；12a 之后 kimi-k3.1-pro 约 69 万、glm-5.4 约 90.8 万、qwen3-vl-rerank 约 18.2 万（12a 用了约 3.6 万），qwen4-max 本任务没用（约 37.5 万）
+
+**Week 11（多模态）全部完成（2026-12-10）：11a-11d**
 
 - 11a（2026-12-10）：复审块和任务拆分（11a-11d）在大纲第 11 周；装了 `pillow==13.0.0`、`matplotlib==3.11.2`；结论见 week11 notes §1。
   语音 / TTS 的免费模型清单见复审块，qwen-audio-3.1-understanding 不要用（用完即停是 OFF）
@@ -54,8 +61,8 @@
    和 `qwen3:4b-instruct-2507-q4_K_M`（2026-12-09 拉取，非思考版，可做同尺寸"思考 vs 不思考"对照）
    百炼 CLI 已装（`bailian-cli@2.21.0`，公网 npm、`--ignore-scripts`；遥测在 `~/.bailian/config.json` 关闭；OAuth 已登录）。
    `free_models.load_quotas` 现在优先用 `bl usage free`，控制台抓取只作后备；全部免费模型的"用完即停"都是 ON
-1. Week 12 Agent 与 MCP：开课前复审；INDEX.md 里标"第12周前"的小记有好几条（意图路由、MCP 高并发、Coding Agent 演进等）；
-   第 4 周的 indirect prompt injection 和 11a 的图片注入都留到第 12 / 15 周做防护
+1. Week 12 Agent 与 MCP：按大纲复审块的 12a-12g 顺序做；12e 做注入防护（第 4 周的 indirect prompt injection、11a 的图片注入、tool poisoning）。
+   rerank 额度只剩约 18 万，12c / 12d 的 search_docs 调用要控制；模型用 kimi-k3.1-pro + glm-5.4 为主，qwen4-max 留给关键对照
 1a. 工程待办：本地 embedding 缓存是一个 70 MB 的 JSON，每次有新向量都整个重写（几秒），已经影响 10e、11c 的延迟测量；第 14 / 17 周换成 KV 存储（如 SQLite / Redis）；
    每个任务文件前先跑 `tools/yuque/sync_quick_notes.py`；靶子是多跳、冲突（CHANGELOG）、中文问题，以及回归集的 q08
 2. 可选：04e 留的消融实验；第 3 周 05a 留的两个未验证原因（弱模型复制上一次输出 / 读不懂英文错误信息）；
