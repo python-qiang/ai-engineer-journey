@@ -1825,6 +1825,9 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
   3 个模型在合成的收据、图表、UI 对比上几乎全对（合成图太容易）；直白的图片注入 3 个模型都没照做；
   每 32×32 像素 1 token 和实测吻合，kimi 多 30-40%；4000×2400 大图 qwen4-max 默认用 9377 token、omni-flash 默认压到 2537；
   文字页缩到 30% 仍 0 错字、省 11 倍 token。详见 week11 notes §1
+- 11b（2026-12-10）：`framework/audio.py`（SSE 取 TTS 音频、WebSocket 实时 ASR、全模态 chat 转写、按 SNR 加噪）；12 句合成语音 × 4 种条件 × 3 个系统。
+  专用 ASR 在白噪声和人声干扰下都最稳；omni-flash 在人声干扰下 5/12 句转写成了背景广播；本地 Whisper small 中文主要错在繁体字，
+  initial_prompt 写简体术语表后 CER 0.15 → 0.04。公司网络屏蔽了百炼的 OSS 结果域名，filetrans 用不了。详见 week11 notes §2
 
 #### 本周验收标准
 

@@ -244,6 +244,97 @@ def load(name: str) -> bytes:
     return (IMAGES / f"{name}.png").read_bytes()
 
 
+# ---------- audio (11b / 11c) ----------
+# text: what TTS reads; terms: words a good transcript must contain (checked after number normalisation)
+SENTENCES = [
+    {
+        "id": "z1",
+        "lang": "zh",
+        "text": "httpx 的默认超时是五秒，连接池最多一百个连接。",
+        "terms": ["httpx", "5秒", "100"],
+    },
+    {
+        "id": "z2",
+        "lang": "zh",
+        "text": "请在十二月十五日之前提交报销单，金额超过八千元需要总监审批。",
+        "terms": ["12月15日", "8000", "总监"],
+    },
+    {
+        "id": "z3",
+        "lang": "zh",
+        "text": "我们把 ConnectTimeout 和 ReadTimeout 分开处理，读超时会自动重试三次。",
+        "terms": ["connecttimeout", "readtimeout", "3次"],
+    },
+    {
+        "id": "z4",
+        "lang": "zh",
+        "text": "研发部总监周明下周三下午两点在三号会议室开评审会。",
+        "terms": ["周明", "2点", "3号会议室"],
+    },
+    {
+        "id": "z5",
+        "lang": "zh",
+        "text": "这个接口返回四零四，说明请求的地址不存在，不是服务器故障。",
+        "terms": ["404", "服务器"],
+    },
+    {
+        "id": "z6",
+        "lang": "zh",
+        "text": "设置环境变量 HTTPX_LOG_LEVEL 之后，日志会打印每一次连接的建立和关闭。",
+        "terms": ["httpxloglevel", "环境变量"],
+    },
+    {
+        "id": "z7",
+        "lang": "zh",
+        "text": "今天北京晴，最高气温二十三度，空气质量良。",
+        "terms": ["23度", "北京"],
+    },
+    {
+        "id": "z8",
+        "lang": "zh",
+        "text": "订单号是 A 七三九二，请确认收货地址后再付款。",
+        "terms": ["a7392", "收货地址"],
+    },
+    {
+        "id": "e1",
+        "lang": "en",
+        "text": "The default timeout in httpx is five seconds of network inactivity.",
+        "terms": ["httpx", "5seconds"],
+    },
+    {
+        "id": "e2",
+        "lang": "en",
+        "text": "Set max_keepalive_connections to twenty and keep the pool small.",
+        "terms": ["maxkeepaliveconnections", "20"],
+    },
+    {
+        "id": "e3",
+        "lang": "en",
+        "text": "Please review the pull request before Friday afternoon.",
+        "terms": ["pullrequest", "friday"],
+    },
+    {
+        "id": "e4",
+        "lang": "en",
+        "text": "Our retrieval pipeline uses dense search, BM25 and a cross encoder reranker.",
+        "terms": ["bm25", "crossencoder", "reranker"],
+    },
+]
+BACKGROUND_TEXT = (
+    "各位旅客请注意，开往上海虹桥的列车即将进站，请在黄色安全线以内排队等候，先下后上。"
+)
+HOTWORDS = [
+    "httpx",
+    "ConnectTimeout",
+    "ReadTimeout",
+    "HTTPX_LOG_LEVEL",
+    "max_keepalive_connections",
+    "BM25",
+    "周明",
+    "reranker",
+]
+
+
 if __name__ == "__main__":
     truth = build()
     print({k: v for k, v in truth["sizes"].items()})
