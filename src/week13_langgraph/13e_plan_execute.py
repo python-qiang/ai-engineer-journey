@@ -44,8 +44,9 @@ Part C 工具变弱: 去掉 get_impact(一次算出多跳影响的工具), 模�
   stream(subgraphs=True) 才能看到子图内部的 model / tools 事件
 - Part B: 8 道多步题, ReAct 和 P&E 在两个模型上都是全对(SCNet 16/16、deepseek 8/8)。逐条看了回答, 内容确实对,
   不是判分太松 —— get_impact 这类工具把多跳分析一次做完, 模型只需要调对工具。P&E 的 prompt token 是 ReAct 的 2.8 倍、耗时约 3 倍
-- Part C: 去掉 get_impact 后 ReAct 仍是 10/10、token 只多 4%(它把 get_callers 一次并行发出); P&E 8/10、token 是 ReAct 的 5.7 倍。
-  两次错都是计划本身错了: 一次规划成"往下查被调用者"(方向反了), 一次只规划了第一跳; replanner 都判断"已经够了", 没有补救
+- Part C: 去掉 get_impact 后 ReAct 9/10、token 多 46%(它把 get_callers 一次并行发出); P&E 8/10、token 是 ReAct 的 4.1 倍。
+  (更正 2026-12-11: 第一版 ReAct 分支漏传了去掉 get_impact 的工具列表, 当时的"10/10、只多 4%"其实还带着 get_impact; 修好后重跑)
+  P&E 两次错都是计划本身错了: 一次规划成"往下查被调用者"(方向反了), 一次只规划了第一跳; replanner 都判断"已经够了", 没有补救
 - 试跑时遇到的两个问题: SCNet 几分钟内拒绝连接(react_graph 的 model 节点加了只针对连接错误的 RetryPolicy);
   SCNet-Max 把计划的 steps 返回成对象而不是字符串, 校验失败(Plan 加了 before 校验器把对象转成字符串)
 - 详见 docs/notes.md §5
@@ -409,7 +410,7 @@ def run_design(design, model, task):
     if design == "react":
         graph = build_react_graph(
             llm,
-            to_langchain(),
+            tools,
             system_prompt=w12a.SYSTEM,
             max_model_calls=REACT_MAX_CALLS,
         )

@@ -2176,7 +2176,7 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 **追加验收：**
 
-- [x]  有 A/B/C 三方案对比表，并写出"产品最终采用哪种架构、为什么"（13f，week13 notes §6.3）
+- [x]  有 A/B/C 三方案对比表，并写出"产品最终采用哪种架构、为什么"（13f，week13 notes §6.3；13g 补测后修订为 §7.6）
 
 #### 开课复审（2026-12-10）
 
@@ -2208,6 +2208,7 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 13d 状态、记忆与上下文：第 2 周 Section 3 的滑动窗口 / 摘要压缩做成图里的节点；thread 内状态 vs Store 长期记忆；长任务上"摘要压缩"vs"硬切窗口 + 外部记忆"对比
 - 13e 子图与 Plan-and-Execute：检索子图 + 工具子图组成"变更影响报告"；Plan-and-Execute vs ReAct 在同一批任务上比完成率、证据、token
 - 13f Multi-Agent A/B/C：Single / Orchestrator + Research / + Verifier，指标见上面北极星对齐；写出产品架构结论
+- 13g（补做）动态多 Agent：固定 fan-out vs 主 Agent 按需派生子 Agent，广度型 / 读源码型 / 窄题；写代码的 coder + 只读 reviewer vs 自查
 
 **实际完成情况（2026-12-11 完成）：** 结果见 `src/week13_langgraph/docs/notes.md`。
 - 准备（00）：qwen3-vl-rerank 额度不够，search_docs 改用方舟 doubao-seed-2.1-lite listwise 重排，在 10a 评测集上不比专用 reranker 差
@@ -2215,8 +2216,9 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 13b：路由函数 vs Command（不写 path_map / 返回类型时图画不对）、Send 并行、默认 RetryPolicy 会重试业务异常、TimeoutPolicy 只支持 async 节点、CachePolicy；原计划"查询 / 创建 / 删除分流"换成按问题类型的 Router 工作流：省 32-55% prompt token，错误都来自分类，加"信息不够就升级到 Agent"后强制分错的 4 次全部救回
 - 13c：`react_graph` 加 `review` 节点（`interrupt()` 审批 approve / edit / reject）；interrupt 之前的代码恢复时会重跑；没有 checkpointer 时能暂停但不能恢复；SqliteSaver 跨进程恢复不重做模型调用；时间回溯分叉；真实模型 4 个场景都按审批改了报告。SCNet 中途断网后从检查点接着跑完
 - 13d：Store vs State、RemoveMessage、只在用户消息处切；10 轮对话 4 种策略：window 丢用户约束，summary 丢精确名单（4 次错 2 次）且每次会话压缩花 1.1-1.9 万 token，硬切 + 归档 + recall 全对；这个规模下 token 差别不大
-- 13e：`hard_tasks.py` 8 道多步变更影响题（13f 共用）；子图两种接法、interrupt 冒泡、`stream(subgraphs=True)`；ReAct vs Plan-and-Execute 都全对，P&E token 2.8 倍、耗时 3 倍；去掉 `get_impact` 后 ReAct 10/10、P&E 8/10（计划方向错、漏第二跳，replanner 没发现）。原 §5 的"研究助手"由这批影响分析题代替
-- 13f：A Single / B Orchestrator + Research / C + Verifier。A 16/16、10/10 且没有编出不存在的符号；B token 约 6 倍、转述时写错名字和漏结果；C token 17-25 倍，校验员 19 次退回里 15 次初稿已对。**产品采用 Single Agent + 强工具 + 确定性校验**（符号存在、行号范围）。本周总结在 week13 notes §7
+- 13e：`hard_tasks.py` 8 道多步变更影响题（13f 共用）；子图两种接法、interrupt 冒泡、`stream(subgraphs=True)`；ReAct vs Plan-and-Execute 都全对，P&E token 2.8 倍、耗时 3 倍；去掉 `get_impact` 后 ReAct 9/10、P&E 8/10（计划方向错、漏第二跳，replanner 没发现）。原 §5 的"研究助手"由这批影响分析题代替。（更正 2026-12-11：第一版写的 ReAct 10/10 来自代码 bug，ReAct 分支其实还带着 get_impact）
+- 13f：A Single / B Orchestrator + Research / C + Verifier。窄题上 A 16/16、9/10，B 15/16、9/10 且转述时写错名字，C 16/16、10/10；B token 约 5-6 倍、C 17-18 倍，校验员 19 次退回里 15 次初稿已对。第一版结论"产品采用 Single Agent"太绝对，13g 补测后修订
+- 13g（补做，2026-12-11，用户指出 13f 只测了窄题和固定拓扑）：A Single / F 固定 fan-out / D 动态派生（主 Agent 有 `delegate` 工具）在广度型题（4 个改动点）、读源码型题（16-90 个函数）、窄题上比；写代码题 c1-c5（`coding_sandbox.py`：副本里改 httpx，隐藏测试验收）比 S / 自查 / 只读 reviewer。工具弱时单 Agent 4/12、动态委派 9/12、固定拆分 1/12（拆分器看不到工具，把方向写反）；读 90 个函数都全对，多 Agent 省 token 不省时间；写代码评审一轮 14/15 → 15/15，自查和独立 reviewer 一样。**产品：默认 Single Agent + 按需派生子 Agent + 确定性校验，写代码时评审一轮**。本周总结在 week13 notes §8
 
 #### 本周验收标准
 
