@@ -38,7 +38,7 @@ ai-engineer-journey/
 ├── tools/phoenix/                 # 本机 Phoenix trace 界面(单独的 pipenv 环境, 见其 README)
 ├── tools/provider_probe.py        # 多平台 OpenAI 兼容性探测(思考开关 / JSON / tool_choice / 流式 tool_calls 等)
 ├── src/
-│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、hybrid、rerank、query_rewrite、callgraph、vision、audio、text_metrics、rag、experiment、prompts、structured、tools、agent、lc、providers、skills、tracing、otel、caching 等
+│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、hybrid、rerank、query_rewrite、callgraph、vision、audio、text_metrics、rag、experiment、prompts、structured、tools、agent、lc、providers、skills、tracing、otel、caching、harness 等
 │   ├── prompts/                   # Prompt 模板库(Jinja2, <类别>/<名字>.v<版本>.j2)
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
 │   │   └── docs/                  # Week 1 学习笔记
@@ -56,6 +56,7 @@ ai-engineer-journey/
 │   ├── week12_agent_mcp/          # Agent 与 MCP: codebase_tools.py(httpx 代码库工具) + adapters.py(ToolRegistry / LangChain 包装), create_agent(12a) / 手写 MCP 协议(12b, mini_server.py) / 代码库 MCP Server(12c, codebase_server.py) / Agent + 两个 MCP Server + 人工审批(12d) / MCP 安全: 投毒与注入(12e, evil_server.py) / Agent Skills(12f, skills/) / 工具路由(12g, tool_pool.py)
 │   ├── week13_langgraph/          # LangGraph: react_graph.py(手写 ReAct 图), 00 search_docs 换 LLM 重排 / 状态图基础与模型选型(13a) / 分支、并行、节点策略与 Router 工作流(13b) / Checkpoint、审批与时间回溯(13c) / 记忆与上下文压缩策略(13d) / 子图与 Plan-and-Execute vs ReAct(13e, hard_tasks.py) / Multi-Agent A/B/C 与产品架构结论(13f)
 │   ├── week14_observability/      # 可观测性: 手写 tracer(14a, framework/tracing.py) / OpenTelemetry + Phoenix(14b, framework/otel.py) / 用 trace 自动归因失败(14c) / 成本延迟指标、告警与缓存(14d, framework/caching.py) / 在线评估与回归用例(14e, trace_checks.py)
+│   ├── week15_harness/            # Agent Harness: Runtime 骨架(15a, framework/harness.py: 状态机、事件日志、kill -9 恢复、取消、幂等键)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
@@ -125,3 +126,4 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 12: Agent 与 MCP (12a create_agent, 12b 手写 MCP 协议, 12c 代码库 MCP Server, 12d 两个 Server + 人工审批, 12e 投毒与注入, 12f Agent Skills, 12g 工具路由)
 - [x] Week 13: LangGraph 状态机编排 (13a 状态图基础, 13b 分支与并行, 13c Checkpoint 与人工介入, 13d 记忆与上下文, 13e Plan-and-Execute vs ReAct, 13f Multi-Agent A/B/C)
 - [x] Week 14: 可观测性 (14a 手写 tracer, 14b OpenTelemetry + Phoenix, 14c trace 定位问题, 14d 成本延迟与缓存, 14e 在线评估)
+- [ ] Week 15: Agent Harness (15a Runtime 骨架)

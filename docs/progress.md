@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 15（Agent Harness）进行中：复审完成（2026-12-11），下一个是 15a Runtime 骨架**
+**Week 15（Agent Harness）进行中：15a 完成（2026-12-11），下一个是 15b 预算与死循环**
+
+- 15a（2026-12-11）：`framework/harness.py`（TaskStore 状态机 + 事件日志、AgentRuntime 启动 / 恢复 / 取消）。SCNet-Max 48 次 kill / 恢复，约 58 万 token。见 week15 notes §1
 
 - 复审（2026-12-11）：复审块和任务拆分（15a-15f）在大纲第 15 周。LangChain 1.5.3 内置的 Harness 中间件先读源码再用；本周新写的只有任务生命周期、预算、死循环检测、熔断、证据校验
 - 隔离执行（15c）：本机有 Docker（用户在 docker 组），非特权 user namespace 被禁用（bubblewrap 用不了），本地没有公开 Python 镜像——**拉 `python:3.13-slim` 要用户同意**；不同意就只做进程级隔离并写清"网络没有隔离"
