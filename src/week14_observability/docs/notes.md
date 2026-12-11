@@ -123,3 +123,65 @@ chain:LangGraph 0.29s
 3. 手动埋点用 OTel GenAI 的名字：它是厂商中立的标准，换后端不用改代码。用 Phoenix 看时，可以同时写一份 OpenInference 的属性，或者等 Phoenix 支持 `gen_ai.*`
 4. OTel 用 contextvars 保存"当前 span"，`start_as_current_span` 开新 span 时把当前 span 当作父级；工具在 ContextThreadPoolExecutor 里执行，上下文被复制过去了。在普通线程、新进程、或没有带上 trace 上下文的远程调用（比如没有传 `traceparent` 头的 HTTP 请求）里开 span，就挂不上
 5. 不够。127.0.0.1 只挡外部网络，同一台机器上的其他用户也能访问，而且没有认证。换成内部数据时：开认证、限制谁能看；trace 里的 prompt 和工具结果要脱敏或只记摘要；设置保留期限；关掉遥测；用第三方服务前确认合规
+
+## 3. 14c：用 trace 定位问题
+
+### 3.1 重试在 trace 里的样子（不花 token）
+
+ScriptedModel 第一次调用抛 429"Request Rate Reaches Maximum Limit"，`RetryPolicy` 重跑 model 节点：
+
+```text
+chain:LangGraph 0.03s
+  chain:model 0.00s ERROR ModelRateLimitError: Error code: 429 - Request Rate Reaches Maximum Limit
+    llm:chat_model 0.00s tok=0+0 ERROR ModelRateLimitError: ...
+  chain:model 0.00s
+    llm:chat_model 0.00s tok=0+0
+    chain:after_model 0.00s
+```
+
+最终 State 里 `model_calls` 是 1，回答正常，只看结果看不出发生过重试。trace 里失败的那次留下了带 error 的 span。线上要统计这类 span：重试多了说明限流或服务不稳，延迟也会因为退避而变长（14d）。
+
+### 3.2 自动归因
+
+答案缺了一个期望的事实，就在 trace 里按顺序查：
+
+1. 有没有任何工具结果包含它？没有 → **没查到**（检索、工具调用、计划的问题）
+2. 有嵌套 Agent 时，子 Agent 的报告里有、上一层的回答里没有 → **转述丢了**
+3. 工具结果里有，模型中途的输出里提到过、最终回答里没有 → **中途提到、最后丢了**
+4. 工具结果里有，模型输出里从没出现过 → **查到没用上**
+
+编出来的名字（13f 的证据检查）就找它**第一次出现的 span**：第一次出现在工具结果里，说明是工具或数据的问题；第一次出现在模型输出里，就是那次模型调用编的。
+
+tracer 用 `SpanTracer(max_chars=50_000)`，默认截断 2000 字符时，关键词可能落在被截掉的部分，会被误判成"没查到"。
+
+### 3.3 结果
+
+收集了 20 次运行（都挂 tracer，工具结果完整保存）：
+
+| 运行 | 正确 |
+|---|---|
+| SCNet-Max，13f 方案 B，h03 / h07 各 3 次 | 6/6 |
+| SCNet-Max，13e P&E（无 get_impact），h02 / h04 各 3 次 | 4/6（h04 错 2 次） |
+| 本地 qwen3:4b-instruct，ReAct，8 题各 1 次 | 5/8 |
+
+| 失败 | 漏掉的关键词 → 归因 | 不存在的符号 → 第一次出现 |
+|---|---|---|
+| P&E h04 第 1 次 | `async_auth_flow` → 中途提到、最后丢了 | - |
+| P&E h04 第 2 次 | `async_auth_flow` → 没查到 | - |
+| qwen3:4b h01 | `_send_handling_auth` → 没查到 | - |
+| qwen3:4b h05 | 4 个方法名 → 都没查到 | `Client.create_ssl_context` → 模型输出 |
+| qwen3:4b h08 | 2 个方法名 → 都没查到 | `httpx._transports.http.HTTPTransport` → 模型输出 |
+
+- 9 个漏掉的关键词里 8 个是"没查到"：失败主要出在"该调用的工具没调用、该查的方向没查"，不是"查到了没用上"
+- **P&E 的两次失败都能在 trace 里看到原因**：计划的第二步是"用 get_callees 列出 `_send_handling_auth` 内部直接调用的函数"，影响范围要往上找调用者，方向反了；两次运行的工具序列里 `get_callees` 分别是 3 次和 5 次，`get_callers` 只有 1 次和 0 次。和第 13 周 13e 的结论一致，这次是从 trace 里直接读出来的
+- qwen3:4b 编出的两个名字，第一次出现都在模型输出里，没有任何工具结果包含它们：是模型编的，不是工具给错了
+- 方案 B 这次 6 次都对、也没有写错名字。第 13 周 16 次里有 2 次写错，是低频问题；要定位低频问题，trace 必须一直开着（或者按比例采样时保证失败的请求被保留），等复现再开就晚了
+- **tracer 的漏洞**：原来模型调用的 span 只记 tool_calls 的名字。P&E 的计划是用 `with_structured_output(method="function_calling")` 生成的，在 trace 里就是一次名叫 `Plan` 的工具调用，内容（步骤）只在参数里，于是看不到。这次是从 execute 节点的输入里把步骤读出来的；`SpanTracer` 已改成同时记录参数
+
+### 3.4 讲给我听（14c）参考答案
+
+1. 先查所有工具 span 的输出里有没有这个事实：没有就是没查到（再看工具序列，是没调用该调的工具，还是参数、方向错了）；有的话，再看模型 span 的输出里有没有出现过：从没出现是查到没用上，中途出现过、最终回答里没有就是最后丢了
+2. 嵌套 Agent 多了一层"文字转述"：子 Agent 读了工具结果写成报告，上一层只读报告。事实可能在工具结果和子 Agent 报告里都有，却在上一层丢了，这要单独算一类，否则会误判成"查到没用上"。单 Agent 没有这一层，不会有这一类
+3. 能说明：在这次运行里，这个名字最早是由那次模型调用写出来的，之前没有任何工具返回过它，所以是模型编的，不是数据或工具给错了。不能说明：模型为什么编（也许是把两个真名字拼在一起、凭训练记忆），也不能说明换一次运行还会不会编
+4. 重试成功后，节点返回的结果和没出错时一样，State 里只留下成功的那一次；失败只在 trace 的 error span 里。线上要关心：重试多说明服务不稳或在被限流，会拉长延迟、浪费额度，严重时会变成真正的失败
+5. 不需要标准答案的检查：引用的符号或文件是否存在（13f 的证据检查）、回答里声称调用过的工具是否真的出现在 trace 里（14e）、工具是否报错、是否到了步数上限、有没有重试、token 和延迟是否异常、是否一次工具都没调用就回答了事实性问题（12a 的规则）

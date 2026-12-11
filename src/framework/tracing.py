@@ -55,7 +55,9 @@ class Span:
 class SpanTracer(BaseCallbackHandler):
     """Collects spans for every run below the one it is attached to (config={"callbacks": [tracer]})."""
 
-    def __init__(self):
+    def __init__(self, max_chars: int = MAX_CHARS):
+        """max_chars bounds each stored input / output; 14c raises it so keyword searches see whole tool results."""
+        self.max_chars = max_chars
         self.spans: dict[str, Span] = {}
         self._lock = (
             threading.Lock()
@@ -69,7 +71,7 @@ class SpanTracer(BaseCallbackHandler):
             kind=kind,
             name=name,
             start=time.time(),
-            inputs=_short(inputs),
+            inputs=_short(inputs, self.max_chars),
             node=(metadata or {}).get("langgraph_node"),
             attrs=attrs,
         )
@@ -165,7 +167,7 @@ class SpanTracer(BaseCallbackHandler):
                 return
             span.end = time.time()
             if outputs is not None:
-                span.outputs = _short(outputs)
+                span.outputs = _short(outputs, self.max_chars)
             if error is not None:
                 span.error = f"{type(error).__name__}: {str(error)[:300]}"
 
@@ -191,10 +193,17 @@ class SpanTracer(BaseCallbackHandler):
             span.model = span.model or (message.response_metadata or {}).get(
                 "model_name"
             )
-            calls = [c["name"] for c in getattr(message, "tool_calls", [])]
+            # names and arguments: a structured-output call (13e's Plan) is only visible through its arguments (14c)
+            calls = [
+                {"name": c["name"], "args": c["args"]}
+                for c in getattr(message, "tool_calls", [])
+            ]
             self._end(
                 run_id,
-                {"content": str(message.content)[:MAX_CHARS], "tool_calls": calls},
+                {
+                    "content": str(message.content)[: self.max_chars],
+                    "tool_calls": calls,
+                },
             )
         else:
             self._end(run_id, None)

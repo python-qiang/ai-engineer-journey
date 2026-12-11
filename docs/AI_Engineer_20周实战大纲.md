@@ -2348,6 +2348,7 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 **实际完成情况（进行中）：** 结果见 `src/week14_observability/docs/notes.md`。
 - 14a：`framework/tracing.py` 的 `SpanTracer`；工具在普通线程池里执行时 span 彻底丢失；真实运行时间几乎全在模型调用上；回调里的节点名只是最内层的，按祖先路径汇总才分得开嵌套 Agent
 - 14b：Phoenix 服务端单独一个 pipenv（和 mcp==1.30.0 冲突）；本机 4317 被别的进程占用，导出器显式发 6006 HTTP；自动埋点和手写 tracer span 一一对应；OpenInference 在一次运行里静默丢了 1 个 span 的 token；手动 span 用 OTel GenAI 属性名
+- 14c：自动归因（没查到 / 转述丢了 / 中途提到最后丢了 / 查到没用上）+ 编出的名字第一次出现在哪个 span；20 次运行里 9 个漏掉的关键词 8 个是"没查到"；P&E 计划方向错可以直接从 trace 读出；重试只在 error span 里看得到；tracer 补记 tool_calls 参数
 
 #### 本周验收标准
 
