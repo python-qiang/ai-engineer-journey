@@ -316,6 +316,7 @@ tracer 用 `SpanTracer(max_chars=50_000)`，默认截断 2000 字符时，关键
 | 14c | 自动归因：9 个漏掉的事实里 8 个是"没查到"；P&E 计划方向错、模型编名字都能从 trace 直接读出；重试只留在 error span 里 |
 | 14d | P95 是 P50 的 2-3 倍、同一题 token 最多差 1.8 倍；固定阈值告警要按设计分开定，成本告警抓不到答错；embedding 缓存换 SQLite（加一条 5.4 s → 45 ms）；LLM 精确缓存在 Agent 里只命中第一次调用 |
 | 14e | 五个无需标准答案的检查：precision 2/3、recall 2/5，能抓"编名字、无视工具纠正"，抓不到"漏了"；结果挂回 Phoenix 的 trace；失败运行变成回归用例 |
+| 14f（补做） | LangSmith 只改环境变量就接入，记录和手写 tracer 完全一致；Dataset + Experiment + Prompt 版本跑通，v1 / v2 在 SCNet 上都满分、在 qwen3:4b 上只差 1 次，不能下结论；读回 trace 迁到了 SmithDB 的新查询接口 |
 
 通用的概念整理在语雀理论区"09 可观测性、评估与 Harness"："Agent 的可观测性怎么做"、"线上没有标准答案怎么评估 Agent、指标和告警怎么定"。本笔记只放本项目的实验数据。
 
@@ -325,3 +326,69 @@ tracer 用 `SpanTracer(max_chars=50_000)`，默认截断 2000 字符时，关键
 - **观测数据本身也会错**：OpenInference 丢 token、tracer 的 model 字段被覆盖、缓存命中仍带 token、Phoenix 刚写入读到旧值。用两个独立来源对一下（回调计数、平台账单）再下结论
 - **trace 回答"这次发生了什么"，质量要靠评估**：成本、延迟、错误率告警和在线检查都抓不全答错，第 16 周的离线评估是另一半
 - **大部分失败是"没查到"**：14c 的归因、14e 的检查都指向同一处，改进方向在工具调用和检索（第 15 周的 verification 可以从"回答前检查该查的查了没有"做起）
+
+## 7. 14f（补做，第 15 周 15a 之后）：LangSmith
+
+第 14 周开课复审时，我把大纲原来的 LangSmith 换成了本机 Phoenix：LangSmith 要上传 trace，当时没征求同意。用户注册了 LangSmith（美国区，agent 地址 `ai-engineer-journey` / `local`）后补上。
+
+### 7.1 接入
+
+- **只改环境变量**：LangChain / LangGraph 打开 `LANGSMITH_TRACING` 就自动上报，和 14a 的手写 tracer、14b 的 OpenInference 一样挂在 LangChain 回调上，不用改代码
+- **去处两种写法不能同时用**：旧的 `LANGSMITH_PROJECT`，新的 agent 地址 `LANGSMITH_AGENT_ID` + `LANGSMITH_AGENT_ENVIRONMENT`（local / development / staging / production 各对应一个项目，local 的项目叫 `ai-engineer-journey-local`）。两者同时设置时 SDK 直接报 `EnvAddressError`（源码 `langsmith/address.py`），所以 `.env.dev` 里去掉了 `LANGSMITH_PROJECT`
+- **只在自己的进程里打开**：`.env.dev` 被这个仓库的所有 session 共用，里面的 `LANGSMITH_TRACING` 一直是 false；14f 脚本开头在本进程里设成 true。不然另一个 session 的第 15 周运行也会被上传
+- **一个调用只埋一次点**：同时开 LangSmith 和 OpenInference（14b）会把同一次调用记两遍。要同时发到两个后端，官方建议用 SDK 的 replicas
+- **langsmith-skills 没装**：用户注册时平台让安装 `langchain-ai/langsmith-skills`，读了之后发现仓库已废弃（README 写明迁到 `langchain-skills`，里面的 skill 只剩一句"去用新的"）。读了替代的 `langchain-agent-tracing`，内容是接入的注意事项（去处、区域、线程 id、采样、脱敏、跨服务传递），上面几条就来自它；本项目的接入只需要环境变量，不需要装 skill
+
+### 7.2 LangSmith 和手写 tracer 对照
+
+同一次运行同时挂手写 tracer 和 LangSmith，再从 LangSmith 读回来：
+
+| 运行 | 模型调用（手写 / LangSmith） | input token（手写 / LangSmith） | span / run 数 |
+|---|---|---|---|
+| ScriptedModel ReAct | 2 / 2 | - | 11 / 11 |
+| SCNet ReAct，h04 | 3 / 3 | 4639 / 4639 | 18 / 18 |
+| SCNet 13f 方案 B，h03 | 7 / 7 | 20558 / 20558 | 52 / 52 |
+
+三种运行的 run 类型（chain / llm / tool）逐类相同，嵌套在研究员工具里的模型调用也在同一个 trace 里。第一次跑（方案 B 那次有 17 次模型调用、120 个 run）也完全一致。和 14b 的 OpenInference 不同，LangSmith 这次没有丢 token。
+
+### 7.3 Dataset、Experiment 和 Prompt 版本
+
+- **Dataset**：hard_tasks 8 道题建成数据集 `httpx-hard-tasks`（输入是问题，参考输出是期望关键词，metadata 里有题号和类型）
+- **Prompt 版本**：system prompt 推到 Prompt Hub（`httpx-codebase-assistant`）。v1 是第 12 周的原版；v2 针对 14c / 14e 看到的失败加了两条（方法名必须来自本轮工具结果、不再用工具说"不存在"的名字；有多个小问要逐个回答）。每次 push 产生一个 commit，实验按 commit 拉取（`pull_prompt("名字:commit")`），并把 commit 记进实验的 metadata，效果变差时按 commit 回滚
+- **Experiment**：`client.evaluate(target, data, evaluators, num_repetitions=2)`，评估器是关键词判分 + 14e 的 5 个检查。对应第 2 周 04e 自己写的 `run_experiment`；托管版多了：结果和 trace 关联（点一条就看到那次运行）、实验之间并排对比的界面、metadata 里自动记了 git commit 和工作区是否有未提交改动
+
+| 模型 | 版本 | 运行数 | 答对 | symbols_exist | rejected_names | claimed_tools | 其余检查 |
+|---|---|---|---|---|---|---|---|
+| SCNet-Max | v1 | 16 | 16/16 | 16/16 | 16/16 | 15/16 | 全过 |
+| SCNet-Max | v2 | 16 | 16/16 | 15/16 | 16/16 | 16/16 | 全过 |
+| 本地 qwen3:4b-instruct | v1 | 16 | 12/16 | 15/16 | 15/16 | 16/16 | 全过 |
+| 本地 qwen3:4b-instruct | v2 | 16 | 11/16 | 14/16 | 14/16 | 16/16 | 全过 |
+
+- SCNet 上两个版本都满分，题目又到顶了，于是换本地 qwen3:4b 再比。v1 12/16、v2 11/16：差 1 次，h05、h08 两个版本都是 0/2（14c 里这两题就是"没查到"），只有 h02 在 v2 里错了 1 次。**这个差别不能下结论**：每版每题只有 2 次，噪声比差别大；v2 加的两条规则针对的是"编名字"和"漏答小问"，没有改善"没查到"
+- 看了 SCNet 那 2 次检查报警的原文：v1 那次又是"建议再用 `get_impact` 查"被当成声称用过（14e 见过同样的误报）；v2 那次把 `_auth_flow` 当成一类方法的统称写，符号检查把它当成不存在的名字。但那个回答另有一个错误：把 `_send_handling_auth` 也列为"推测多出的方法"，而它是被修改的方法本身。关键词判分只检查该有的有没有，查不出多写的错误项
+- 本地模型那两个实验的 metadata 里 `model` 记成了 `scnet/SCNet-Max`（脚本当时的 bug，已修，实验名也没有 `-local` 后缀）；实际用的是 qwen3:4b，从 trace 和每次 50 秒左右的耗时都能看出来。LangSmith 上的记录没有改
+- **注意上传了什么**：除了 prompt 和工具结果，`evaluate()` 还自动把 git 信息（仓库地址、分支、commit、作者邮箱）写进了实验 metadata。用公司仓库时要知道这一点
+
+### 7.4 迁移到 SmithDB 的新查询接口
+
+LangSmith 平台报告这个工作区调用了将要停用的 `POST /runs/query`（2027-02-15 在 LangSmith 云上停用），来源是 14f 第一版里读回 trace 用的 `client.list_runs()`。按迁移指南改成了 `client.runs.query()`：
+
+- 新接口是异步的，返回分页器，用 `async for` 遍历；同步脚本里把所有读回放进一个 `async def`，只调用一次 `asyncio.run()`（指南说多次调用、尤其多线程共用一个 Client 时可能出错）。所以 Part A 改成先把三次运行都跑完，最后一次性读回
+- 不接受项目名，要传项目 UUID（`read_project` 查一次）
+- 只返回 `selects` 里列出的字段（字段名大写，必须包含 `"ID"`）
+- **不传 `min_start_time` 默认只查最近一天**（旧接口查全部历史），改成显式传运行开始前 5 分钟
+- token 字段只算这个 run 自己，不再把子 run 加进来。这里本来就只把 llm 类型的 run 相加，结果不受影响（迁移后再跑一次，数字和手写 tracer 一致）
+- `client.evaluate()` 不用改：`langsmith` 0.15.0 起它内部已经走新接口，当前版本 0.16.12 也是最新版，不需要升级
+- 迁移后在仓库里重新搜索 `list_runs` / `runs/query` / `listRuns`，只剩注释里的说明
+
+### 7.5 讲给我听（14f）参考答案
+
+1. 三者都挂在 LangChain 的回调上：每个 runnable 开始、结束、出错时触发的回调带着 run_id 和 parent_run_id。记录的结构因此一样，区别在存在哪、带了多少细节（完整消息、截断、token 解析方式）
+2. 两者同时出现时，SDK 不知道该发到项目还是 agent 环境，直接报错，不帮你猜。`.env.dev` 被所有 session 共用，TRACING 设成 true 会把另一个 session 的运行也上传，所以只在 14f 的进程里打开
+3. Dataset = 第 2 周的题目列表（输入 + 参考输出）；target = prompt_builder 加模型调用；evaluators = evaluator；Experiment = 一次 run_experiment 的结果。托管版多了：每条结果关联到它的 trace、多次重复和多个实验的并排对比界面、自动记录 git 版本和 metadata、结果长期保存可以回看
+4. 实验结果只有和"用的是哪个 prompt 版本"对上才有意义；记下 commit，就能知道哪个版本对应哪组分数。v2 变差时，线上代码按 v1 的 commit 拉取（或者把 v1 再推一次成为最新版），不用去 git 历史里找当时的字符串
+5. 不能。SCNet 上两个版本都满分；qwen3:4b 上只差 1 次，每版每题只跑 2 次，噪声比差别大。要下结论需要：更多重复次数（或者更多题）、v2 的规则针对的失败类型在题目里要足够多（这次失败多半是"没查到"，v2 不针对它）、看差别是否在多次重复里稳定
+
+### 7.6 第 14 周验收补记
+
+大纲第 14 周的"LangSmith/LangFuse 接入完成，能看到完整 Trace"原来打勾时写的是"改为 Phoenix"，现在 LangSmith 也接入了，大纲按实际情况改写。§6 的本周总结补一行 14f。

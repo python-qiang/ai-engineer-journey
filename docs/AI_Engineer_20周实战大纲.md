@@ -2351,10 +2351,11 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 14c：自动归因（没查到 / 转述丢了 / 中途提到最后丢了 / 查到没用上）+ 编出的名字第一次出现在哪个 span；20 次运行里 9 个漏掉的关键词 8 个是"没查到"；P&E 计划方向错可以直接从 trace 读出；重试只在 error span 里看得到；tracer 补记 tool_calls 参数
 - 14d：P95 是 P50 的 2-3 倍、同题三次 token 最多差 1.8 倍；固定阈值告警忽响忽不响、要按设计分开定，答错的 5 次只抓到 3 次；embedding 缓存换 SQLite（139→53 MB，加一条 5.4 s→45 ms）；LLM 精确缓存在 Agent 里只命中第一次调用（命中时 total_cost=0 改了历史）
 - 14e：五个无需标准答案的检查（`trace_checks.py`），在 52 次历史运行上 precision 2/3、recall 2/5；结果作为 trace annotation 挂到 Phoenix；失败运行写成 `data/regression_cases.json`。本周总结在 week14 notes §6
+- 14f（补做，2026-12-11，第 15 周 15a 之后）：LangSmith 只改环境变量接入，记录和手写 tracer 完全一致；Dataset + Experiment + Prompt Hub 版本对比跑通（v1 / v2 差别太小，不下结论）；读回 trace 按平台的迁移指南改用 SmithDB 的 `client.runs.query`。见 week14 notes §7
 
 #### 本周验收标准
 
-- [x]  LangSmith/LangFuse 接入完成，能看到完整 Trace（改为本机 Phoenix，14b；LangSmith 需上传 trace，未接）
+- [x]  LangSmith/LangFuse 接入完成，能看到完整 Trace（14b 本机 Phoenix；14f 补做 LangSmith，含 Dataset / Experiment / Prompt 版本）
 - [x]  能通过 Trace 定位 Agent 的问题节点（14c）
 - [x]  实现了成本监控和异常告警（14d）
 - [x]  建立了标准测试 Dataset（hard_tasks + 14e 回归用例；完整评估在第 16 周）

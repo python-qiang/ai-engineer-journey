@@ -20,6 +20,7 @@
 - 14c（2026-12-11）：本地 qwen3:4b-instruct 跑要 `num_ctx=16384`（默认 4096 不够）。见 week14 notes §3
 - 14d（2026-12-11）：**embedding 缓存改成 SQLite**（`framework/caching.py`，`.cache/embeddings/<模型>.sqlite`；旧 JSON 已核对 key 全部迁移后删除）；`SqliteLLMCache`。tracer.save 的 model 覆盖 bug 已修。见 week14 notes §4
 - 14e（2026-12-11）：`src/week14_observability/trace_checks.py`（5 个无需标准答案的检查）、`data/regression_cases.json`。本周总结 week14 notes §6
+- 14f（2026-12-11，第 15 周 15a 之后补做）：LangSmith。`.env.dev` 里 `LANGSMITH_TRACING=false`（所有 session 共用），14f 脚本只在自己的进程里打开；不能同时设 `LANGSMITH_PROJECT` 和 `LANGSMITH_AGENT_ID`。读回 trace 用 `client.runs.query`（旧的 `list_runs` 2027-02-15 停用）。见 week14 notes §7
 
 **Week 13（LangGraph）全部完成（2026-12-11）：00、13a-13f**
 
