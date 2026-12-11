@@ -5,10 +5,11 @@
 
 ## 当前位置
 
-**Week 14（可观测性）进行中：14a 完成，下一个是 14b（OpenTelemetry + Phoenix）**
+**Week 14（可观测性）进行中：14a、14b 完成，下一个是 14c（用 trace 定位问题）**
 
 - 复审（2026-12-11）：复审块和任务拆分（14a-14e）在大纲第 14 周。主线用本机运行的 Phoenix（数据不出本机）；**LangSmith 是云服务，要用户同意上传 trace 后才做**；Langfuse 私有部署只做概念对照
 - 14a（2026-12-11）：`framework/tracing.py`。见 week14 notes §1
+- 14b（2026-12-11）：主环境装了 `opentelemetry-sdk==1.46.1`、`opentelemetry-exporter-otlp-proto-http==1.46.1`、`openinference-instrumentation-langchain==0.1.93`；Phoenix 服务端在 `tools/phoenix/`（单独的 pipenv，启动命令见其 README，gRPC 端口 14317，本机 4317 被别人占用）。`framework/otel.py`。见 week14 notes §2
 
 **Week 13（LangGraph）全部完成（2026-12-11）：00、13a-13f**
 

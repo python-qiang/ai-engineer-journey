@@ -70,3 +70,56 @@ chain:LangGraph 0.29s
 3. ReAct 是两层（图 → 节点 → 调用）、P&E 多了规划、执行、重新规划、汇总的节点和执行器子图，方案 B 多了一层"工具里的 Agent"。span 数和深度大致对应模型调用的层数和次数，也就是第 13 周 token 多出来的地方
 4. 模型调用（几乎 100%）。所以要变快，就少调模型（像 13b 的 Router 那样把固定步骤交给代码）、缩短输入（上下文管理）、并行无依赖的调用，而不是优化工具代码
 5. trace 里有完整的 prompt、用户输入和工具结果，可能包含个人信息、密钥、内部代码。上线前要做脱敏或只记摘要、控制谁能看、设置保留期限；数据发到第三方追踪服务前要确认合规。本项目选本机运行的 Phoenix（14b）也是这个原因
+
+## 2. 14b：OpenTelemetry + Phoenix
+
+### 2.1 安装和部署
+
+- **Phoenix 和主环境装不到一起**：`arize-phoenix==22.3.0` 依赖 pydantic-ai、fastmcp 等，和主环境锁定的 `mcp==1.30.0` 冲突，pipenv 解析失败。改成 Phoenix 服务端单独一个 pipenv 环境（`tools/phoenix/`），主环境只装 `opentelemetry-sdk==1.46.1`、`opentelemetry-exporter-otlp-proto-http==1.46.1`、`openinference-instrumentation-langchain==0.1.93`。这正好是生产里的做法：应用只负责导出，收集和界面是单独的服务
+- **端口冲突**：这台机器上 `127.0.0.1:4317`（OTLP gRPC 默认端口）已经被别的进程占着（不是本项目的），Phoenix 启动失败。把 Phoenix 的 gRPC 改到 14317，导出器显式发到 `http://127.0.0.1:6006/v1/traces`，不会把 span 发给那个进程
+- **安全**：Phoenix 默认开着匿名使用统计，用 `PHOENIX_TELEMETRY_ENABLED=false` 关掉；只监听 127.0.0.1、没有认证，挡得住外部网络，但同一台机器上的其他用户也能访问。这里的 trace 只有 httpx 公开代码和自己写的 prompt；换成内部数据前要开认证（`PHOENIX_ENABLE_AUTH`）并做脱敏
+- LangSmith 是云服务，要把 prompt 和工具结果上传到第三方，没有接；只改环境变量（`LANGSMITH_TRACING=true` + API key）就能接，需要时先征得同意
+
+### 2.2 自动埋点 vs 手写 tracer
+
+同一次运行同时挂 14a 的 `SpanTracer` 和 OpenTelemetry：
+
+| 运行 | 手写 tracer span 数 | OTel span 数 | 模型调用（手写 / OTel） | input token（手写 / OTel） |
+|---|---|---|---|---|
+| ScriptedModel ReAct | 11 | 11 | 2 / 2 | - |
+| 真实 ReAct，h04 | 12 | 12 | 2 / 2 | 2939 / 2939 |
+| 真实方案 B，h03 | 53 | 53 | 7 / 7 | 21703 / **9923** |
+
+- span 一一对应：OpenInference 的 `LangChainInstrumentor` 和手写 tracer 都挂在 LangChain 的回调上，是同一个机制
+- OpenInference 多记了完整的输入输出消息（`llm.input_messages.*`、`llm.output_messages.*.tool_calls.*`）和调用参数，每个 span 一个 `openinference.span.kind`（CHAIN / LLM / TOOL），所有 span 共用一个 trace_id
+- **token 对不上**：方案 B 的那次运行，OTel 的 token 合计只有手写 tracer 的 46%。复查一次：6 个模型调用 span 里有 1 个没有 `llm.token_count.*` 属性（就是输入最长、6609 token 的那次），手写 tracer 从 `message.usage_metadata` 都读到了。OpenInference 的解析函数用 `stop_on_exception` 包着：埋点出错时不影响业务，但数据静默缺失。具体是哪一步解析失败没有查明。**用追踪工具统计成本前，要拿另一个来源（回调计数、平台账单）对一下**
+
+### 2.3 两套属性约定和手动埋点
+
+| | OpenInference（Phoenix / Arize） | OTel GenAI（官方，仍是 Development 状态） |
+|---|---|---|
+| span 类型 | `openinference.span.kind = LLM / TOOL / CHAIN` | `gen_ai.operation.name = chat / execute_tool / invoke_agent` |
+| 模型 | `llm.model_name` | `gen_ai.request.model` / `gen_ai.response.model` |
+| token | `llm.token_count.prompt / completion` | `gen_ai.usage.input_tokens / output_tokens` |
+| 工具 | span 名 + `tool.name` | `gen_ai.tool.name`、`gen_ai.tool.call.arguments` |
+
+字段不同、含义基本一致。Phoenix 认 OpenInference；自己手动埋点时用 OTel GenAI 的名字，因为它是跨厂商的标准，换后端时不用改代码（多数后端都在跟进 `gen_ai.*`）。
+
+**手动埋点**：codebase_tools 的业务函数不走 LangChain，没有自动 span。给它们包一层 `tracer().start_as_current_span("execute_tool find_symbol")`，带上 `gen_ai.operation.name` 和 `gen_ai.tool.name`：
+
+| span | 父 span |
+|---|---|
+| warm up | （无，单独一条 trace） |
+| build call graph（111 ms） | warm up |
+| execute_tool find_symbol | find_symbol（自动埋点的 tool span） |
+| execute_tool get_callers | get_callers |
+
+手动 span 在自动 span 里面开，就自动成为它的子 span：OTel 用 contextvars 记录"当前 span"，和 14a 的 `parent_run_id`、13a 的 stream writer 是同一类上下文传递。在不复制上下文的线程里开 span，就会挂不上（变成新的 trace）。
+
+### 2.4 讲给我听（14b）参考答案
+
+1. TracerProvider 产生 span、带上 Resource（哪个服务 / 项目）；SpanProcessor 决定 span 结束后怎么处理（Simple 立即交给导出器，Batch 攒一批在后台线程发送）；Exporter 决定发到哪（OTLP HTTP、内存、控制台）。Batch 是异步的，程序读结果或退出前不 `force_flush`，最后一批可能还没发出去
+2. 是同一个机制（LangChain 回调），所以 span 一一对应。手写 tracer 少记了完整的消息内容和调用参数（只截了 2000 字符）；OpenInference 在这次运行里少记了 1 个 span 的 token。两者都看不到不走 LangChain 的代码，要手动埋点
+3. 手动埋点用 OTel GenAI 的名字：它是厂商中立的标准，换后端不用改代码。用 Phoenix 看时，可以同时写一份 OpenInference 的属性，或者等 Phoenix 支持 `gen_ai.*`
+4. OTel 用 contextvars 保存"当前 span"，`start_as_current_span` 开新 span 时把当前 span 当作父级；工具在 ContextThreadPoolExecutor 里执行，上下文被复制过去了。在普通线程、新进程、或没有带上 trace 上下文的远程调用（比如没有传 `traceparent` 头的 HTTP 请求）里开 span，就挂不上
+5. 不够。127.0.0.1 只挡外部网络，同一台机器上的其他用户也能访问，而且没有认证。换成内部数据时：开认证、限制谁能看；trace 里的 prompt 和工具结果要脱敏或只记摘要；设置保留期限；关掉遥测；用第三方服务前确认合规
