@@ -23,6 +23,7 @@ from langchain_core.messages import (
 from langchain_core.runnables.config import ContextThreadPoolExecutor
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
+from langgraph.types import Command, interrupt
 from pydantic import ValidationError
 from typing_extensions import TypedDict
 
@@ -82,7 +83,12 @@ def build_react_graph(
     max_model_calls: int = 8,
     finalize: bool = True,
     checkpointer=None,
+    approve_tools: frozenset[str] = frozenset(),
 ):
+    """approve_tools: tool names that need a human decision (13c). A `review` node between model and tools
+    calls interrupt() with those calls; resume with Command(resume=[decision, ...]) in the same order:
+    {"type": "approve"} / {"type": "edit", "args": {...}} / {"type": "reject", "message": "..."}.
+    Needs a checkpointer."""
     tools_by_name = {t.name: t for t in tools}
     bound = llm.bind_tools(tools)
 
@@ -90,8 +96,52 @@ def build_react_graph(
         reply = bound.invoke([SystemMessage(system_prompt), *state["messages"]])
         return {"messages": [reply], "model_calls": state.get("model_calls", 0) + 1}
 
+    def review(state: AgentState) -> Command[Literal["tools"]]:
+        ai = state["messages"][-1]
+        gated = [c for c in ai.tool_calls if c["name"] in approve_tools]
+        if not gated:
+            return Command(goto="tools")
+        # nothing with side effects before interrupt(): on resume the node runs again from the top
+        decisions = interrupt(
+            {
+                "action_requests": [
+                    {"id": c["id"], "name": c["name"], "args": c["args"]} for c in gated
+                ]
+            }
+        )
+        by_id = {c["id"]: d for c, d in zip(gated, decisions, strict=True)}
+        calls, rejected = [], []
+        for c in ai.tool_calls:
+            d = by_id.get(c["id"], {"type": "approve"})
+            if d["type"] == "edit":
+                c = {**c, "args": d["args"]}
+            if d["type"] == "reject":
+                rejected.append(
+                    _error(c, "rejected_by_reviewer", d.get("message", "rejected"))
+                )
+            calls.append(c)
+        # same id -> add_messages replaces the AI message, so the history shows the edited arguments
+        edited = AIMessage(
+            content=ai.content,
+            tool_calls=calls,
+            id=ai.id,
+            usage_metadata=ai.usage_metadata,
+            response_metadata=ai.response_metadata,
+        )
+        return Command(goto="tools", update={"messages": [edited, *rejected]})
+
     def run_tools(state: AgentState):
-        calls = state["messages"][-1].tool_calls
+        last_ai = max(
+            i for i, m in enumerate(state["messages"]) if isinstance(m, AIMessage)
+        )
+        answered = {
+            m.tool_call_id
+            for m in state["messages"][last_ai:]
+            if isinstance(m, ToolMessage)
+        }
+        calls = [
+            c for c in state["messages"][last_ai].tool_calls if c["id"] not in answered
+        ]
         # a plain ThreadPoolExecutor drops contextvars: get_stream_writer() and callbacks fail inside the tool (13a Part D)
         with ContextThreadPoolExecutor(max_workers=max(len(calls), 1)) as pool:
             results = list(pool.map(lambda c: run_tool(tools_by_name, c), calls))
@@ -105,8 +155,10 @@ def build_react_graph(
             "model_calls": state["model_calls"] + 1,
         }
 
-    def after_model(state: AgentState) -> Literal["tools", "__end__"]:
-        return "tools" if state["messages"][-1].tool_calls else END
+    def after_model(state: AgentState) -> Literal["review", "tools", "__end__"]:
+        if not state["messages"][-1].tool_calls:
+            return END
+        return "review" if approve_tools else "tools"
 
     def after_tools(state: AgentState) -> Literal["model", "finalize", "__end__"]:
         if state["model_calls"] < max_model_calls:
@@ -116,9 +168,13 @@ def build_react_graph(
     builder = StateGraph(AgentState)
     builder.add_node("model", model)
     builder.add_node("tools", run_tools)
+    if approve_tools:
+        builder.add_node("review", review)
     builder.add_node("finalize", finalize_node)
     builder.add_edge(START, "model")
-    builder.add_conditional_edges("model", after_model)
+    builder.add_conditional_edges(
+        "model", after_model, ["review" if approve_tools else "tools", END]
+    )
     builder.add_conditional_edges("tools", after_tools)
     builder.add_edge("finalize", END)
     return builder.compile(checkpointer=checkpointer)

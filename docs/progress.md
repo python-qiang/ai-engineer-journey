@@ -5,7 +5,7 @@
 
 ## 当前位置
 
-**Week 13（LangGraph）进行中：13a、13b 完成，下一个是 13c（Checkpoint 与人工介入，先装 `langgraph-checkpoint-sqlite==3.1.3`）**
+**Week 13（LangGraph）进行中：13a-13c 完成，下一个是 13d（状态、记忆与上下文）**
 
 - 复审（2026-12-10）：复审块和任务拆分（13a-13f）在大纲第 13 周。`langgraph==1.3.0` 是第 9 周随 langchain 装进来的；13c 要装 `langgraph-checkpoint-sqlite==3.1.3`
 - **模型与额度（2026-12-10 13a 之后）**：方舟 kimi 只剩约 5 万，不再用。本周量大的实验用 `scnet/SCNet-Max`（关思考，约 5960 万，每天签到会加，**没有自动停止**，每次 ensure_quota 要 `SCNET_TOKEN` Cookie 有效，失效了请用户刷新），
@@ -14,6 +14,7 @@
 - search_docs 的重排（00，2026-12-10）：`react_graph.DOCS_RERANKER = "ark/doubao-seed-2.1-lite"`（每次新查询约 1.7K token，剩约 26 万）；不够时换 `ark/deepseek-v4-flash`（效果接近）。见 week13 notes §0
 - 13a（2026-12-10）：`react_graph.py`（手写 ReAct 图，后面复用）；12a 的拒答短语表补全后重判，week12 notes §1.2 改了两个数。见 week13 notes §1
 - 13b（2026-12-10）：Router 工作流 + 升级到 Agent（`13b_branching.py` 的 `build_router`，13f 可能复用）。见 week13 notes §2
+- 13c（2026-12-11）：装了 `langgraph-checkpoint-sqlite==3.1.3`；`build_react_graph(approve_tools=...)` 带审批节点。见 week13 notes §3
 
 **Week 12（Agent 与 MCP）全部完成（2026-12-10）：12a-12g**
 

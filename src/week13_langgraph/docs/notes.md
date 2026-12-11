@@ -196,3 +196,54 @@ classify(结构化输出: kind / symbol / search_query)
 3. 默认 `retry_on` 只排除了一批 Python 内置异常，自定义异常默认被当成可重试。业务失败重试多少次结果都一样，还可能放大副作用。"先调模型再调工具"的节点重试时会把模型调用也重做一遍，花钱而且结果可能不同，所以要拆成两个节点
 4. 省在不用让模型逐步决定调哪个工具、每轮也不用带着越来越长的历史。分类表覆盖不到的题（要同时查两种资料、要读源码细节）必须交给 Agent。分类错了，固定流程拿不到需要的信息：好的情况是如实说"无法确定"，可以用升级救回来；坏的情况是编一个答案，升级也救不了
 5. 放在执行有副作用的步骤之前（第 12 周 12d 的写文件、发报告），只读的查询不用确认。分类之后、固定流程之前也可以加，但那是在确认"路由对不对"，频率高、收益小。实现上用 13c 的 `interrupt()`
+
+## 3. 13c：Checkpoint 与人工介入
+
+装了 `langgraph-checkpoint-sqlite==3.1.3`。`react_graph.build_react_graph(approve_tools=...)` 在 model 和 tools 之间加一个 `review` 节点：一轮里有需要审批的工具调用时 `interrupt()`，调用方用 `Command(resume=[决定, ...])` 继续。
+
+### 3.1 审批（ScriptedModel，不花 token）
+
+| 情况 | 结果 |
+|---|---|
+| approve | 照原参数执行 |
+| edit（人把标题改成带日期） | 按新参数执行；AIMessage 里的 tool_calls 也换成新参数（同 id 替换），历史记录和实际执行一致 |
+| reject（"标题加上日期"） | 不执行，补一条 `rejected_by_reviewer` 的 ToolMessage；模型改了标题再调用，第二次中断后批准 |
+| 一轮里 `lookup` + `save_report` | 只审 `save_report`；拒绝后 `lookup` 照常执行 |
+| `interrupt()` 之前有一行"副作用" | 执行了 2 次（暂停前一次、恢复时节点从头再跑一次），之后的代码 1 次 |
+| 没有 checkpointer | `interrupt` 不报错，结果里也有 `__interrupt__`；但 `Command(resume=...)` 直接 `RuntimeError: Cannot use Command(resume=...) without checkpointer` |
+
+- 第 4 条说明"为什么审批放在单独的节点"：审批节点里只做"问人"，工具在下一个节点执行，恢复时重跑审批节点不会重复执行工具
+- 第 5 条是最容易踩的坑：如果 `interrupt()` 前面是"发一封审批通知"，每次恢复都会再发一封。副作用要放在 `interrupt()` 之后，或单独一个节点
+- 第 6 条：没有 checkpointer 时暂停看起来正常，到恢复时才失败。上线前要测完整的"暂停 → 恢复"，不能只看到 `__interrupt__` 就以为好了
+
+和第 12 周 12d 的 `HumanInTheLoopMiddleware` 对照：它的中断内容多了 `description` 和 `review_configs.allowed_decisions`（approve / edit / reject / respond），恢复格式是 `{"decisions": [...]}`，拒绝时工具结果写"User rejected the tool call for `save_report` with reason: ..."；图上多了一个 `HumanInTheLoopMiddleware.after_model` 节点，和自己写的 `review` 位置相同。
+
+### 3.2 跨进程恢复和状态历史（不花 token）
+
+- **跨进程**：子进程 1 跑到中断就退出；子进程 2 用同一个 SQLite 文件和 `thread_id`，`get_state` 显示 `next=['review']`、2 条消息，批准后跑完。**子进程 2 只调用了 1 次模型**（写最终回答），第一次的 tool call 来自检查点，没有重做。检查点文件里 6 条
+- **检查点在什么时候存**：一次"模型 → 工具 → 模型"的运行有 6 个检查点（输入、每个节点之后各一个），每个都带 `next`（下一步要跑的节点）
+- **时间回溯**：回到 step 1（模型刚提出 `lookup(name='send')`，`next=['review']`），`update_state(..., as_node="model")` 改成 `lookup(name='request')`，从那个 config 继续，得到"request was found"。线程的最新状态变成分叉后的结果，检查点从 6 条变成 10 条；原来那条分支用旧检查点的 config 仍能读到"send was found"。用法：调试时"回到出错的前一步，改一下输入再跑"，不用从头重跑、不用重复花前面几步的钱
+
+### 3.3 真实模型：变更影响报告 + 审批 + SQLite
+
+任务：修改 `BaseClient._merge_url` 两跳以内影响哪些方法，写成报告用 `save_report` 保存。每次中断后关掉连接、丢掉图对象，从 SQLite 文件重新打开再恢复（模拟"审批人第二天才处理"）。两种审批：先拒绝（"标题里加上日期"）再批准；审批人直接改标题。
+
+| 模型 | 审批 | 保存的标题带日期 | 报告里的影响范围 | 工具调用 | 模型调用 | prompt token | 输出 token |
+|---|---|---|---|---|---|---|---|
+| SCNet-Max | 拒绝 → 批准 | 是 | 3/3 | 6 | 5 | 12959 | 1612 |
+| SCNet-Max | edit | 是 | 3/3 | 5 | 4 | 8977 | 1003 |
+| 方舟 glm-5.4 | 拒绝 → 批准 | 是 | 3/3 | 4 | 5 | 7625 | 786 |
+| 方舟 glm-5.4 | edit | 是 | 3/3 | 3 | 4 | 5711 | 660 |
+
+- 4 个场景都保存了带日期的报告，确认影响范围（`build_request` → `Client` / `AsyncClient` 的 `request`、`stream`）都在报告里。被拒绝后两个模型都只改了标题、立刻重试，没有重做分析
+- edit 比拒绝少一次模型调用（token 少 24-32%）：审批人能直接改的就改，拒绝要让模型再生成一遍完整的报告参数
+- **意外收获**：SCNet 第一次运行在模型节点遇到 `Connection error`，整个进程退出。重跑时 `run_scenario` 发现 SQLite 里有没跑完的线程（`next=['model']`），用 `invoke(None)` 接着跑完，之前的工具调用没有重做。这就是 checkpoint 在生产里最常见的用途：长任务中途失败后从断点继续。13b 的 `RetryPolicy` 处理"马上重试就能好"的故障，checkpoint 处理"进程已经挂了"的故障，两者互补
+- `save_report` 用标题做文件名时去掉了中文（`BaseClient-_merge_url-2026-12-10.md`），4 次运行的报告实际都写进了同一个文件、互相覆盖了（判分是在每次运行结束时立刻读的文件，不受影响）。真实产品里文件名要带唯一编号，覆盖已有文件本身也该算高风险操作
+
+### 3.4 讲给我听（13c）参考答案
+
+1. 暂停意味着"这次 invoke 已经返回"，状态必须存在某处，下一次 invoke 才能找回来；checkpointer 负责存，thread_id 指定是哪一次对话。恢复时从最后一个检查点的 `next` 接着跑，被中断的那个节点**从头重新执行**，`interrupt()` 这次返回 resume 的值
+2. 2 次。会发出两封通知邮件（每恢复一次多一封）。把通知放在 `interrupt()` 之后、或者放到审批节点之前的一个单独节点里（那个节点已经完成、有检查点，恢复时不会重跑）
+3. OpenAI 协议要求 assistant 的每个 tool_call 后面都有对应 `tool_call_id` 的 tool 消息。不补的话，有的平台返回 400，有的平台（第 4 周发现百炼不校验）照样返回，但模型不知道那个调用怎么样了，可能再调一次或者以为成功了。补一条"被拒绝 + 理由"，模型才能按理由修改
+4. 1 次（写最终回答）。检查点存了整个 State（消息历史，包括模型提出的 tool call）和下一步要跑的节点；没存的是进程里的对象（模型客户端、工具、数据库连接、`saved_reports` 这种全局变量），这些要在新进程里重新创建
+5. 还在，从旧检查点的 config 仍能读到。线程的"最新状态"指向分叉，原分支没有被覆盖。场景：调试（回到出错前一步改输入重跑）；人工纠错（审批时发现两步前的参数就错了，回到那一步改）；A/B 对比（同一个中间状态，试两种后续做法）
