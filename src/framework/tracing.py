@@ -188,6 +188,8 @@ class SpanTracer(BaseCallbackHandler):
                 message = getattr(g, "message", None)
         if span is not None and message is not None:
             usage = message.usage_metadata or {}
+            # a cache hit returns the stored message with its original usage plus total_cost=0 (langchain_core)
+            span.attrs["cache_hit"] = usage.get("total_cost") == 0
             span.input_tokens = usage.get("input_tokens", 0)
             span.output_tokens = usage.get("output_tokens", 0)
             span.model = span.model or (message.response_metadata or {}).get(
@@ -270,9 +272,10 @@ class SpanTracer(BaseCallbackHandler):
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as f:
             for span in self.spans.values():
-                f.write(
-                    json.dumps({**run_attrs, **asdict(span)}, ensure_ascii=False) + "\n"
-                )
+                # run attributes win: Span has its own `model` (None on chain / tool spans), which used to
+                # overwrite the run's model; the span's own model is kept as span_model (14d)
+                row = {**asdict(span), "span_model": span.model, **run_attrs}
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def load_spans(path: Path, **match) -> list[dict]:

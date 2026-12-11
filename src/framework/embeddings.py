@@ -8,7 +8,6 @@ Embedding 一次请求返回完整向量, 没有 stream.
 
 import base64
 import hashlib
-import json
 import logging
 import os
 import threading
@@ -16,6 +15,7 @@ from pathlib import Path
 
 import httpx
 
+from framework.caching import VectorCache
 from framework.consts import (
     DEFAULT_EMBEDDING_MODEL,
     beijing_openai_embedding_http_api_url,
@@ -129,18 +129,10 @@ def embed_images(
     headers = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"}
     url = f"{API_HOST}/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding"
     with _LOCK:
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cache_file = CACHE_DIR / f"{model.replace('/', '_').replace(':', '_')}.json"
-        cache = _MEMORY.get(cache_file)
-        if cache is None:
-            cache = (
-                json.loads(cache_file.read_text(encoding="utf-8"))
-                if cache_file.exists()
-                else {}
-            )
-            _MEMORY[cache_file] = cache
+        cache = _cache(model)
         keys = [_cache_key_image(i, dimensions) for i in images]
-        missing = [(k, i) for k, i in dict(zip(keys, images)).items() if k not in cache]
+        absent = set(cache.missing(keys))
+        missing = [(k, i) for k, i in dict(zip(keys, images)).items() if k in absent]
         for start in range(0, len(missing), batch_size):
             batch = missing[start : start + batch_size]
             contents = [
@@ -162,14 +154,22 @@ def embed_images(
                 resp.json()["output"]["embeddings"], key=lambda e: e["index"]
             )
             cache.update({k: e["embedding"] for (k, _), e in zip(batch, items)})
-        if missing:
-            cache_file.write_text(json.dumps(cache), encoding="utf-8")
         return [cache[k] for k in keys]
 
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache" / "embeddings"
-_MEMORY: dict[Path, dict[str, list[float]]] = {}
+_CACHES: dict[str, VectorCache] = {}
 _LOCK = threading.Lock()  # LCEL batch() may call embed_many from several threads
+
+
+def _cache(model: str) -> VectorCache:
+    """One SQLite file per model (week 14 14d); the old <model>.json is imported once on first use."""
+    if model not in _CACHES:
+        stem = model.replace("/", "_").replace(":", "_")
+        _CACHES[model] = VectorCache(
+            CACHE_DIR / f"{stem}.sqlite", legacy_json=CACHE_DIR / f"{stem}.json"
+        )
+    return _CACHES[model]
 
 
 def embed_many(
@@ -195,27 +195,16 @@ def embed_many(
 
 
 def _embed_many(texts, model, url, dimensions, batch_size):
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_file = CACHE_DIR / f"{model.replace('/', '_').replace(':', '_')}.json"
-    cache = _MEMORY.get(cache_file)
-    if cache is None:
-        # the qwen3-vl-embedding cache is ~70 MB; re-reading it on every call made 10d take 20 minutes
-        cache = (
-            json.loads(cache_file.read_text(encoding="utf-8"))
-            if cache_file.exists()
-            else {}
-        )
-        _MEMORY[cache_file] = cache
+    cache = _cache(model)
 
     def key(text: str) -> str:
         return f"{dimensions}|{text}"
 
-    missing = [t for t in dict.fromkeys(texts) if key(t) not in cache]
+    missing_keys = set(cache.missing(key(t) for t in texts))
+    missing = [t for t in dict.fromkeys(texts) if key(t) in missing_keys]
     for i in range(0, len(missing), batch_size):
         batch = missing[i : i + batch_size]
         vectors, _ = embed(batch, model=model, url=url, dimensions=dimensions)
         cache.update({key(t): v for t, v in zip(batch, vectors)})
-    if missing:
-        cache_file.write_text(json.dumps(cache), encoding="utf-8")
 
     return [cache[key(t)] for t in texts]

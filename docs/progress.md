@@ -5,12 +5,13 @@
 
 ## 当前位置
 
-**Week 14（可观测性）进行中：14a-14c 完成，下一个是 14d（成本与延迟监控 + SQLite 缓存）**
+**Week 14（可观测性）进行中：14a-14d 完成，下一个是 14e（trace 上的在线评估）**
 
 - 复审（2026-12-11）：复审块和任务拆分（14a-14e）在大纲第 14 周。主线用本机运行的 Phoenix（数据不出本机）；**LangSmith 是云服务，要用户同意上传 trace 后才做**；Langfuse 私有部署只做概念对照
 - 14a（2026-12-11）：`framework/tracing.py`。见 week14 notes §1
 - 14b（2026-12-11）：主环境装了 `opentelemetry-sdk==1.46.1`、`opentelemetry-exporter-otlp-proto-http==1.46.1`、`openinference-instrumentation-langchain==0.1.93`；Phoenix 服务端在 `tools/phoenix/`（单独的 pipenv，启动命令见其 README，gRPC 端口 14317，本机 4317 被别人占用）。`framework/otel.py`。见 week14 notes §2
 - 14c（2026-12-11）：本地 qwen3:4b-instruct 跑要 `num_ctx=16384`（默认 4096 不够）。见 week14 notes §3
+- 14d（2026-12-11）：**embedding 缓存改成 SQLite**（`framework/caching.py`，`.cache/embeddings/<模型>.sqlite`；旧 JSON 第一次打开时导入一次、仍保留，确认没问题后可删）；`SqliteLLMCache`。tracer.save 的 model 覆盖 bug 已修。见 week14 notes §4
 
 **Week 13（LangGraph）全部完成（2026-12-11）：00、13a-13f**
 
