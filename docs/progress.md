@@ -5,13 +5,18 @@
 
 ## 当前位置
 
-**Week 14（可观测性）全部完成（2026-12-11）：14a-14e；下一个是 Week 15 Agent Harness（开课前先复审大纲第 15 周）**
+**Week 15（Agent Harness）进行中：复审完成（2026-12-11），下一个是 15a Runtime 骨架**
+
+- 复审（2026-12-11）：复审块和任务拆分（15a-15f）在大纲第 15 周。LangChain 1.5.3 内置的 Harness 中间件先读源码再用；本周新写的只有任务生命周期、预算、死循环检测、熔断、证据校验
+- 隔离执行（15c）：本机有 Docker（用户在 docker 组），非特权 user namespace 被禁用（bubblewrap 用不了），本地没有公开 Python 镜像——**拉 `python:3.13-slim` 要用户同意**；不同意就只做进程级隔离并写清"网络没有隔离"
+
+**Week 14（可观测性）全部完成（2026-12-11）：14a-14e**
 
 - 复审（2026-12-11）：复审块和任务拆分（14a-14e）在大纲第 14 周。主线用本机运行的 Phoenix（数据不出本机）；**LangSmith 是云服务，要用户同意上传 trace 后才做**；Langfuse 私有部署只做概念对照
 - 14a（2026-12-11）：`framework/tracing.py`。见 week14 notes §1
 - 14b（2026-12-11）：主环境装了 `opentelemetry-sdk==1.46.1`、`opentelemetry-exporter-otlp-proto-http==1.46.1`、`openinference-instrumentation-langchain==0.1.93`；Phoenix 服务端在 `tools/phoenix/`（单独的 pipenv，启动命令见其 README，gRPC 端口 14317，本机 4317 被别人占用）。`framework/otel.py`。见 week14 notes §2
 - 14c（2026-12-11）：本地 qwen3:4b-instruct 跑要 `num_ctx=16384`（默认 4096 不够）。见 week14 notes §3
-- 14d（2026-12-11）：**embedding 缓存改成 SQLite**（`framework/caching.py`，`.cache/embeddings/<模型>.sqlite`；旧 JSON 第一次打开时导入一次、仍保留，确认没问题后可删）；`SqliteLLMCache`。tracer.save 的 model 覆盖 bug 已修。见 week14 notes §4
+- 14d（2026-12-11）：**embedding 缓存改成 SQLite**（`framework/caching.py`，`.cache/embeddings/<模型>.sqlite`；旧 JSON 已核对 key 全部迁移后删除）；`SqliteLLMCache`。tracer.save 的 model 覆盖 bug 已修。见 week14 notes §4
 - 14e（2026-12-11）：`src/week14_observability/trace_checks.py`（5 个无需标准答案的检查）、`data/regression_cases.json`。本周总结 week14 notes §6
 
 **Week 13（LangGraph）全部完成（2026-12-11）：00、13a-13f**
