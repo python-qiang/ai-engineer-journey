@@ -2326,6 +2326,28 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 任务4：对 Dataset 批量运行 Agent，统计正确率
 ```
 
+#### 开课复审（2026-12-11）
+
+**和原大纲的差别：**
+
+- **2025-2026 的标准是 OpenTelemetry（OTel，开放的追踪标准）**：trace（一次完整请求的追踪）由 span（其中一步：一次模型调用、一次工具调用、一个图节点）组成父子树；GenAI semantic conventions（生成式 AI 语义约定，`gen_ai.*` 属性：模型名、输入 / 输出 token 等）统一了字段名。LangSmith、Langfuse、Phoenix 都能收 OTel 数据，所以先学标准，再看工具
+- **先手写再用工具**（和本课程的一贯做法一致）：用 LangChain callbacks 自己记录 span 树，看清 trace 里到底有什么；再换成 OTel SDK + OpenInference 自动埋点
+- **工具选型**：主线用 **Phoenix**（Arize 开源，`pip` 安装，本机运行，数据不出本机）。LangSmith 是云服务，要注册账号并把 prompt 和工具结果上传到第三方，需要用户同意后再做；Langfuse 私有部署要 Docker 跑 Postgres / ClickHouse / Redis 等多个服务，只做概念对照（小记 94146168：Langfuse 适合私有化部署）
+- **Agent 特有的观测点**（小记 532512）：只看日志看不出模型"说一套做一套"——要对比"回答里声称用了什么"和"trace 里实际调用了什么"。第 13 周 13f 的证据检查（回答里的符号是否存在）就是这类检查，本周做成挂在 trace 上的自动评估
+- **原 §4 Prompt 版本管理与 Dataset**：第 2 周已有 prompt 模板库 + 版本 + 实验 runner，第 16 周做完整评估。本周只做"把 trace 变成测试用例"：线上失败的 trace 一键加进回归集
+- **用第 13 周的真实问题做练习**：13f 的 B 方案转述时写错名字、13e 的 P&E 计划方向错、SCNet 429 限流和断连——不用"故意制造错误"，用 trace 去定位这些已知问题
+- 工程欠账：70 MB 的 embedding JSON 缓存（每次整体读写）在 14d 的缓存部分换成 SQLite
+
+**任务拆分**（一个文件一个任务）：
+- 14a 手写 tracer：callbacks → span 树（输入、输出、延迟、token、模型名、父子关系），存 JSONL；看 13e / 13f 的一次运行长什么样
+- 14b OpenTelemetry + Phoenix：GenAI 语义约定、OpenInference 自动埋点、本机 Phoenix 界面；和手写 tracer 对照
+- 14c 用 trace 定位问题：13f B 方案写错名字是哪一层出的错、13e P&E 计划方向错、检索错还是生成错；延迟最高的 span
+- 14d 成本与延迟监控：按 run / 模型 / 节点统计 token、P50 / P95、错误率（含 429）、单次预算告警；缓存（SQLite）前后对比
+- 14e trace 上的在线评估：证据检查、"声称 vs 实际调用"对比挂在 trace 上；失败 trace 转成回归用例
+
+**实际完成情况（进行中）：** 结果见 `src/week14_observability/docs/notes.md`。
+- 14a：`framework/tracing.py` 的 `SpanTracer`；工具在普通线程池里执行时 span 彻底丢失；真实运行时间几乎全在模型调用上；回调里的节点名只是最内层的，按祖先路径汇总才分得开嵌套 Agent
+
 #### 本周验收标准
 
 - [ ]  LangSmith/LangFuse 接入完成，能看到完整 Trace

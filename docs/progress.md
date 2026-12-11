@@ -5,7 +5,12 @@
 
 ## 当前位置
 
-**Week 13（LangGraph）全部完成（2026-12-11）：00、13a-13f；下一个是 Week 14 可观测性（开课前先复审大纲第 14 周）**
+**Week 14（可观测性）进行中：14a 完成，下一个是 14b（OpenTelemetry + Phoenix）**
+
+- 复审（2026-12-11）：复审块和任务拆分（14a-14e）在大纲第 14 周。主线用本机运行的 Phoenix（数据不出本机）；**LangSmith 是云服务，要用户同意上传 trace 后才做**；Langfuse 私有部署只做概念对照
+- 14a（2026-12-11）：`framework/tracing.py`。见 week14 notes §1
+
+**Week 13（LangGraph）全部完成（2026-12-11）：00、13a-13f**
 
 - 复审（2026-12-10）：复审块和任务拆分（13a-13f）在大纲第 13 周。`langgraph==1.3.0` 是第 9 周随 langchain 装进来的；13c 要装 `langgraph-checkpoint-sqlite==3.1.3`
 - **模型与额度（2026-12-10 13a 之后）**：方舟 kimi 只剩约 5 万，不再用。本周量大的实验用 `scnet/SCNet-Max`（关思考，约 5960 万，每天签到会加，**没有自动停止**，每次 ensure_quota 要 `SCNET_TOKEN` Cookie 有效，失效了请用户刷新），
