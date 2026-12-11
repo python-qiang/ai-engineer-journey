@@ -5,7 +5,7 @@
 
 ## 当前位置
 
-**Week 13（LangGraph）进行中：13a-13d 完成，下一个是 13e（子图与 Plan-and-Execute）**
+**Week 13（LangGraph）进行中：13a-13e 完成，下一个是 13f（Multi-Agent A/B/C，用 `hard_tasks.py`）**
 
 - 复审（2026-12-10）：复审块和任务拆分（13a-13f）在大纲第 13 周。`langgraph==1.3.0` 是第 9 周随 langchain 装进来的；13c 要装 `langgraph-checkpoint-sqlite==3.1.3`
 - **模型与额度（2026-12-10 13a 之后）**：方舟 kimi 只剩约 5 万，不再用。本周量大的实验用 `scnet/SCNet-Max`（关思考，约 5960 万，每天签到会加，**没有自动停止**，每次 ensure_quota 要 `SCNET_TOKEN` Cookie 有效，失效了请用户刷新），
@@ -16,6 +16,7 @@
 - 13b（2026-12-10）：Router 工作流 + 升级到 Agent（`13b_branching.py` 的 `build_router`，13f 可能复用）。见 week13 notes §2
 - 13c（2026-12-11）：装了 `langgraph-checkpoint-sqlite==3.1.3`；`build_react_graph(approve_tools=...)` 带审批节点。见 week13 notes §3
 - 13d（2026-12-11）：第二个模型换成 `ark/deepseek-v4-flash`（deepseek-v4-pro 剩约 32 万，不够 4 次会话）。见 week13 notes §4
+- 13e（2026-12-11）：交叉验证模型换成百炼 `deepseek-v4.1-flash-1017`（约 98 万，tool calling 正常）；`react_graph` 的 model 节点加了只重试连接错误的 `MODEL_RETRY`（SCNet 有几分钟拒绝连接）。见 week13 notes §5
 
 **Week 12（Agent 与 MCP）全部完成（2026-12-10）：12a-12g**
 

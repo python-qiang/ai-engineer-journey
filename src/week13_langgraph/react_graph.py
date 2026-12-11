@@ -13,6 +13,7 @@ import json
 import time
 from typing import Annotated, Literal
 
+from langchain_core.exceptions import ModelConnectionError
 from langchain_core.messages import (
     AIMessage,
     AnyMessage,
@@ -23,7 +24,7 @@ from langchain_core.messages import (
 from langchain_core.runnables.config import ContextThreadPoolExecutor
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
-from langgraph.types import Command, interrupt
+from langgraph.types import Command, RetryPolicy, interrupt
 from pydantic import ValidationError
 from typing_extensions import TypedDict
 
@@ -31,6 +32,11 @@ from framework.agent import FINALIZE_PROMPT
 from framework.tools import BusinessError
 
 DOCS_RERANKER = "ark/doubao-seed-2.1-lite"  # chosen in 00_docs_reranker.py
+# 13e: SCNet refused connections for a few minutes; only connection errors are retried (13b: the default retry_on
+# also retries 4xx and business errors)
+MODEL_RETRY = RetryPolicy(
+    max_attempts=4, initial_interval=10, retry_on=ModelConnectionError
+)
 
 
 class AgentState(TypedDict):
@@ -166,11 +172,11 @@ def build_react_graph(
         return "finalize" if finalize else END
 
     builder = StateGraph(AgentState)
-    builder.add_node("model", model)
+    builder.add_node("model", model, retry_policy=MODEL_RETRY)
     builder.add_node("tools", run_tools)
     if approve_tools:
         builder.add_node("review", review)
-    builder.add_node("finalize", finalize_node)
+    builder.add_node("finalize", finalize_node, retry_policy=MODEL_RETRY)
     builder.add_edge(START, "model")
     builder.add_conditional_edges(
         "model", after_model, ["review" if approve_tools else "tools", END]
