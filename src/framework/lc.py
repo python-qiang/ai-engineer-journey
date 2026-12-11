@@ -54,7 +54,8 @@ QUOTA_EXHAUSTED = ("usage limit", "paused", "SetLimitExceeded", "quota")
 
 def is_transient_model_error(exc: Exception) -> bool:
     """Worth retrying: connection errors and request-rate limits (week 13: SCNet 429 "Request Rate Reaches Maximum Limit").
-    Not worth retrying: a 429 that means the free quota is used up (Ark safe mode pauses the model) or any other 4xx."""
+    Not worth retrying: Ark's 429 when the free quota is used up (safe mode pauses the model; the message says
+    "usage limit ... paused"), or any other 4xx. What SCNet returns once its free quota is gone has not been seen."""
     if isinstance(exc, ModelConnectionError):
         return True
     if isinstance(exc, ModelRateLimitError):

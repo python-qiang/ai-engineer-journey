@@ -405,7 +405,7 @@ hard_tasks 8 道题（SCNet-Max 每种跑 2 次）；去掉 `get_impact` 的 5 �
 - **C 的校验员能抓错，但大多数退回是"多余的"**：退回 19 次（两种工具合计），其中 4 次初稿确实错了，全部改对；15 次初稿按关键词判分已经对了。抽看 3 条"初稿已对"的退回：1 条是真错误（草稿把 `_build_redirect_request` 的位置写成 `:481`，实际定义在 475 行，481 是它内部调用 `_redirect_url` 的那一行），关键词判分看不出来；2 条是表述和范围的意见（"没有验证子类是否重写""叙述里虚构了研究员 A / B"）。所以退回里有真价值，但为此每题多花约 10 万 token
 - C 在无 get_impact 时也出现了 1 次不存在的符号（`_redirect_url_async`）：校验员没有覆盖到这个名字
 - 13e 的 24 + 10 条记录（ReAct 和 P&E）里没有一条出现不存在的符号
-- 环境问题：并发的研究员让 SCNet 返回 429"Request Rate Reaches Maximum Limit"，`react_graph` 的重试改成了"连接错误和请求频率限流才重试，免费额度用完的 429 不重试"（`framework.lc.is_transient_model_error`）；方舟 doubao-seed-2.1-lite 的免费额度用完、模型被安心体验模式暂停，`search_docs` 改成"有缓存的排序用 doubao，新查询用 SCNet-Max"（0.1 节里补测了 SCNet-Max：dev MRR 0.76、test 0.75，和 doubao 相当）
+- 环境问题：并发的研究员让 SCNet 返回 429"Request Rate Reaches Maximum Limit"，`react_graph` 的重试改成了"连接错误和请求频率限流才重试"（`framework.lc.is_transient_model_error`）。另外，方舟免费额度用完时也返回 429（消息里有 usage limit / paused），这种重试没用，规则里按消息文字排除；**SCNet 免费额度用完后会怎样没有验证过**（它不自动停止，文档说超出部分从现金余额扣，余额是 0 时返回什么不知道），排除规则不是针对它写的；方舟 doubao-seed-2.1-lite 的免费额度用完、模型被安心体验模式暂停，`search_docs` 改成"有缓存的排序用 doubao，新查询用 SCNet-Max"（0.1 节里补测了 SCNet-Max：dev MRR 0.76、test 0.75，和 doubao 相当）
 
 ### 6.3 产品架构结论
 
@@ -438,8 +438,10 @@ hard_tasks 8 道题（SCNet-Max 每种跑 2 次）；去掉 `get_impact` 的 5 �
 | 13e | 更难的 8 道题（`hard_tasks.py`）；ReAct 和 Plan-and-Execute 都全对，P&E token 2.8 倍；工具变弱时 P&E 因为计划错降到 8/10 |
 | 13f | Single Agent 最准最省；Orchestrator 转述会写错名字；Verifier 能抓错但大多数退回是多余的、token 17-25 倍。产品用 Single Agent + 强工具 + 确定性校验 |
 
+通用的概念整理在语雀理论区（链接见 00 知识库导航）："LangGraph 状态图比 while 循环多了什么"、"要不要用 Plan-and-Execute 或多 Agent"、"长对话的上下文怎么管"。本笔记只放本项目的实验数据。
+
 贯穿本周的几条：
 
 - **工具决定上限**：多跳分析做成 `get_impact` 一个工具后，各种编排方式都能答对；编排层（规划、多 Agent）加的是成本和新的出错环节
 - **关键词判分会两头出错**：漏判正确的拒答（13a）、看不出数量和行号写错（13e、13f）。每次汇总都要抽看回答；第 16 周要加结构化比对和 LLM-as-Judge
-- **免费额度的平台差异影响实验设计**：SCNet 无自动停止但额度大、偶尔断连和限流；方舟用完即暂停；按"重试只针对暂时性错误"处理，额度用完的 429 不重试
+- **免费额度的平台差异影响实验设计**：SCNet 无自动停止、额度大（13f 结束时两笔共约 5115 万，分别 12-17、12-18 到期），偶尔断连、并发时请求频率限流（429）；方舟用完即暂停（也是 429，消息不同）。重试只针对暂时性错误；各平台"额度用完"返回什么要实测，这次只见过方舟的

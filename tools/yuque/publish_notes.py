@@ -106,6 +106,17 @@ def week_notes() -> list[tuple[str, str]]:
                 ),
             ),
         ),
+        (
+            "第 13 周 LangGraph 编排(状态图 / 分支与并行 / Checkpoint 与审批 / 记忆 / Plan-and-Execute / Multi-Agent)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week13_langgraph/docs/notes.md").read_text(
+                    encoding="utf-8"
+                ),
+            ),
+        ),
     ]
 
 
@@ -279,6 +290,21 @@ THEORY_DOCS = [
         "问: 评估 Agent 时为什么不能只看最终答案?",
         "theory_agent_eval_trajectory.md",
         "09 可观测性、评估与 Harness(待补充)",
+    ),
+    (
+        "问: LangGraph 状态图比 while 循环多了什么? checkpoint、interrupt、reducer 怎么用, 有哪些坑?",
+        "theory_langgraph_state.md",
+        "LangChain 与 LangGraph",
+    ),
+    (
+        "问: Agent 要不要用 Plan-and-Execute 或多 Agent? 怎么用数据决定架构?",
+        "theory_agent_architecture.md",
+        "Agent 与 MCP",
+    ),
+    (
+        "问: 长对话的上下文怎么管? 滑动窗口、摘要压缩、归档检索各丢什么?",
+        "theory_context_memory.md",
+        "LangChain 与 LangGraph",
     ),
 ]
 

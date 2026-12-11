@@ -17,7 +17,7 @@
 - 13c（2026-12-11）：装了 `langgraph-checkpoint-sqlite==3.1.3`；`build_react_graph(approve_tools=...)` 带审批节点。见 week13 notes §3
 - 13d（2026-12-11）：第二个模型换成 `ark/deepseek-v4-flash`（deepseek-v4-pro 剩约 32 万，不够 4 次会话）。见 week13 notes §4
 - 13e（2026-12-11）：交叉验证模型换成百炼 `deepseek-v4.1-flash-1017`（约 98 万，tool calling 正常）；`react_graph` 的 model 节点加了只重试连接错误的 `MODEL_RETRY`（SCNet 有几分钟拒绝连接）。见 week13 notes §5
-- 13f（2026-12-11）：产品架构定为 Single Agent + 强工具 + 确定性校验。**doubao-seed-2.1-lite 免费额度用完（方舟已暂停）**，`DOCS_RERANKER = [doubao 缓存, scnet/SCNet-Max]`；SCNet 并发会 429 限流，`framework.lc.is_transient_model_error` 只重试暂时性错误。额度（13f 之后）：SCNet-Max 约 5115 万、百炼 deepseek-v4.1-flash-1017 约 20.7 万、方舟 glm-5.4 约 19.4 万、deepseek-v4-pro 约 32.5 万、doubao-seed-2.1-pro 约 25.5 万、deepseek-v4-flash 约 14.3 万（方舟余额有小时级延迟）。本周总结 week13 notes §7
+- 13f（2026-12-11）：产品架构定为 Single Agent + 强工具 + 确定性校验。**doubao-seed-2.1-lite 免费额度用完（方舟已暂停）**，`DOCS_RERANKER = [doubao 缓存, scnet/SCNet-Max]`；SCNet 并发会 429 请求频率限流，`framework.lc.is_transient_model_error` 只重试暂时性错误（方舟额度用完的 429 按消息排除；SCNet 额度用完返回什么没验证过）。额度（13f 之后）：SCNet-Max 约 5115 万（两笔：3000 万 12-18 到期、2115 万 12-17 到期；每天签到加一笔，额度充足）、百炼 deepseek-v4.1-flash-1017 约 20.7 万、方舟 glm-5.4 约 19.4 万、deepseek-v4-pro 约 32.5 万、doubao-seed-2.1-pro 约 25.5 万、deepseek-v4-flash 约 14.3 万（方舟余额有小时级延迟）。本周总结 week13 notes §7
 
 **Week 12（Agent 与 MCP）全部完成（2026-12-10）：12a-12g**
 
