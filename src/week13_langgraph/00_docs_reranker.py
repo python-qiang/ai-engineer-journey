@@ -50,7 +50,8 @@ from week12_agent_mcp import codebase_tools as ct
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = ROOT / "devenv_temp" / "test_results" / "week13"
 REPORT = RESULTS_DIR / "00_docs_reranker.md"
-LLMS = ["ark/doubao-seed-2.1-lite", "ark/deepseek-v4-flash"]
+LLMS = ["ark/doubao-seed-2.1-lite", "ark/deepseek-v4-flash", "scnet/SCNet-Max"]
+# scnet/SCNet-Max added in 13f: doubao-seed-2.1-lite's free quota ran out (Ark safe mode paused it)
 EST_TOKENS_PER_QUERY = 3_500
 
 
@@ -94,7 +95,14 @@ def main():
                 f"- {split}: qwen3-vl-rerank skipped, {missing} pairs not cached"
             )
 
-        ensure_quota({m: EST_TOKENS_PER_QUERY * len(questions) for m in LLMS})
+        pairs_l = [(q["question"], pools[q["id"]]) for q in questions]
+        estimates = {
+            m: EST_TOKENS_PER_QUERY * n
+            for m in LLMS
+            if (n := rr.listwise_uncached(pairs_l, m))
+        }
+        if estimates:
+            ensure_quota(estimates)
         timing = {}
         for model in LLMS:
             before = dict(rr.listwise_stats)

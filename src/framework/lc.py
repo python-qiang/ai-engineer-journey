@@ -9,6 +9,7 @@ chat_model("auto")                -> the free-quota text models chained with .wi
                                      the LangChain counterpart of stream_chat(model="auto")
 """
 
+from langchain_core.exceptions import ModelConnectionError, ModelRateLimitError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import Runnable
 from langchain_ollama import ChatOllama
@@ -46,3 +47,16 @@ def chat_model(
         extra_body=thinking_body(provider, thinking),
         **kwargs,
     )
+
+
+QUOTA_EXHAUSTED = ("usage limit", "paused", "SetLimitExceeded", "quota")
+
+
+def is_transient_model_error(exc: Exception) -> bool:
+    """Worth retrying: connection errors and request-rate limits (week 13: SCNet 429 "Request Rate Reaches Maximum Limit").
+    Not worth retrying: a 429 that means the free quota is used up (Ark safe mode pauses the model) or any other 4xx."""
+    if isinstance(exc, ModelConnectionError):
+        return True
+    if isinstance(exc, ModelRateLimitError):
+        return not any(s.lower() in str(exc).lower() for s in QUOTA_EXHAUSTED)
+    return False

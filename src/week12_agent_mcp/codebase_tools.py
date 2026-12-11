@@ -23,7 +23,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from framework.callgraph import CONFIRMED, INFERRED, UNRESOLVED, CallGraph
 from framework.embeddings import embed_many
 from framework.hybrid import top_indices
-from framework.rerank import RERANK_MODEL, listwise_rerank, rerank_scores
+from framework.rerank import (
+    RERANK_MODEL,
+    listwise_rerank,
+    listwise_uncached,
+    rerank_scores,
+)
 from framework.tools import BusinessError
 from week10_advanced_rag.corpus import build_chunks, ensure_repo
 
@@ -98,7 +103,13 @@ def search_docs(query: str, top_k: int = 3) -> list[dict]:
         scores = rerank_scores(query, texts)
         ranked = sorted(zip(scores, candidates), key=lambda p: -p[0])[:top_k]
     else:
-        order = listwise_rerank(query, texts, DOCS_RERANKER)
+        # week 13f: a list means "the first model that already has this ranking cached, else the last one"
+        chain = DOCS_RERANKER if isinstance(DOCS_RERANKER, list) else [DOCS_RERANKER]
+        model = next(
+            (m for m in chain[:-1] if listwise_uncached([(query, texts)], m) == 0),
+            chain[-1],
+        )
+        order = listwise_rerank(query, texts, model)
         ranked = [(None, candidates[i]) for i in order[:top_k]]
     return [
         {

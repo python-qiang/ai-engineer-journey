@@ -14,6 +14,7 @@ import json
 import os
 import re
 import threading
+import time
 from pathlib import Path
 
 import httpx
@@ -133,15 +134,30 @@ def parse_ranking(raw: str, n: int) -> tuple[list[int], bool]:
     return seen + [i for i in range(n) if i not in seen], len(seen) == n
 
 
+def _listwise_key(query, documents, model):
+    raw = json.dumps([model, query, documents], ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _listwise_cache_file(model):
+    return CACHE_DIR / f"listwise_{model.replace('/', '_')}.json"
+
+
+def listwise_uncached(pairs: list[tuple[str, list[str]]], model: str) -> int:
+    """How many (query, candidates) rankings would actually call the model; for ensure_quota estimates."""
+    path = _listwise_cache_file(model)
+    cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return sum(1 for q, docs in pairs if _listwise_key(q, docs, model) not in cache)
+
+
 def listwise_rerank(query: str, documents: list[str], model: str) -> list[int]:
     """LLM listwise rerank (week 10 10c Part D): returns document positions, most relevant first.
 
     The fallback when qwen3-vl-rerank's free quota runs low; cached per (model, query, documents)."""
     from framework.lc import chat_model
 
-    raw_key = json.dumps([model, query, documents], ensure_ascii=False)
-    key = hashlib.sha256(raw_key.encode()).hexdigest()
-    cache_file = CACHE_DIR / f"listwise_{model.replace('/', '_')}.json"
+    key = _listwise_key(query, documents, model)
+    cache_file = _listwise_cache_file(model)
     with _LOCK:
         cache = (
             json.loads(cache_file.read_text(encoding="utf-8"))
@@ -153,12 +169,20 @@ def listwise_rerank(query: str, documents: list[str], model: str) -> list[int]:
         llm = chat_model(model, temperature=0).bind(
             response_format={"type": "json_object"}
         )
-        reply = llm.invoke(
-            [
-                ("system", LISTWISE_SYSTEM),
-                ("user", f"问题: {query}\n\n候选段落:\n\n{numbered}"),
-            ]
-        )
+        from framework.lc import is_transient_model_error
+
+        prompt = [
+            ("system", LISTWISE_SYSTEM),
+            ("user", f"问题: {query}\n\n候选段落:\n\n{numbered}"),
+        ]
+        for attempt in range(5):
+            try:
+                reply = llm.invoke(prompt)
+                break
+            except Exception as e:
+                if attempt == 4 or not is_transient_model_error(e):
+                    raise
+                time.sleep(10 * 2**attempt)
         usage = reply.usage_metadata or {}
         listwise_stats["calls"] += 1
         listwise_stats["input_tokens"] += usage.get("input_tokens", 0)

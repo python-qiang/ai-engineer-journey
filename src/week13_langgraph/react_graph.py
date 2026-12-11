@@ -13,7 +13,6 @@ import json
 import time
 from typing import Annotated, Literal
 
-from langchain_core.exceptions import ModelConnectionError
 from langchain_core.messages import (
     AIMessage,
     AnyMessage,
@@ -29,13 +28,16 @@ from pydantic import ValidationError
 from typing_extensions import TypedDict
 
 from framework.agent import FINALIZE_PROMPT
+from framework.lc import is_transient_model_error
 from framework.tools import BusinessError
 
-DOCS_RERANKER = "ark/doubao-seed-2.1-lite"  # chosen in 00_docs_reranker.py
-# 13e: SCNet refused connections for a few minutes; only connection errors are retried (13b: the default retry_on
-# also retries 4xx and business errors)
+# chosen in 00_docs_reranker.py; 13f: doubao's free quota ran out, cached rankings are reused and new queries go to
+# SCNet-Max (as good on the 10a eval set, see week13 notes §0)
+DOCS_RERANKER = ["ark/doubao-seed-2.1-lite", "scnet/SCNet-Max"]
+# 13e: SCNet refused connections for a few minutes; 13f: SCNet 429 request-rate limits with parallel agents.
+# Only transient errors are retried (13b: the default retry_on also retries 4xx and business errors)
 MODEL_RETRY = RetryPolicy(
-    max_attempts=4, initial_interval=10, retry_on=ModelConnectionError
+    max_attempts=5, initial_interval=10, retry_on=is_transient_model_error
 )
 
 
