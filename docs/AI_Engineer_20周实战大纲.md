@@ -2214,6 +2214,7 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 13a：`react_graph.py` 手写图，和 create_agent 消息序列一致；reducer、stream_mode、普通线程池丢 LangGraph 上下文的坑。12a 的题在 10 个候选配置上全部 12/12（到顶），按额度选 SCNet-Max 为主、方舟 glm-5.4 交叉验证；修了 12a 拒答判分的漏洞
 - 13b：路由函数 vs Command（不写 path_map / 返回类型时图画不对）、Send 并行、默认 RetryPolicy 会重试业务异常、TimeoutPolicy 只支持 async 节点、CachePolicy；原计划"查询 / 创建 / 删除分流"换成按问题类型的 Router 工作流：省 32-55% prompt token，错误都来自分类，加"信息不够就升级到 Agent"后强制分错的 4 次全部救回
 - 13c：`react_graph` 加 `review` 节点（`interrupt()` 审批 approve / edit / reject）；interrupt 之前的代码恢复时会重跑；没有 checkpointer 时能暂停但不能恢复；SqliteSaver 跨进程恢复不重做模型调用；时间回溯分叉；真实模型 4 个场景都按审批改了报告。SCNet 中途断网后从检查点接着跑完
+- 13d：Store vs State、RemoveMessage、只在用户消息处切；10 轮对话 4 种策略：window 丢用户约束，summary 丢精确名单（4 次错 2 次）且每次会话压缩花 1.1-1.9 万 token，硬切 + 归档 + recall 全对；这个规模下 token 差别不大
 
 #### 本周验收标准
 

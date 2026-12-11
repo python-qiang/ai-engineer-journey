@@ -39,7 +39,7 @@
 - [x] 第4周：是否覆盖 tool prompting（2026-12-09 已落地：01a 测 tool_choice 是否被执行、强制调用会编参数；02a 对比 4 版工具描述，统计选错 / over-calling / under-calling，含信息不全和无需工具的题；05a 继续做描述优化）
 - [x] 第9周：是否引入 DSPy 思想（2026-12-09 已落地：05b 用 Signature / Module / Metric / Optimizer 重做第 2 周的意图分类，对比手挑示例、随机示例和 BootstrapFewShot；MIPRO / GEPA 仍留第 16 周）
 - [x] 第12周：是否做 instruction hierarchy / 注入防御（2026-12-10 已落地：12e 复现工具描述投毒、代码注释注入、图片注入；防护对比 prompt 层级规则 + spotlighting 和确定性手段（allowlist、描述扫描、描述固定、人工审批）。prompt 防护对描述投毒的效果取决于模型和思考配置（关思考的 kimi 3/3 中招，开思考 0/3），不能单独依赖；护栏工程仍留第 15 周）
-- [ ] 第13周：是否呼应 Section 3 的 context 管理
+- [x] 第13周：是否呼应 Section 3 的 context 管理（2026-12-11 已落地：13d 把滑动窗口、摘要压缩（复用 03b 模板）做成图里的 compact 节点，再加"硬切 + 原文存进 Store + recall 检索"；10 轮对话里 window 丢掉用户约束、summary 丢精确名单（4 次错 2 次）、archive 全对）
 - [ ] 第13周：Plan-and-Execute（先规划再执行）用 LangGraph 实现，和第 12 周的 ReAct 对比（2026-12-10 第 12 周复审时分流过来：`create_agent` 只有 ReAct 循环，规划需要状态图）
 - [ ] 第15周：是否承接 04b 的 verification 做 self-correction（D2 后为可选练习，排在最低验收之后）
 - [ ] 第16周：是否承接 04e/S5 的 runner，引入完整评估 + 回收 DSPy/GEPA
