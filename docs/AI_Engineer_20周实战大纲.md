@@ -2345,19 +2345,20 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 14d 成本与延迟监控：按 run / 模型 / 节点统计 token、P50 / P95、错误率（含 429）、单次预算告警；缓存（SQLite）前后对比
 - 14e trace 上的在线评估：证据检查、"声称 vs 实际调用"对比挂在 trace 上；失败 trace 转成回归用例
 
-**实际完成情况（进行中）：** 结果见 `src/week14_observability/docs/notes.md`。
+**实际完成情况（2026-12-11 完成）：** 结果见 `src/week14_observability/docs/notes.md`。
 - 14a：`framework/tracing.py` 的 `SpanTracer`；工具在普通线程池里执行时 span 彻底丢失；真实运行时间几乎全在模型调用上；回调里的节点名只是最内层的，按祖先路径汇总才分得开嵌套 Agent
 - 14b：Phoenix 服务端单独一个 pipenv（和 mcp==1.30.0 冲突）；本机 4317 被别的进程占用，导出器显式发 6006 HTTP；自动埋点和手写 tracer span 一一对应；OpenInference 在一次运行里静默丢了 1 个 span 的 token；手动 span 用 OTel GenAI 属性名
 - 14c：自动归因（没查到 / 转述丢了 / 中途提到最后丢了 / 查到没用上）+ 编出的名字第一次出现在哪个 span；20 次运行里 9 个漏掉的关键词 8 个是"没查到"；P&E 计划方向错可以直接从 trace 读出；重试只在 error span 里看得到；tracer 补记 tool_calls 参数
 - 14d：P95 是 P50 的 2-3 倍、同题三次 token 最多差 1.8 倍；固定阈值告警忽响忽不响、要按设计分开定，答错的 5 次只抓到 3 次；embedding 缓存换 SQLite（139→53 MB，加一条 5.4 s→45 ms）；LLM 精确缓存在 Agent 里只命中第一次调用（命中时 total_cost=0 改了历史）
+- 14e：五个无需标准答案的检查（`trace_checks.py`），在 52 次历史运行上 precision 2/3、recall 2/5；结果作为 trace annotation 挂到 Phoenix；失败运行写成 `data/regression_cases.json`。本周总结在 week14 notes §6
 
 #### 本周验收标准
 
-- [ ]  LangSmith/LangFuse 接入完成，能看到完整 Trace
-- [ ]  能通过 Trace 定位 Agent 的问题节点
-- [ ]  实现了成本监控和异常告警
-- [ ]  建立了标准测试 Dataset
-- [ ]  理解"没有可观测性就不要上线"的原则
+- [x]  LangSmith/LangFuse 接入完成，能看到完整 Trace（改为本机 Phoenix，14b；LangSmith 需上传 trace，未接）
+- [x]  能通过 Trace 定位 Agent 的问题节点（14c）
+- [x]  实现了成本监控和异常告警（14d）
+- [x]  建立了标准测试 Dataset（hard_tasks + 14e 回归用例；完整评估在第 16 周）
+- [x]  理解"没有可观测性就不要上线"的原则
 
 ---
 

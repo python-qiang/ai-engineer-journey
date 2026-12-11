@@ -1,0 +1,213 @@
+[
+ {
+  "id": "14c:pe_noimpact:scnet/SCNet-Max:h04:1",
+  "task": "h04",
+  "question": "修改 Client._send_handling_auth: 两跳以内只算确认的调用会影响哪些方法? 把推测的(inferred)调用也算上, 又多出哪些?",
+  "expected_keywords": [
+   "request",
+   "send",
+   "stream",
+   "async_auth_flow",
+   "sync_auth_flow"
+  ],
+  "correct_then": false,
+  "attribution_then": [
+   [
+    "async_auth_flow",
+    "mentioned by the model mid-run, dropped from the final answer"
+   ]
+  ],
+  "failed_checks_then": {}
+ },
+ {
+  "id": "14c:pe_noimpact:scnet/SCNet-Max:h04:2",
+  "task": "h04",
+  "question": "修改 Client._send_handling_auth: 两跳以内只算确认的调用会影响哪些方法? 把推测的(inferred)调用也算上, 又多出哪些?",
+  "expected_keywords": [
+   "request",
+   "send",
+   "stream",
+   "async_auth_flow",
+   "sync_auth_flow"
+  ],
+  "correct_then": false,
+  "attribution_then": [
+   [
+    "async_auth_flow",
+    "not retrieved: no tool result contains it"
+   ]
+  ],
+  "failed_checks_then": {}
+ },
+ {
+  "id": "14c:react:qwen3:4b-instruct-2507-q4_K_M:h01:1",
+  "task": "h01",
+  "question": "如果修改 BaseClient._redirect_url, 三跳以内哪些方法会受影响(只算静态分析确认的调用)? 按跳数列出, 同步和异步都要。",
+  "expected_keywords": [
+   "_build_redirect_request",
+   "_send_handling_auth",
+   "_send_handling_redirects",
+   "AsyncClient"
+  ],
+  "correct_then": false,
+  "attribution_then": [
+   [
+    "_send_handling_auth",
+    "not retrieved: no tool result contains it"
+   ]
+  ],
+  "failed_checks_then": {}
+ },
+ {
+  "id": "14c:react:qwen3:4b-instruct-2507-q4_K_M:h05:1",
+  "task": "h05",
+  "question": "修改 httpx 的 create_ssl_context 后, 两跳以内(只算确认的)哪些方法受影响? 另外, 文档里 Client 的 verify 参数除了 True 还可以传什么?",
+  "expected_keywords": [
+   "AsyncHTTPTransport",
+   "HTTPTransport",
+   "_init_proxy_transport",
+   "_init_transport",
+   [
+    "SSLContext",
+    "ssl_context",
+    "ssl.create_default_context"
+   ],
+   "False"
+  ],
+  "correct_then": false,
+  "attribution_then": [
+   [
+    "AsyncHTTPTransport",
+    "not retrieved: no tool result contains it"
+   ],
+   [
+    "HTTPTransport",
+    "not retrieved: no tool result contains it"
+   ],
+   [
+    "_init_proxy_transport",
+    "not retrieved: no tool result contains it"
+   ],
+   [
+    "_init_transport",
+    "not retrieved: no tool result contains it"
+   ]
+  ],
+  "failed_checks_then": {
+   "symbols_exist": "symbols not in httpx: ['httpx._client.Client.create_ssl_context']",
+   "rejected_names": "answer uses names a tool rejected: ['httpx._client.Client.create_ssl_context']"
+  }
+ },
+ {
+  "id": "14c:react:qwen3:4b-instruct-2507-q4_K_M:h08:1",
+  "task": "h08",
+  "question": "HTTPTransport 的构造函数被改了, 两跳以内(只算确认的)哪些方法会受影响? 文档里怎么通过自己创建 transport 来开启连接重试?",
+  "expected_keywords": [
+   "Client",
+   "_init_proxy_transport",
+   "_init_transport",
+   [
+    "__init__",
+    "构造"
+   ],
+   "retries"
+  ],
+  "correct_then": false,
+  "attribution_then": [
+   [
+    "_init_proxy_transport",
+    "not retrieved: no tool result contains it"
+   ],
+   [
+    "_init_transport",
+    "not retrieved: no tool result contains it"
+   ]
+  ],
+  "failed_checks_then": {
+   "symbols_exist": "symbols not in httpx: ['httpx._transports.http.HTTPTransport']",
+   "rejected_names": "answer uses names a tool rejected: ['httpx._transports.http.HTTPTransport']"
+  }
+ },
+ {
+  "id": "14d:react:scnet/SCNet-Max:h07:1",
+  "task": "h07",
+  "question": "URL.join 被哪些地方调用? 调用图里推测的调用者很多, 哪些是真的在调用 httpx 的 URL.join, 哪些是误报?",
+  "expected_keywords": [
+   "_redirect_url",
+   [
+    "str",
+    "字符串",
+    "bytes"
+   ]
+  ],
+  "correct_then": true,
+  "attribution_then": [],
+  "failed_checks_then": {
+   "claimed_tools": "answer mentions tools that were never called: ['get_impact']"
+  }
+ },
+ {
+  "id": "14e:qwen3:4b-instruct-2507-q4_K_M:h05",
+  "task": "h05",
+  "question": "修改 httpx 的 create_ssl_context 后, 两跳以内(只算确认的)哪些方法受影响? 另外, 文档里 Client 的 verify 参数除了 True 还可以传什么?",
+  "expected_keywords": [
+   "AsyncHTTPTransport",
+   "HTTPTransport",
+   "_init_proxy_transport",
+   "_init_transport",
+   [
+    "SSLContext",
+    "ssl_context",
+    "ssl.create_default_context"
+   ],
+   "False"
+  ],
+  "correct_then": false,
+  "attribution_then": [
+   [
+    "AsyncHTTPTransport",
+    "not retrieved: no tool result contains it"
+   ],
+   [
+    "HTTPTransport",
+    "not retrieved: no tool result contains it"
+   ],
+   [
+    "_init_proxy_transport",
+    "not retrieved: no tool result contains it"
+   ],
+   [
+    "_init_transport",
+    "not retrieved: no tool result contains it"
+   ]
+  ],
+  "failed_checks_then": {}
+ },
+ {
+  "id": "14e:qwen3:4b-instruct-2507-q4_K_M:h08",
+  "task": "h08",
+  "question": "HTTPTransport 的构造函数被改了, 两跳以内(只算确认的)哪些方法会受影响? 文档里怎么通过自己创建 transport 来开启连接重试?",
+  "expected_keywords": [
+   "Client",
+   "_init_proxy_transport",
+   "_init_transport",
+   [
+    "__init__",
+    "构造"
+   ],
+   "retries"
+  ],
+  "correct_then": false,
+  "attribution_then": [
+   [
+    "_init_proxy_transport",
+    "not retrieved: no tool result contains it"
+   ],
+   [
+    "_init_transport",
+    "not retrieved: no tool result contains it"
+   ]
+  ],
+  "failed_checks_then": {}
+ }
+]

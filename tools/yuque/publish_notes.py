@@ -117,6 +117,17 @@ def week_notes() -> list[tuple[str, str]]:
                 ),
             ),
         ),
+        (
+            "第 14 周 可观测性(手写 tracer / OpenTelemetry + Phoenix / 用 trace 定位问题 / 成本延迟与缓存 / 在线评估)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week14_observability/docs/notes.md").read_text(
+                    encoding="utf-8"
+                ),
+            ),
+        ),
     ]
 
 
@@ -305,6 +316,16 @@ THEORY_DOCS = [
         "问: 长对话的上下文怎么管? 滑动窗口、摘要压缩、归档检索各丢什么?",
         "theory_context_memory.md",
         "LangChain 与 LangGraph",
+    ),
+    (
+        "问: Agent 的可观测性怎么做? trace、span、OpenTelemetry 是什么, LangSmith / Langfuse / Phoenix 怎么选?",
+        "theory_agent_observability.md",
+        "09 可观测性、评估与 Harness(待补充)",
+    ),
+    (
+        "问: 线上没有标准答案, 怎么评估 Agent 的回答? 成本和延迟的指标、告警怎么定?",
+        "theory_online_eval_alerts.md",
+        "09 可观测性、评估与 Harness(待补充)",
     ),
 ]
 
