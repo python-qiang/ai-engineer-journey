@@ -5,13 +5,13 @@
 
 ## 当前位置
 
-**Week 15（Agent Harness）进行中：15a、15b 完成，下一个是 15c 隔离执行**
+**Week 15（Agent Harness）进行中：15a-15c 完成，下一个是 15d 护栏**
 
 - 15a（2026-12-11）：`framework/harness.py`（TaskStore 状态机 + 事件日志、AgentRuntime 启动 / 恢复 / 取消）。SCNet-Max 48 次 kill / 恢复，约 58 万 token。见 week15 notes §1
 - 15b（2026-12-13）：`harness.py` 加 Budget / 重复调用检测（要求结果也相同）/ with_repeat_note / 超限后的回答。SCNet-Max 40 次约 80 万 token；交叉验证用方舟 `deepseek-v4.1-flash-economy`（新探测的模型，50 万），只跑了 3 种和模型有关的配置，用了约 44 万。见 week15 notes §2
 
 - 复审（2026-12-11）：复审块和任务拆分（15a-15f）在大纲第 15 周。LangChain 1.5.3 内置的 Harness 中间件先读源码再用；本周新写的只有任务生命周期、预算、死循环检测、熔断、证据校验
-- 隔离执行（15c）：本机有 Docker（用户在 docker 组），非特权 user namespace 被禁用（bubblewrap 用不了），本地没有公开 Python 镜像——**拉 `python:3.13-slim` 要用户同意**；不同意就只做进程级隔离并写清"网络没有隔离"
+- 15c（2026-12-13）：`framework/sandbox.py`（host / process / docker 三层，同一接口）；镜像 `python:3.13-slim`（用户同意拉取）；httpx 依赖复制到 `devenv_temp/sandboxes/15c/deps` 只读挂载。SCNet-Max 约 280 万 token、方舟 glm-5.2 约 31.5 万（剩约 8 万）。**额度（2026-12-13 15c 之后查询；方舟、SCNet 的余额都有延迟，实际更少）**：方舟 deepseek-v4.1-flash-economy 显示约 10 万、glm-5.2 约 7.4 万、glm-5.3-flash 约 50 万（关不掉思考、不执行 tool_choice）、doubao-seed-2.1-pro 约 25.5 万、glm-5.4 约 19.4 万、deepseek-v4-pro-ga 约 10.6 万；SCNet-Max 显示约 9700 万。见 week15 notes §3
 
 **Week 14（可观测性）全部完成（2026-12-11）：14a-14e**
 
