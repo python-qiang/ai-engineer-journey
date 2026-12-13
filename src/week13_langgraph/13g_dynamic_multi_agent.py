@@ -39,6 +39,7 @@ Part D 写代码 c1-c5: S 一个 Agent / SR 一个 Agent + 自查一轮 / CR cod
       python 13g_dynamic_multi_agent.py pilot    (W1、R3、R4、h02、c4 各跑 1 次)
       python 13g_dynamic_multi_agent.py full     (Part B + C + D; 后面可以跟题型只跑那几种)
       python 13g_dynamic_multi_agent.py report   (只用已有记录出表)
+      python 13g_dynamic_multi_agent.py xval <模型> | xval report   (交叉验证, 题目见 XVAL)
 结果追加到 devenv_temp/test_results/week13/13g_dynamic_multi_agent.md; 运行记录存在 13g_runs_<题型>.json
 
 === 提示 ===
@@ -60,7 +61,9 @@ Part D 写代码 c1-c5: S 一个 Agent / SR 一个 Agent + 自查一轮 / CR cod
 - 窄题 hard_tasks: D 16/16、一次都没委派, token 只多 8%
 - 写代码: 最终通过 S 14/15、SR 15/15、CR 15/15; reviewer 2 次 PROBLEMS 都是真问题; 自查和独立 reviewer 效果一样
 - 发现并修了两个实验代码的 bug: 13e ReAct 分支漏传工具列表(13e / 13f 的"无 get_impact"数字改了); 本文件第一版把拆分结果截到 6 个子任务
-- 结论: 默认 Single Agent + 按需派生子 Agent(动态编排) + 写代码时评审一轮。详见 docs/notes.md §7
+- 交叉验证(xval 模式, 百炼 glm-5.4 / qwen4-max / kimi-k3.1-pro + 方舟 deepseek-v4-pro, 各 1 次, 约 100 万 token):
+  广度型无 get_impact 上 A / D / F 12 次错 1 次, 拆分器指令方向全对 —— SCNet 上的差距是模型能力问题; 写代码 2 次初稿都通过
+- 结论: 默认 Single Agent + 按需派生子 Agent(动态编排) + 写代码时评审一轮; 换模型要重测。详见 docs/notes.md §7
 """
 
 import ast
@@ -389,6 +392,11 @@ def grade_read(task: dict, answer: str) -> dict:
     }
 
 
+chat_model_override = (
+    None  # set by run_xval: the cross-check models need their own thinking settings
+)
+
+
 # ---------- designs ----------
 class DelegateArgs(BaseModel):
     tasks: list[str] = Field(
@@ -577,7 +585,7 @@ def run_question(design: str, llm, question: str, cfg, tool_names=None) -> dict:
 
 
 def run_qa(design, model, task, tool_names=None) -> dict:
-    llm = chat_model(model, thinking=False)
+    llm = chat_model_override or chat_model(model, thinking=False)
     stats = w13e.CallStats()
     coerced_before = coerced["n"]
     start = time.perf_counter()
@@ -606,7 +614,7 @@ def _ai_text(messages) -> str:
 
 def run_coding(design, model, task, key) -> dict:
     root = cs.make_sandbox(key)
-    llm = chat_model(model, thinking=False)
+    llm = chat_model_override or chat_model(model, thinking=False)
     stats = w13e.CallStats()
     cfg = {"callbacks": [stats]}
     graph_tools = to_langchain(["find_symbol", "get_callers"])
@@ -1016,8 +1024,162 @@ def report_rest(lines, store):
     lines += ["", f"Errors: {errors}", ""]
 
 
+# ---------- cross-check on other models ----------
+# Chosen after the SCNet runs (2026-12-11), by remaining free quota and by which results decide the conclusions:
+# wide_noimpact (the A / F / D gap) and the coding tasks where review mattered (c4, c5). A CR record also holds the
+# coder's first draft, so it gives the S result for free. True = thinking on, "low" = thinking with reasoning_effort=low.
+XVAL = {
+    "glm-5.4": (
+        True,  # Bailian glm-5.4 only runs with thinking (week 12)
+        [("wide_noimpact", d, t) for t in ("W4", "W3") for d in ("A", "D", "F")],
+    ),
+    "qwen4-max": (False, [("wide_noimpact", d, "W4") for d in ("A", "D", "F")]),
+    "kimi-k3.1-pro": (
+        "low",  # kimi skips tools with thinking off (week12 notes §9.3)
+        # W3 F added after the first results: F was fine on qwen4-max / glm W4, unlike SCNet
+        [("coding", "CR", "c5")]
+        + [("wide_noimpact", d, "W3") for d in ("F", "A", "D")],
+    ),
+    "ark/deepseek-v4-pro": (False, [("coding", "CR", "c4")]),
+}
+# SCNet means per run (prompt + output); thinking models get x1.5
+XVAL_EST = {
+    ("wide_noimpact", "A"): 16_000,
+    ("wide_noimpact", "D"): 35_000,
+    ("wide_noimpact", "F"): 63_000,
+}
+XVAL_EST_CODING = {"c4": 260_000, "c5": 95_000}
+
+
+def _safe(model: str) -> str:
+    return re.sub(r"[^A-Za-z0-9.-]", "_", model)
+
+
+def _xval_path(model: str) -> Path:
+    return RESULTS_DIR / f"13g_xval_{_safe(model)}.json"
+
+
+def load_xval(model: str) -> dict:
+    path = _xval_path(model)
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def xval_llm(model: str):
+    thinking = XVAL[model][0]
+    if isinstance(thinking, str):
+        return chat_model(model, thinking=True, reasoning_effort=thinking)
+    return chat_model(model, thinking=thinking)
+
+
+def run_xval(model: str, margin: float):
+    thinking, jobs = XVAL[model]
+    store = load_xval(model)
+    todo = [
+        j
+        for j in jobs
+        if "error" in store.get(":".join(j) + ":1", {"error": "not run"})
+    ]
+    if not todo:
+        return
+    factor = 1.5 if thinking else 1.0
+    need = sum(
+        XVAL_EST_CODING[t] if k == "coding" else XVAL_EST[(k, d)] for k, d, t in todo
+    )
+    ensure_quota({model: need * factor}, margin=margin)
+    wide = {t["id"]: t for t in build_wide_tasks()}
+    coding = {t["id"]: t for t in cs.CODING_TASKS}
+    global chat_model_override
+    for kind, design, tid in todo:
+        key = f"{kind}:{design}:{tid}:1"
+        print(f"== {model} {key}", flush=True)
+        chat_model_override = xval_llm(model)
+        try:
+            if kind == "coding":
+                record = run_coding(
+                    design, model, coding[tid], f"xval_{_safe(model)}_{key}"
+                )
+            else:
+                record = run_qa(design, model, wide[tid], w13e.NO_IMPACT)
+        except Exception as e:  # noqa: BLE001 - keep the batch going
+            record = {"error": f"{type(e).__name__}: {str(e)[:300]}", "model": model}
+        finally:
+            chat_model_override = None
+        store[key] = record
+        _xval_path(model).write_text(
+            json.dumps(store, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        if "error" in record:
+            print(f"   -> {record['error']}", flush=True)
+        elif kind == "coding":
+            print(
+                f"   -> first={record['first_pass']} final={record['passed']} review={record['review'] and record['review']['ok']} "
+                f"tok={record['prompt_tokens']}+{record['completion_tokens']} s={record['seconds']}",
+                flush=True,
+            )
+        else:
+            g = grade_wide(wide[tid], record["answer"])
+            print(
+                f"   -> correct={g['correct']} loc_recall={g['location_recall']:.2f} bad={len(g['bad_locations'])} "
+                f"delegations={record['delegations']} tok={record['prompt_tokens']}+{record['completion_tokens']} s={record['seconds']}",
+                flush=True,
+            )
+
+
+def xval_report(lines):
+    scnet = load_store()
+    wide = {t["id"]: t for t in build_wide_tasks()}
+    lines += [
+        "## Cross-check on other models (1 run each; SCNet-Max = 3 runs for comparison)",
+        "",
+        "| model | job | result | SCNet-Max on the same job | prompt + out tok |",
+        "|---|---|---|---|---|",
+    ]
+    for model, (_, jobs) in XVAL.items():
+        store = load_xval(model)
+        for kind, design, tid in jobs:
+            key = f"{kind}:{design}:{tid}:1"
+            v = store.get(key)
+            ref = [scnet.get(f"{kind}:{design}:{tid}:{n}") for n in (1, 2, 3)]
+            ref = [r for r in ref if r and "error" not in r]
+            if kind == "coding":
+                res = (
+                    "ERROR"
+                    if v and "error" in v
+                    else f"draft {'pass' if v['first_pass'] else 'FAIL'} → final {'pass' if v['passed'] else 'FAIL'}, review {'OK' if v['review']['ok'] else 'PROBLEMS'}"
+                    if v
+                    else "-"
+                )
+                refs = f"draft {sum(r['first_pass'] for r in ref)}/{len(ref)}, final {sum(r['passed'] for r in ref)}/{len(ref)}"
+            else:
+                if v and "error" not in v:
+                    g = grade_wide(wide[tid], v["answer"])
+                    res = f"{'correct' if g['correct'] else 'wrong'}, loc recall {g['location_recall']:.2f}, bad locs {len(g['bad_locations'])}, delegated {v['delegations']}"
+                else:
+                    res = "ERROR" if v else "-"
+                gs = [grade_wide(wide[tid], r["answer"]) for r in ref]
+                refs = f"{sum(g['correct'] for g in gs)}/{len(gs)} correct, loc recall {sum(g['location_recall'] for g in gs) / max(len(gs), 1):.2f}"
+            tok = (
+                f"{v['prompt_tokens']}+{v['completion_tokens']}"
+                if v and "error" not in v
+                else "-"
+            )
+            lines.append(f"| {model} | {key} | {res} | {refs} | {tok} |")
+    lines.append("")
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "offline"
+    if mode == "xval":
+        # python 13g_dynamic_multi_agent.py xval <model> [margin]  /  xval report
+        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+        lines = [f"# 13g cross-check — {datetime.now(UTC):%Y-%m-%d %H:%M} UTC", ""]
+        if sys.argv[2] != "report":
+            run_xval(sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 1.3)
+        xval_report(lines)
+        with REPORT_PATH.open("a", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        print("\n".join(lines))
+        return
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     lines = [
         f"# 13g dynamic multi-agent — {mode} ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)",
@@ -1044,7 +1206,7 @@ if __name__ == "__main__":
     main()
 
 
-# === 讲给我听(用自己的话回答, 参考答案在 docs/notes.md §7.8) ===
+# === 讲给我听(用自己的话回答, 参考答案在 docs/notes.md §7.9) ===
 # 1. 广度型题里 F(固定 fan-out)比 D(动态委派)差很多, 错误主要出在哪一步? 为什么 D 的子 Agent 没有这个问题?
 # 2. 子 Agent 是并行跑的, 为什么 F 的墙钟时间反而是 A 的 4-6 倍?
 # 3. 读源码型题里多 Agent 省下的是什么? 为什么 R1 上 F 更贵、R4 上 F 更省?

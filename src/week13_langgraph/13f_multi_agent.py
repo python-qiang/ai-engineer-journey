@@ -45,7 +45,7 @@ Part C 工具变弱(去掉 get_impact)时的 A/B/C: 13e Part C 的 5 道影响�
   search_docs 改成"有缓存用 doubao, 新查询用 SCNet-Max"(00 里 SCNet-Max 和它一样好)
 - 证据检查(回答里反引号中的 httpx 符号是否存在)第一版误报很多(time.perf_counter、模块名、self._mounts 这类属性), 改了三次规则
 - 结论(2026-12-11 修订): 这批窄题上, 固定的多 Agent 拓扑不提高正确率、只加成本; 校验交给确定性检查(符号存在、行号对得上)。
-  第一版写成"北极星产品用 Single Agent", 太绝对 —— 广度型题、动态派生、写代码的 coder + reviewer 在 13g 补测, 修订后的架构结论见 docs/notes.md §7.6
+  第一版写成"北极星产品用 Single Agent", 太绝对 —— 广度型题、动态派生、写代码的 coder + reviewer 在 13g 补测, 修订后的架构结论见 docs/notes.md §7.7
 
 === 提示 ===
 

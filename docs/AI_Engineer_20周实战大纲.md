@@ -2176,7 +2176,7 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 **追加验收：**
 
-- [x]  有 A/B/C 三方案对比表，并写出"产品最终采用哪种架构、为什么"（13f，week13 notes §6.3；13g 补测后修订为 §7.6）
+- [x]  有 A/B/C 三方案对比表，并写出"产品最终采用哪种架构、为什么"（13f，week13 notes §6.3；13g 补测和交叉验证后修订为 §7.7）
 
 #### 开课复审（2026-12-10）
 
@@ -2218,7 +2218,7 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 13d：Store vs State、RemoveMessage、只在用户消息处切；10 轮对话 4 种策略：window 丢用户约束，summary 丢精确名单（4 次错 2 次）且每次会话压缩花 1.1-1.9 万 token，硬切 + 归档 + recall 全对；这个规模下 token 差别不大
 - 13e：`hard_tasks.py` 8 道多步变更影响题（13f 共用）；子图两种接法、interrupt 冒泡、`stream(subgraphs=True)`；ReAct vs Plan-and-Execute 都全对，P&E token 2.8 倍、耗时 3 倍；去掉 `get_impact` 后 ReAct 9/10、P&E 8/10（计划方向错、漏第二跳，replanner 没发现）。原 §5 的"研究助手"由这批影响分析题代替。（更正 2026-12-11：第一版写的 ReAct 10/10 来自代码 bug，ReAct 分支其实还带着 get_impact）
 - 13f：A Single / B Orchestrator + Research / C + Verifier。窄题上 A 16/16、9/10，B 15/16、9/10 且转述时写错名字，C 16/16、10/10；B token 约 5-6 倍、C 17-18 倍，校验员 19 次退回里 15 次初稿已对。第一版结论"产品采用 Single Agent"太绝对，13g 补测后修订
-- 13g（补做，2026-12-11，用户指出 13f 只测了窄题和固定拓扑）：A Single / F 固定 fan-out / D 动态派生（主 Agent 有 `delegate` 工具）在广度型题（4 个改动点）、读源码型题（16-90 个函数）、窄题上比；写代码题 c1-c5（`coding_sandbox.py`：副本里改 httpx，隐藏测试验收）比 S / 自查 / 只读 reviewer。工具弱时单 Agent 4/12、动态委派 9/12、固定拆分 1/12（拆分器看不到工具，把方向写反）；读 90 个函数都全对，多 Agent 省 token 不省时间；写代码评审一轮 14/15 → 15/15，自查和独立 reviewer 一样。**产品：默认 Single Agent + 按需派生子 Agent + 确定性校验，写代码时评审一轮**。本周总结在 week13 notes §8
+- 13g（补做，2026-12-11，用户指出 13f 只测了窄题和固定拓扑）：A Single / F 固定 fan-out / D 动态派生（主 Agent 有 `delegate` 工具）在广度型题（4 个改动点）、读源码型题（16-90 个函数）、窄题上比；写代码题 c1-c5（`coding_sandbox.py`：副本里改 httpx，隐藏测试验收）比 S / 自查 / 只读 reviewer。SCNet-Max 上工具弱时单 Agent 4/12、动态委派 9/12、固定拆分 1/12（拆分器看不到工具，把方向写反），换 glm-5.4 / qwen4-max / kimi 交叉验证三种都对，差距取决于模型；读 90 个函数都全对，多 Agent 省 token 不省时间；写代码评审一轮 14/15 → 15/15，自查和独立 reviewer 一样。**产品：默认 Single Agent + 按需派生子 Agent + 确定性校验，写代码时评审一轮**。本周总结在 week13 notes §8
 
 #### 本周验收标准
 

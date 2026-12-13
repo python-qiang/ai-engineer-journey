@@ -35,7 +35,7 @@
 - 13d（2026-12-11）：第二个模型换成 `ark/deepseek-v4-flash`（deepseek-v4-pro 剩约 32 万，不够 4 次会话）。见 week13 notes §4
 - 13e（2026-12-11）：交叉验证模型换成百炼 `deepseek-v4.1-flash-1017`（约 98 万，tool calling 正常）；`react_graph` 的 model 节点加了只重试连接错误的 `MODEL_RETRY`（SCNet 有几分钟拒绝连接）。见 week13 notes §5
 - 13f（2026-12-11）：产品架构定为 Single Agent + 强工具 + 确定性校验。**doubao-seed-2.1-lite 免费额度用完（方舟已暂停）**，`DOCS_RERANKER = [doubao 缓存, scnet/SCNet-Max]`；SCNet 并发会 429 请求频率限流，`framework.lc.is_transient_model_error` 只重试暂时性错误（方舟额度用完的 429 按消息排除；SCNet 额度用完返回什么没验证过）。额度（13f 之后）：SCNet-Max 约 5115 万（两笔：3000 万 12-18 到期、2115 万 12-17 到期；每天签到加一笔，额度充足）、百炼 deepseek-v4.1-flash-1017 约 20.7 万、方舟 glm-5.4 约 19.4 万、deepseek-v4-pro 约 32.5 万、doubao-seed-2.1-pro 约 25.5 万、deepseek-v4-flash 约 14.3 万（方舟余额有小时级延迟）。本周总结 week13 notes §8
-- 13g（2026-12-11，第 15 周 15a 之后补做）：用户指出 13f 的"产品用 Single Agent"太绝对。新增 `coding_sandbox.py`（5 道写代码题 + 只能读写副本的文件工具 + 隐藏测试，副本在 `devenv_temp/sandboxes/13g/`）、`13g_dynamic_multi_agent.py`（固定 fan-out / 动态 `delegate` / coder + reviewer）。全部用 SCNet-Max，约 930 万 prompt token；**没有交叉验证**（其他平台额度不够，等用户决定）。**同时发现 13e 的 bug**：ReAct 分支漏传工具列表，"无 get_impact"的 ReAct 其实还带着 get_impact；修好重跑后 10/10 → 9/10，13e / 13f 的 notes 和大纲都改了。产品架构结论修订为"默认 Single Agent + 按需派生子 Agent + 写代码时评审"，见 week13 notes §7.6
+- 13g（2026-12-11，第 15 周 15a 之后补做）：用户指出 13f 的"产品用 Single Agent"太绝对。新增 `coding_sandbox.py`（5 道写代码题 + 只能读写副本的文件工具 + 隐藏测试，副本在 `devenv_temp/sandboxes/13g/`）、`13g_dynamic_multi_agent.py`（固定 fan-out / 动态 `delegate` / coder + reviewer）。全部用 SCNet-Max，约 930 万 prompt token；之后用户同意用百炼的剩余额度交叉验证（`xval` 模式）：glm-5.4、qwen4-max、kimi-k3.1-pro、方舟 deepseek-v4-pro 各 1 次，约 100 万 token，结论是 SCNet 上广度型题的差距换了模型就消失。额度（交叉验证后，2026-12-13 查询）：百炼 glm-5.4 约 7.2 万、kimi 约 12.1 万、**qwen4-max 已用完**（W4 的 A/D/F 实际用了约 19.3 万，比估算的 11 万多，qwen4-max 读源码很多），方舟 deepseek-v4-pro 约 10.6 万。**同时发现 13e 的 bug**：ReAct 分支漏传工具列表，"无 get_impact"的 ReAct 其实还带着 get_impact；修好重跑后 10/10 → 9/10，13e / 13f 的 notes 和大纲都改了。产品架构结论修订为"默认 Single Agent + 按需派生子 Agent + 写代码时评审"，见 week13 notes §7.7
 
 **Week 12（Agent 与 MCP）全部完成（2026-12-10）：12a-12g**
 
@@ -123,7 +123,6 @@
 
 ## 待用户决定
 
-- 13g 要不要交叉验证（2026-12-11）：13g 只用了 SCNet-Max。整套约 930 万 prompt token，其他平台剩余免费额度不够；可选的是挑一部分（比如"无 get_impact 的广度型题"+ 写代码 c4 / c5）在方舟 deepseek-v4-pro 上跑，或者不做
 - 是否关掉本机后台的 Phoenix；是否删掉 `.cache/embeddings/` 里旧的 JSON 向量缓存（已迁到 SQLite）
 
 ## 已定的约定
