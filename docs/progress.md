@@ -8,7 +8,7 @@
 **Week 15（Agent Harness）进行中：15a、15b 完成，下一个是 15c 隔离执行**
 
 - 15a（2026-12-11）：`framework/harness.py`（TaskStore 状态机 + 事件日志、AgentRuntime 启动 / 恢复 / 取消）。SCNet-Max 48 次 kill / 恢复，约 58 万 token。见 week15 notes §1
-- 15b（2026-12-13）：`harness.py` 加 Budget / 重复调用检测 / with_repeat_note / 超限后的回答。SCNet-Max 40 次约 80 万 token。**只用了一个模型**：交叉验证（repeat_stop + repeat_note 8 题约 23 万 token）超过方舟 doubao-seed-2.1-pro（约 25.5 万，按 1.3 倍余量不够）和 glm-5.4（约 19.4 万）。方舟还有几笔没用过的 50 万：`glm-5-2`、`glm-5-3-flash`、`deepseek-v4-pro`（不是用过的 `-ga` 那个）、`deepseek-v4-1-flash-economy`，用之前要先开通、跑 `provider_probe`。见 week15 notes §2
+- 15b（2026-12-13）：`harness.py` 加 Budget / 重复调用检测（要求结果也相同）/ with_repeat_note / 超限后的回答。SCNet-Max 40 次约 80 万 token；交叉验证用方舟 `deepseek-v4.1-flash-economy`（新探测的模型，50 万），只跑了 3 种和模型有关的配置，用了约 44 万。见 week15 notes §2
 
 - 复审（2026-12-11）：复审块和任务拆分（15a-15f）在大纲第 15 周。LangChain 1.5.3 内置的 Harness 中间件先读源码再用；本周新写的只有任务生命周期、预算、死循环检测、熔断、证据校验
 - 隔离执行（15c）：本机有 Docker（用户在 docker 组），非特权 user namespace 被禁用（bubblewrap 用不了），本地没有公开 Python 镜像——**拉 `python:3.13-slim` 要用户同意**；不同意就只做进程级隔离并写清"网络没有隔离"
@@ -124,8 +124,7 @@
 
 ## 待用户决定
 
-- 15c：能否从 Docker Hub 拉 `python:3.13-slim`（只下载）；不同意就只做进程级隔离
-- 15b：要不要用方舟没用过的 50 万额度（glm-5-2 等，先开通 + 探测）做交叉验证，还是保持单模型结论
+（暂无）
 
 ## 已定的约定
 

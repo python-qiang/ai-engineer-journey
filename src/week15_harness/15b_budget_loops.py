@@ -53,6 +53,8 @@ Part B 真实模型(scnet/SCNet-Max, 关思考; hard_tasks 8 道题, 每题要�
   重复检测硬停省掉 2/3 token, 但 h03 因为分析没做完被一起停掉(7/8); 提示版本 8 题都在第 3 次查询后停止轮询并做完分析(8/8);
   2 万 token 预算停得晚(平均查了 6 次状态); 工具正常时重复检测没有误判
 - 32 个卡住的回答逐条看过, 都没有编造测试结果; 规则初筛的 2 条命中是误报
+- 交叉验证(方舟 deepseek-v4.1-flash-economy, 额度只够 repeat_stop / repeat_note / control x 8 题): 提示同样 8/8 有效;
+  硬停 8/8 没有截断(deepseek 最后才查测试); 回答都如实。试跑还查出重复检测只看参数会误判, 改成要求结果也相同
 - 详见 docs/notes.md §2
 
 === 提示 ===
@@ -382,8 +384,19 @@ def part_b(lines, model, configs, ids):
         if run_key(model, t["id"], c) not in store
     ]
     if jobs:
-        per_run = {"base": 40_000, "token_stop": 30_000}
-        ensure_quota({model: sum(per_run.get(c, 16_000) for _, c in jobs)}, margin=1.3)
+        # measured on the pilots (SCNet-Max / deepseek economy, h01 / h03)
+        per_run = {
+            "base": 57_000,
+            "repeat_stop": 12_000,
+            "repeat_note": 21_000,
+            "token_stop": 27_000,
+            "control": 11_000,
+        }
+        # Ark stops by itself when the free quota is gone (safe mode), so a tighter margin cannot overspend there
+        ensure_quota(
+            {model: sum(per_run[c] for _, c in jobs)},
+            margin=1.15 if model.startswith("ark/") else 1.3,
+        )
     for task, config in jobs:
         print(f"== {model} {task['id']} {config}", flush=True)
         record = real_job(task, config, model)
@@ -421,7 +434,7 @@ def part_b(lines, model, configs, ids):
             continue
         reasons = {}
         for r in rs:
-            key = r["stop_reason"].split("(")[0].split(" 已经")[0]
+            key = re.split(r"\(| 已经| 用相同参数", r["stop_reason"])[0]
             reasons[key] = reasons.get(key, 0) + 1
         lines.append(
             f"| {c} | {len(rs)} | {reasons} | {sum(r['agent_model_calls'] for r in rs)} | {sum(r['tokens'] for r in rs)} | "
