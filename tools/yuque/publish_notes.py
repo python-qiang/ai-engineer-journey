@@ -313,6 +313,11 @@ THEORY_DOCS = [
         "Agent 与 MCP",
     ),
     (
+        "问: Agent 架构和模型能力绑得这么紧, auto model 时怎么设计? 有了通用 Agent 还要不要自己开发?",
+        "theory_agent_model_and_build.md",
+        "Agent 与 MCP",
+    ),
+    (
         "问: 长对话的上下文怎么管? 滑动窗口、摘要压缩、归档检索各丢什么?",
         "theory_context_memory.md",
         "LangChain 与 LangGraph",
