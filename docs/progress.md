@@ -123,7 +123,7 @@
 
 ## 待用户决定
 
-- 是否关掉本机后台的 Phoenix；是否删掉 `.cache/embeddings/` 里旧的 JSON 向量缓存（已迁到 SQLite）
+（暂无）
 
 ## 已定的约定
 
