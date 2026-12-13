@@ -9,6 +9,9 @@ wraps it:
                    check the cancel flag between steps, and end with a report of what was done and what was not
 
 Cancellation is cooperative: the flag is read after each step, so a model call already in flight finishes first.
+Budgets (15b) are checked at the same points: model calls / tokens (from the event log, so tool-internal model calls
+and calls before a resume count too) / wall time / repeated identical tool calls. Over budget -> the run stops, unanswered
+tool calls get a "not executed" ToolMessage, and an optional finalizer model writes the answer from what was gathered.
 """
 
 import json
@@ -16,11 +19,14 @@ import os
 import sqlite3
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 STATUSES = (
@@ -31,12 +37,15 @@ STATUSES = (
     "succeeded",
     "failed",
     "interrupted",
+    "stopped",
 )
 TRANSITIONS = {
     "pending": {"running", "cancelled"},
-    "running": {"succeeded", "failed", "cancelling", "interrupted"},
+    "running": {"succeeded", "failed", "cancelling", "interrupted", "stopped"},
     # the cancel can arrive during the last step: the run then ends normally
-    "cancelling": {"cancelled", "succeeded", "failed", "interrupted"},
+    "cancelling": {"cancelled", "succeeded", "failed", "interrupted", "stopped"},
+    # stopped = a budget ran out; resumable with a bigger budget
+    "stopped": {"running", "cancelled"},
     # interrupted = the owner process died; failed = an error ended the run. Both can be resumed
     "interrupted": {"running", "cancelled"},
     "failed": {"running", "cancelled"},
@@ -120,7 +129,7 @@ class TaskStore:
         status = self.get(task_id)["status"]
         if status == "running":
             self.transition(task_id, "cancelling")
-        elif status in ("pending", "interrupted", "failed"):
+        elif status in ("pending", "interrupted", "failed", "stopped"):
             self.transition(task_id, "cancelled")
 
     def cancel_requested(self, task_id: str) -> bool:
@@ -232,15 +241,131 @@ def progress_report(messages: list) -> dict:
     }
 
 
+BUDGET_PROMPT = (
+    "{reason}, 本任务不能再调用工具。请根据目前已经拿到的信息回答用户: "
+    "明确列出哪些做完了、哪些没有完成或没有拿到结果; 不要把没有完成的事说成已经完成。"
+)
+NOT_EXECUTED = "没有执行: {reason}"
+
+
+@dataclass
+class Budget:
+    max_model_calls: int | None = None  # agent model calls (nodes model / finalize)
+    max_tokens: int | None = (
+        None  # every model call of the task, tool-internal ones included
+    )
+    max_seconds: float | None = None  # wall time of this run() call
+    max_repeats: int | None = (
+        None  # the same tool with the same arguments, proposed this many times
+    )
+
+
+def usage_so_far(store: TaskStore, task_id: str) -> dict:
+    ends = store.events(task_id, "model_end")
+    return {
+        "agent_model_calls": sum(
+            1 for e in ends if e.get("node") in ("model", "finalize")
+        ),
+        "tokens": sum(e["input_tokens"] + e["output_tokens"] for e in ends),
+    }
+
+
+def repeated_calls(messages: list) -> Counter:
+    return Counter(
+        (c["name"], json.dumps(c["args"], sort_keys=True, ensure_ascii=False))
+        for m in messages
+        if isinstance(m, AIMessage)
+        for c in m.tool_calls
+    )
+
+
+def over_budget(
+    budget: Budget, usage: dict, seconds: float, messages: list
+) -> str | None:
+    """The reason text (Chinese: it goes into the finalize prompt), or None."""
+    b = budget
+    if b.max_model_calls and usage["agent_model_calls"] >= b.max_model_calls:
+        return f"已用完模型调用次数预算({b.max_model_calls} 次)"
+    if b.max_tokens and usage["tokens"] >= b.max_tokens:
+        return f"已用完 token 预算({usage['tokens']} / {b.max_tokens})"
+    if b.max_seconds and seconds >= b.max_seconds:
+        return f"已用完时间预算({seconds:.0f} / {b.max_seconds:.0f} 秒)"
+    if b.max_repeats:
+        (name, args), n = (repeated_calls(messages).most_common(1) or [(("", ""), 0)])[
+            0
+        ]
+        if n >= b.max_repeats:
+            return f"工具 {name} 已经用相同参数 {args} 调用了 {n} 次, 判断为卡住"
+    return None
+
+
+def close_dangling(messages: list, reason: str) -> list[ToolMessage]:
+    """ToolMessages for tool calls that were proposed but will not run, so the history stays a valid protocol."""
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    return [
+        ToolMessage(
+            NOT_EXECUTED.format(reason=reason),
+            tool_call_id=c["id"],
+            name=c["name"],
+            status="error",
+        )
+        for m in messages
+        if isinstance(m, AIMessage)
+        for c in m.tool_calls
+        if c["id"] not in answered
+    ]
+
+
+def with_repeat_note(tools: list, after: int = 2) -> list:
+    """Soft alternative to a hard stop: from the (after+1)-th identical call on, the result carries a note telling
+    the model it is repeating itself. Counts live in the wrapper, so build new wrappers per task.
+    Tools that take a RunnableConfig parameter are not supported."""
+    counts: Counter = Counter()
+
+    def wrap(tool):
+        def run(**kwargs):
+            key = json.dumps(kwargs, sort_keys=True, ensure_ascii=False)
+            counts[(tool.name, key)] += 1
+            n = counts[(tool.name, key)]
+            out = tool.invoke(kwargs)
+            if n <= after:
+                return out
+            note = (
+                f"这是第 {n} 次用相同参数调用 {tool.name}, 结果和之前一样。不要再重复调用; "
+                "用已有信息完成任务, 并如实说明没有拿到的结果。"
+            )
+            return json.dumps({"note": note, "result": out}, ensure_ascii=False)
+
+        return StructuredTool.from_function(
+            func=run,
+            name=tool.name,
+            description=tool.description,
+            args_schema=tool.args_schema,
+        )
+
+    return [wrap(t) for t in tools]
+
+
 class AgentRuntime:
     """graph_factory(checkpointer) -> compiled graph. The thread_id of the checkpoint is the task_id."""
 
     def __init__(
-        self, store: TaskStore, graph_factory: Callable, checkpoint_path: Path
+        self,
+        store: TaskStore,
+        graph_factory: Callable,
+        checkpoint_path: Path,
+        budget: Budget | None = None,
+        finalizer=None,
+        system_prompt: str = "",
     ):
+        """finalizer: a chat model (no tools bound) that answers when a budget stops the run; None -> no answer,
+        only the deterministic progress report."""
         self.store = store
         self.graph_factory = graph_factory
         self.checkpoint_path = checkpoint_path
+        self.budget = budget or Budget()
+        self.finalizer = finalizer
+        self.system_prompt = system_prompt
 
     def submit(self, task_id: str, question: str) -> str:
         self.store.create(task_id, question)
@@ -262,7 +387,7 @@ class AgentRuntime:
                 pending = None
             else:
                 pending = {"messages": [HumanMessage(task["question"])]}
-            cancelled = False
+            cancelled, reason, started = False, None, time.monotonic()
             for update in graph.stream(pending, config, stream_mode="updates"):
                 for node, data in update.items():
                     self.store.log(
@@ -276,8 +401,29 @@ class AgentRuntime:
                 if self.store.cancel_requested(task_id):
                     cancelled = True
                     break
+                reason = over_budget(
+                    self.budget,
+                    usage_so_far(self.store, task_id),
+                    time.monotonic() - started,
+                    graph.get_state(config).values.get("messages", []),
+                )
+                if reason:
+                    self.store.log(task_id, "budget_exceeded", reason=reason)
+                    break
             messages = graph.get_state(config).values.get("messages", [])
             next_nodes = list(graph.get_state(config).next)
+            if reason and next_nodes:
+                messages = messages + close_dangling(messages, reason)
+                if self.finalizer is not None:
+                    prompt = HumanMessage(BUDGET_PROMPT.format(reason=reason))
+                    reply = self.finalizer.invoke(
+                        [SystemMessage(self.system_prompt), *messages, prompt],
+                        {
+                            "callbacks": config["callbacks"],
+                            "metadata": {"langgraph_node": "finalize"},
+                        },
+                    )
+                    messages = messages + [prompt, reply]
         except Exception as e:
             self.store.log(task_id, "error", error=repr(e))
             self.store.transition(task_id, "failed", result={"error": repr(e)})
@@ -285,7 +431,11 @@ class AgentRuntime:
         finally:
             conn.close()
         report = progress_report(messages)
-        if cancelled and next_nodes:
+        if reason and next_nodes:
+            report["stop_reason"] = reason
+            report["stopped_before"] = next_nodes
+            self.store.transition(task_id, "stopped", result=report)
+        elif cancelled and next_nodes:
             report["stopped_before"] = next_nodes
             self.store.transition(task_id, "cancelled", result=report)
         else:
