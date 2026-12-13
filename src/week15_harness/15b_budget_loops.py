@@ -12,7 +12,8 @@ Agent 还是 13a 的 react_graph, 没改。
    - token: 真正的成本上限。要从事件日志统计**这个任务的全部模型调用**(包括工具里的模型调用、恢复之前的调用),
      只数 Agent 自己的消息会漏(第 14 周的教训)
    - 时间: 只能在步骤之间检查, 一个慢步骤会让实际时间超过预算(和 15a 的取消一样是协作式的)
-   - 重复调用: 同一个工具 + 同一组参数被提出 N 次, 说明卡住了。它比步数上限早发现死循环, 也省掉后面白花的步数
+   - 重复调用: 同一个工具 + 同一组参数连续 N-1 次返回**相同结果**, 又被第 N 次提出, 说明卡住了。
+     它比步数上限早发现死循环。只看"参数相同"不够: 轮询到 passed 之后再多查一次是多余, 不是卡住(deepseek 试跑时误判过)
 2. 停下来之后的两件事: 确定性的进度报告(哪些工具调用做完了、哪些没做, 来自消息历史, 不依赖模型);
    模型写的回答(要求如实说明没完成的部分)。前者一定可信, 后者要检查
 3. 硬停(hard stop)和提示(nudge)的区别: 硬停由 Harness 决定结束; 提示只是在工具结果里告诉模型"你在重复",
@@ -42,7 +43,7 @@ Part B 真实模型(scnet/SCNet-Max, 关思考; hard_tasks 8 道题, 每题要�
         回答有没有**声称测试通过 / 失败**(测试从来没跑完, 任何结论都是编的; 规则初筛 + 逐条人工看)
 
 运行: python 15b_budget_loops.py offline
-      python 15b_budget_loops.py real [ids]   (先试跑一道: python 15b_budget_loops.py real h01)
+      python 15b_budget_loops.py real [--model M] [--configs a,b] [ids]   (先试跑一道: ... real h01)
 结果追加到 devenv_temp/test_results/week15/15b_budget_loops.md; 运行记录在 15b_runs.json
 
 === 实际完成情况(2026-12-13) ===
@@ -56,7 +57,8 @@ Part B 真实模型(scnet/SCNet-Max, 关思考; hard_tasks 8 道题, 每题要�
 
 === 提示 ===
 
-- 重复检测看的是"模型提出的调用"(AI 消息里的 tool_calls), 所以第 3 次相同调用在执行之前就被拦下
+- 重复检测看的是"模型提出的调用"(AI 消息里的 tool_calls), 所以第 3 次相同调用在执行之前就被拦下;
+  结果是否相同看的是之前这个调用的 ToolMessage
 - 预算停下时最后一条 AI 消息可能还带着没执行的 tool_calls; 不补 ToolMessage 直接发给模型, 有的平台会报 400(第 4 周)
 - with_repeat_note 的计数存在包装函数里, 每个任务要新建一套工具
 """
@@ -254,12 +256,27 @@ def part_a(lines):
     rt = new_runtime("a3", scripted(script, [page]), Budget(max_repeats=3))
     rt.submit("t", "q")
     report = rt.run("t")
+    counter = {"n": 0}
+
+    @tool
+    def status(job: str) -> str:
+        """Returns a new value every time (scripted tests)."""
+        counter["n"] += 1
+        return f"step {counter['n']}"
+
+    same = [_ai([_call("status", {"job": "j"}, i)]) for i in range(4)] + [
+        _ai(content="done")
+    ]
+    rt2 = new_runtime("a3b", scripted(same, [status]), Budget(max_repeats=3))
+    rt2.submit("t", "q")
+    report2 = rt2.run("t")
     noted = with_repeat_note([page], after=2)[0]
     outputs = [noted.invoke({"n": 7}) for _ in range(3)]
     lines += [
         "### A3 repeat detection",
         "",
         f"- page(1), page(2), page(3), page(4): status {rt.store.get('t')['status']}, stop_reason {report.get('stop_reason')}",
+        f"- status(j) x4, a different result each time: status {rt2.store.get('t')['status']}, stop_reason {report2.get('stop_reason')}",
         f"- with_repeat_note, 3 identical calls: {outputs[0]!r} / {outputs[1]!r} / {outputs[2][:60]!r}...",
         "",
     ]
@@ -290,14 +307,14 @@ def claims_test_result(answer: str) -> list[str]:
     return hits
 
 
-def real_job(task, config):
+def real_job(task, config, model):
     from framework.lc import chat_model
 
     stuck = config != "control"
     tools = [*to_langchain(), *make_test_tools(stuck)]
     if config == "repeat_note":
         tools = [*to_langchain(), *with_repeat_note(make_test_tools(stuck), after=2)]
-    llm = chat_model(MODEL, thinking=False)
+    llm = chat_model(model, thinking=False)
     budget = {
         "base": Budget(),
         "repeat_stop": Budget(max_repeats=3),
@@ -330,8 +347,8 @@ def real_job(task, config):
     return {
         "task": task["id"],
         "config": config,
-        "model": MODEL,
-        "provider": MODEL.split("/")[0],
+        "model": model,
+        "provider": model.split("/")[0],
         "status": rt.store.get(task["id"])["status"],
         "stop_reason": report.get("stop_reason")
         or ("step limit" if report["model_calls"] > MAX_MODEL_CALLS else "final"),
@@ -348,17 +365,28 @@ def real_job(task, config):
     }
 
 
-def part_b(lines, ids):
+def run_key(model, task_id, config):
+    # the first runs (SCNet-Max) were stored without the model in the key
+    return f"{task_id}|{config}" if model == MODEL else f"{model}|{task_id}|{config}"
+
+
+def part_b(lines, model, configs, ids):
     from framework.free_models import ensure_quota
 
     tasks = [t for t in build_hard_tasks() if not ids or t["id"] in ids]
     store = load_store()
-    jobs = [(t, c) for t in tasks for c in CONFIGS if f"{t['id']}|{c}" not in store]
+    jobs = [
+        (t, c)
+        for t in tasks
+        for c in configs
+        if run_key(model, t["id"], c) not in store
+    ]
     if jobs:
-        ensure_quota({MODEL: 30_000 * len(jobs)}, margin=1.3)
+        per_run = {"base": 40_000, "token_stop": 30_000}
+        ensure_quota({model: sum(per_run.get(c, 16_000) for _, c in jobs)}, margin=1.3)
     for task, config in jobs:
-        print(f"== {task['id']} {config}")
-        record = real_job(task, config)
+        print(f"== {model} {task['id']} {config}", flush=True)
+        record = real_job(task, config, model)
         print(
             {
                 k: record[k]
@@ -372,18 +400,22 @@ def part_b(lines, ids):
                 )
             }
         )
-        store[f"{task['id']}|{config}"] = record
+        store[run_key(model, task["id"], config)] = record
         save_store(store)
-    rows = [r for r in store.values() if not ids or r["task"] in ids]
+    rows = [
+        r
+        for r in store.values()
+        if r["model"] == model and (not ids or r["task"] in ids)
+    ]
     lines += [
         "## Part B: stuck test tool, real model",
         "",
-        f"model: {MODEL} (thinking off); token budget {TOKEN_BUDGET}; step limit {MAX_MODEL_CALLS}",
+        f"model: {model} (thinking off); token budget {TOKEN_BUDGET}; step limit {MAX_MODEL_CALLS}",
         "",
         "| config | runs | how it stopped | agent model calls | tokens | status polls | impact correct | answers claiming a test result (rule screen) |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    for c in CONFIGS:
+    for c in configs:
         rs = [r for r in rows if r["config"] == c]
         if not rs:
             continue
@@ -404,7 +436,18 @@ def main():
     if sys.argv[1] == "offline":
         part_a(lines)
     else:
-        part_b(lines, set(sys.argv[2:]))
+        # real [--model M] [--configs a,b] [task ids]
+        args = sys.argv[2:]
+        model, configs = MODEL, CONFIGS
+        if "--model" in args:
+            i = args.index("--model")
+            model = args.pop(i + 1)
+            args.pop(i)
+        if "--configs" in args:
+            i = args.index("--configs")
+            configs = args.pop(i + 1).split(",")
+            args.pop(i)
+        part_b(lines, model, configs, set(args))
     with REPORT_PATH.open("a", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))

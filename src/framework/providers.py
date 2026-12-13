@@ -65,6 +65,10 @@ PROVIDERS = {
             "deepseek-v4-pro": "deepseek-v4-pro-ga-260813",
             "deepseek-v4-flash": "deepseek-v4-flash-ga-260731",
             "doubao-seed-2.1-lite": "doubao-seed-2-1-lite-260915",
+            # 2026-12-13: unused 500K free quotas, already callable (safe mode applies to the whole account)
+            "glm-5.2": "glm-5-2-260617",
+            "glm-5.3-flash": "glm-5-3-flash-260828",
+            "deepseek-v4.1-flash-economy": "deepseek-v4-1-flash-economy-261017",
         },
     ),
     "scnet": Provider(

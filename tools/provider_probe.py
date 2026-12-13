@@ -47,6 +47,9 @@ TARGETS = {
     "ark/deepseek-v4.1-flash": {"reasoning_effort": "none"},
     "ark/doubao-seed-2.1-pro": {"thinking": {"type": "disabled"}},
     "scnet/SCNet-Max": {"enable_thinking": False},
+    "ark/glm-5.2": {"thinking": {"type": "disabled"}},
+    "ark/glm-5.3-flash": {"thinking": {"type": "disabled"}},
+    "ark/deepseek-v4.1-flash-economy": {"thinking": {"type": "disabled"}},
 }
 THINKING_OFF = {
     "bailian": {"enable_thinking": False},

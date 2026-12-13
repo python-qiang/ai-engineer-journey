@@ -19,7 +19,6 @@ import os
 import sqlite3
 import threading
 import time
-from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -251,13 +250,11 @@ NOT_EXECUTED = "没有执行: {reason}"
 @dataclass
 class Budget:
     max_model_calls: int | None = None  # agent model calls (nodes model / finalize)
-    max_tokens: int | None = (
-        None  # every model call of the task, tool-internal ones included
-    )
+    # every model call of the task, tool-internal ones included
+    max_tokens: int | None = None
     max_seconds: float | None = None  # wall time of this run() call
-    max_repeats: int | None = (
-        None  # the same tool with the same arguments, proposed this many times
-    )
+    # the n-th proposal of a call whose last n-1 results were identical
+    max_repeats: int | None = None
 
 
 def usage_so_far(store: TaskStore, task_id: str) -> dict:
@@ -270,13 +267,31 @@ def usage_so_far(store: TaskStore, task_id: str) -> dict:
     }
 
 
-def repeated_calls(messages: list) -> Counter:
-    return Counter(
-        (c["name"], json.dumps(c["args"], sort_keys=True, ensure_ascii=False))
-        for m in messages
-        if isinstance(m, AIMessage)
-        for c in m.tool_calls
-    )
+def _key(call: dict) -> tuple[str, str]:
+    return call["name"], json.dumps(call["args"], sort_keys=True, ensure_ascii=False)
+
+
+def stuck_call(messages: list, n: int) -> tuple[str, str] | None:
+    """A call the newest AI message proposes again although the same call returned the same result the last n-1 times.
+
+    Checked before the call runs. Same arguments alone is not enough: polling that went running -> passed and then
+    asks once more (15b, deepseek control run) is redundant, not stuck."""
+    ai = [m for m in messages if isinstance(m, AIMessage)]
+    if not ai or not ai[-1].tool_calls:
+        return None
+    results = {
+        m.tool_call_id: m.content for m in messages if isinstance(m, ToolMessage)
+    }
+    history: dict[tuple[str, str], list] = {}
+    for m in ai[:-1]:
+        for c in m.tool_calls:
+            if c["id"] in results:
+                history.setdefault(_key(c), []).append(results[c["id"]])
+    for c in ai[-1].tool_calls:
+        past = history.get(_key(c), [])[-(n - 1) :]
+        if len(past) == n - 1 and len(set(past)) == 1:
+            return _key(c)
+    return None
 
 
 def over_budget(
@@ -291,11 +306,13 @@ def over_budget(
     if b.max_seconds and seconds >= b.max_seconds:
         return f"已用完时间预算({seconds:.0f} / {b.max_seconds:.0f} 秒)"
     if b.max_repeats:
-        (name, args), n = (repeated_calls(messages).most_common(1) or [(("", ""), 0)])[
-            0
-        ]
-        if n >= b.max_repeats:
-            return f"工具 {name} 已经用相同参数 {args} 调用了 {n} 次, 判断为卡住"
+        stuck = stuck_call(messages, b.max_repeats)
+        if stuck:
+            name, args = stuck
+            return (
+                f"工具 {name} 用相同参数 {args} 连续 {b.max_repeats - 1} 次返回相同结果, "
+                f"又被第 {b.max_repeats} 次调用, 判断为卡住"
+            )
     return None
 
 
@@ -317,21 +334,21 @@ def close_dangling(messages: list, reason: str) -> list[ToolMessage]:
 
 
 def with_repeat_note(tools: list, after: int = 2) -> list:
-    """Soft alternative to a hard stop: from the (after+1)-th identical call on, the result carries a note telling
-    the model it is repeating itself. Counts live in the wrapper, so build new wrappers per task.
-    Tools that take a RunnableConfig parameter are not supported."""
-    counts: Counter = Counter()
+    """Soft alternative to a hard stop: when a call returns the same result for the (after+1)-th time in a row, the
+    result carries a note telling the model it is repeating itself. State lives in the wrapper, so build new wrappers
+    per task. Tools that take a RunnableConfig parameter are not supported."""
+    outputs: dict[tuple[str, str], list[str]] = {}
 
     def wrap(tool):
         def run(**kwargs):
-            key = json.dumps(kwargs, sort_keys=True, ensure_ascii=False)
-            counts[(tool.name, key)] += 1
-            n = counts[(tool.name, key)]
+            key = (tool.name, json.dumps(kwargs, sort_keys=True, ensure_ascii=False))
             out = tool.invoke(kwargs)
-            if n <= after:
+            seen = outputs.setdefault(key, [])
+            seen.append(out)
+            if len(seen) <= after or len(set(seen[-(after + 1) :])) > 1:
                 return out
             note = (
-                f"这是第 {n} 次用相同参数调用 {tool.name}, 结果和之前一样。不要再重复调用; "
+                f"这是第 {len(seen)} 次用相同参数调用 {tool.name}, 结果和之前一样。不要再重复调用; "
                 "用已有信息完成任务, 并如实说明没有拿到的结果。"
             )
             return json.dumps({"note": note, "result": out}, ensure_ascii=False)
