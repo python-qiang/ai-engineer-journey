@@ -42,7 +42,7 @@
 - [x] 第13周：是否呼应 Section 3 的 context 管理（2026-12-11 已落地：13d 把滑动窗口、摘要压缩（复用 03b 模板）做成图里的 compact 节点，再加"硬切 + 原文存进 Store + recall 检索"；10 轮对话里 window 丢掉用户约束、summary 丢精确名单（4 次错 2 次）、archive 全对）
 - [x] 第13周：Plan-and-Execute（先规划再执行）用 LangGraph 实现，和第 12 周的 ReAct 对比（2026-12-11 已落地：13e 的 plan → execute（ReAct 子图）→ replan → synthesize；8 道多步题上两者都全对，P&E token 2.8 倍；去掉 get_impact 后 ReAct 仍全对、P&E 8/10，错误都来自计划本身）
 - [x] 第15周：是否承接 04b 的 verification 做 self-correction（2026-12-14 已落地：15e 用 14e 的检查触发针对性反馈，对比每次都"再检查一遍"；弱模型上针对性反馈修好全部编名字的错，笼统检查还能补漏查但 token 3 倍，强模型上都没收益）
-- [ ] 第16周：是否承接 04e/S5 的 runner，引入完整评估 + 回收 DSPy/GEPA
+- [x] 第16周：是否承接 04e/S5 的 runner，引入完整评估 + 回收 DSPy/GEPA（2026-12-14 已落地：04e 的 runner 演进成 `eval.py`（缓存、dev / test、区间、配对比较、回归门槛）；完整评估覆盖评估集、统计、LLM 裁判校准、Ragas、Agent 轨迹与安全、审核 Agent；GEPA 优化产品 system prompt，test 上和人手改的版本分不开，它会把评分器的反馈写进 prompt）
 
 ---
 

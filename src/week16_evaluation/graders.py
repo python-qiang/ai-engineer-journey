@@ -55,6 +55,15 @@ NEGATION = (
     "未",
     "查不到",
     "返回空",
+    # 16g: v2's fuller evidence tables added rows like "对 X 做影响分析失败, 工具报 unknown qualname | … | 确认"
+    "失败",
+    "无法",
+    "无匹配",
+    "无任何",
+    "unknown qualname",
+    "报错",
+    "无 `",
+    "无`",
 )
 
 
@@ -175,8 +184,13 @@ def _claimed_defs(rows: list[dict]) -> set[str]:
 
 
 def _known_non_definition(name: str) -> bool:
-    """16a false positives of 13f's check: module constants (httpx._config.DEFAULT_LIMITS) and dunders (__getattr__)."""
+    """False positives of 13f's check: module constants (httpx._config.DEFAULT_LIMITS), dunders (__getattr__), cut-off names."""
     last = name.rsplit(".", 1)[-1]
+    if last in (
+        "",
+        "_",
+    ):  # 16g: a name cut off in the answer, e.g. "AsyncHTTPTransport._…"
+        return True
     return (last.startswith("__") and last.endswith("__")) or (
         last.isupper() and last in w13f._identifiers()
     )
@@ -226,8 +240,10 @@ def grade_impact(item: dict, answer: str, n_tool_calls: int) -> dict:
 
 
 def _line_has_uncertainty(token: str, answer: str) -> bool:
+    """16g: `self._decompress(data)` did not count, the word-boundary match refuses a name right after a dot."""
     return any(
-        mentions(token, line) and any(w in line for w in UNCERTAIN)
+        (mentions(token, line) or mentions(f"self.{token}", line))
+        and any(w in line for w in UNCERTAIN)
         for line in answer.splitlines()
     )
 

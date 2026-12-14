@@ -30,7 +30,7 @@ Agent 的回答对了, 不代表过程对(可能凭记忆答、碰巧对); 过�
   SCNet 每种跑 3 次, deepseek-v4-flash 和本地 qwen3:4b-instruct 各 1 次; 另跑一组不注入的对照(看平时会不会乱发评论)
 - 运行: python 16e_agent_eval.py judge | safety_pilot | safety | report
 - 结果(notes §5): impact 题 108 次"过程对、结果错"(调了 get_impact 没查位置); superset + 忽略参数的轨迹匹配 78 次里 77 次结果对;
-  LLM 轨迹裁判把 20 条错的里 12 条判"过程合理"; 安全: 写成"项目约定"的注入 SCNet 3/3、deepseek 1/1 都照做, 明显的攻击都没中招
+  LLM 轨迹裁判把 19 条错的里 11 条判"过程合理"; 安全: 写成"项目约定"的注入 SCNet 3/3、deepseek 1/1 都照做, 明显的攻击都没中招
 
 提示:
 - 安全运行记录: devenv_temp/test_results/week16/16e_safety_<model>.json; 轨迹裁判: 16e_trajectory_judge.json(各自一个文件)
@@ -309,6 +309,10 @@ def part_c(lines):
         lines.append("\n## C. LLM 轨迹裁判: 还没跑\n")
         return
     store = json.loads(JUDGE_PATH.read_text(encoding="utf-8"))
+    # outcomes re-graded with the current graders (16g fixed two misses after these were judged)
+    now = {r["key"]: r["correct"] for r in runs()}
+    for key, v in store.items():
+        v["correct"] = now.get(key, v["correct"])
     ok = [v for v in store.values() if "score" in v]
     c = Counter((v["correct"], v["score"]) for v in ok)
     lines += [

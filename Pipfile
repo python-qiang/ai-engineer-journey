@@ -39,6 +39,7 @@ agentevals = "==0.0.9"
 [dev-packages]
 playwright = "==1.65.3"
 mcp-server-git = "==2026.8.18"
+pytest = "==9.2.0"
 
 [requires]
 python_version = "3.13"

@@ -137,6 +137,17 @@ def week_notes() -> list[tuple[str, str]]:
                 (REPO / "src/week15_harness/docs/notes.md").read_text(encoding="utf-8"),
             ),
         ),
+        (
+            "第 16 周 自动化评估(评估集与评分器 / 统计 / LLM 裁判校准 / Ragas / Agent 与安全评估 / 审核 Agent / 评估驱动迭代)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week16_evaluation/docs/notes.md").read_text(
+                    encoding="utf-8"
+                ),
+            ),
+        ),
     ]
 
 
@@ -344,6 +355,11 @@ THEORY_DOCS = [
     (
         "问: Agent Harness 要做哪些事? 恢复、预算、沙箱、护栏、纠错、容错各解决什么, 代价是什么?",
         "theory_agent_harness.md",
+        "09 可观测性、评估与 Harness(待补充)",
+    ),
+    (
+        "问: 怎么评估一个 AI 应用 / Agent? 尺子要先校准吗?",
+        "theory_evaluation.md",
         "09 可观测性、评估与 Harness(待补充)",
     ),
 ]

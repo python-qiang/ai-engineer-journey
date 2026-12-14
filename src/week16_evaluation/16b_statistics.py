@@ -31,7 +31,7 @@
 - Part E 交叉验证: 方舟 doubao-seed-2.1-turbo(另一个系列)在 dev 的 17 道 impact 题上跑 3 次, 看"全查或全不查"是不是 SCNet 独有
 - Part F 回看前几周: 7 个小样本结论的 Wilson 区间和 Fisher 检验
 - 运行: python 16b_statistics.py pilot | run | xval_pilot | xval [rep ...] | report
-- 结果(notes §2): full 5 次合计 52-55/61, 但 20 题时对时错, pass@1 87% / pass^5 67%; 单次的 95% 区间宽 18 个百分点;
+- 结果(notes §2): full 5 次合计 52-56/61, 但 18 题时对时错, pass@1 88% / pass^5 70%; 单次的 95% 区间宽 18 个百分点;
   full vs no_impact 配对差 -26(单次只显示 -15); 121 题只能分辨约 10 个百分点; doubao 同样"不查位置"; 前几周 7 个小样本结论只有 2 个显著
 
 提示:

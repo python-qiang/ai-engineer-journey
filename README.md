@@ -58,7 +58,7 @@ ai-engineer-journey/
 │   ├── week13_langgraph/          # LangGraph: react_graph.py(手写 ReAct 图), 00 search_docs 换 LLM 重排 / 状态图基础与模型选型(13a) / 分支、并行、节点策略与 Router 工作流(13b) / Checkpoint、审批与时间回溯(13c) / 记忆与上下文压缩策略(13d) / 子图与 Plan-and-Execute vs ReAct(13e, hard_tasks.py) / Multi-Agent A/B/C(13f) / 固定 fan-out vs 动态派生子 Agent、coder + reviewer 与产品架构结论(13g, coding_sandbox.py)
 │   ├── week14_observability/      # 可观测性: 手写 tracer(14a, framework/tracing.py) / OpenTelemetry + Phoenix(14b, framework/otel.py) / 用 trace 自动归因失败(14c) / 成本延迟指标、告警与缓存(14d, framework/caching.py) / 在线评估与回归用例(14e, trace_checks.py) / LangSmith 补做(14f)
 │   ├── week15_harness/            # Agent Harness: Runtime 骨架(15a, framework/harness.py: 状态机、事件日志、kill -9 恢复、取消、幂等键) / 预算与死循环检测(15b) / 隔离执行(15c, framework/sandbox.py: 进程级 vs Docker、攻击测试表) / 护栏(15d, framework/guards.py: 注入检测、密钥脱敏) / 自纠错(15e) / 容错与降级(15f, framework/resilience.py)
-│   ├── week16_evaluation/         # 自动化评估: 产品评估集(eval_set.py, data/product_eval.json 121 题) + 确定性评分器(graders.py) + 被测产品 v1(product.py)(16a) / 统计: 重复运行、bootstrap、配对比较、pass^k(16b, framework/eval_stats.py)
+│   ├── week16_evaluation/         # 自动化评估: 产品评估集(eval_set.py, data/product_eval.json 121 题) + 确定性评分器(graders.py) + 被测产品 v1(product.py)(16a) / 统计: 重复运行、bootstrap、配对比较、pass^k(16b, framework/eval_stats.py) / LLM 裁判校准(16c) / Ragas(16d) / 轨迹与注入安全评估(16e) / 审核 Agent 评估(16f) / eval.py 一键评估 + test_eval_gate.py 回归门槛 + GEPA(16g)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
@@ -129,3 +129,4 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 13: LangGraph 状态机编排 (13a 状态图基础, 13b 分支与并行, 13c Checkpoint 与人工介入, 13d 记忆与上下文, 13e Plan-and-Execute vs ReAct, 13f Multi-Agent A/B/C, 13g 动态多 Agent 与 coder + reviewer)
 - [x] Week 14: 可观测性 (14a 手写 tracer, 14b OpenTelemetry + Phoenix, 14c trace 定位问题, 14d 成本延迟与缓存, 14e 在线评估, 14f LangSmith)
 - [x] Week 15: Agent Harness (15a Runtime 骨架, 15b 预算与死循环, 15c 隔离执行, 15d 护栏, 15e 自纠错, 15f 容错与降级)
+- [x] Week 16: 自动化评估 (16a 产品评估集与评分器, 16b 统计, 16c LLM 裁判校准, 16d Ragas, 16e Agent 与安全评估, 16f 审核 Agent 评估, 16g 评估驱动迭代与 GEPA)
