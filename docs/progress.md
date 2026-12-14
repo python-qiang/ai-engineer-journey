@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 17（FastAPI 后端）进行中：复审完成（2026-12-14），下一个是 17a FastAPI 基础 + 分层**
+**Week 17（FastAPI 后端）进行中：17a 完成（2026-12-14），下一个是 17b 仓库导入与索引**
+
+- 17a（2026-12-14）：`week17_backend/service/`（core 领域 + 应用、api HTTP 适配、main 组装根）。契约 9/9（假模型）；`async def` 里直接调同步 Agent 时 /health 等 8 秒、`def` 路由 8 ms；默认线程池 40；SCNet 端到端 3/3，约 3.4 万 token。见 week17 notes §1
 
 - 复审（2026-12-14）：复审块和任务拆分（17a-17g）在大纲第 17 周。装了 `fastapi==0.168.0`、`uvicorn==0.56.0`；FastAPI 0.168 原生 SSE（`fastapi.sse`）和内置 OTel 埋点，不另装 sse-starlette / slowapi。接口机制全用 ScriptedModel，真实模型只用于 17b 正确性和端到端演示
 
