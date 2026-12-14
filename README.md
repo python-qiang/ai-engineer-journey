@@ -39,7 +39,7 @@ ai-engineer-journey/
 ├── tools/phoenix/                 # 本机 Phoenix trace 界面(单独的 pipenv 环境, 见其 README)
 ├── tools/provider_probe.py        # 多平台 OpenAI 兼容性探测(思考开关 / JSON / tool_choice / 流式 tool_calls 等)
 ├── src/
-│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、hybrid、rerank、query_rewrite、callgraph、vision、audio、text_metrics、rag、experiment、prompts、structured、tools、agent、lc、providers、skills、tracing、otel、caching、harness、sandbox、guards、resilience 等
+│   ├── framework/                 # 共享模块: 配置、chat、embeddings、parsing、chunking、vector_store、hybrid、rerank、query_rewrite、callgraph、vision、audio、text_metrics、rag、experiment、prompts、structured、tools、agent、lc、providers、skills、tracing、otel、caching、harness、sandbox、guards、resilience、eval_stats 等
 │   ├── prompts/                   # Prompt 模板库(Jinja2, <类别>/<名字>.v<版本>.j2)
 │   ├── week01_api_basics/         # HTTP调用、Token计算、SSE流式、Ollama、参数调优
 │   │   └── docs/                  # Week 1 学习笔记
@@ -58,7 +58,7 @@ ai-engineer-journey/
 │   ├── week13_langgraph/          # LangGraph: react_graph.py(手写 ReAct 图), 00 search_docs 换 LLM 重排 / 状态图基础与模型选型(13a) / 分支、并行、节点策略与 Router 工作流(13b) / Checkpoint、审批与时间回溯(13c) / 记忆与上下文压缩策略(13d) / 子图与 Plan-and-Execute vs ReAct(13e, hard_tasks.py) / Multi-Agent A/B/C(13f) / 固定 fan-out vs 动态派生子 Agent、coder + reviewer 与产品架构结论(13g, coding_sandbox.py)
 │   ├── week14_observability/      # 可观测性: 手写 tracer(14a, framework/tracing.py) / OpenTelemetry + Phoenix(14b, framework/otel.py) / 用 trace 自动归因失败(14c) / 成本延迟指标、告警与缓存(14d, framework/caching.py) / 在线评估与回归用例(14e, trace_checks.py) / LangSmith 补做(14f)
 │   ├── week15_harness/            # Agent Harness: Runtime 骨架(15a, framework/harness.py: 状态机、事件日志、kill -9 恢复、取消、幂等键) / 预算与死循环检测(15b) / 隔离执行(15c, framework/sandbox.py: 进程级 vs Docker、攻击测试表) / 护栏(15d, framework/guards.py: 注入检测、密钥脱敏) / 自纠错(15e) / 容错与降级(15f, framework/resilience.py)
-│   ├── week16_evaluation/         # 自动化评估: 产品评估集(eval_set.py, data/product_eval.json 121 题) + 确定性评分器(graders.py) + 被测产品 v1(product.py)(16a)
+│   ├── week16_evaluation/         # 自动化评估: 产品评估集(eval_set.py, data/product_eval.json 121 题) + 确定性评分器(graders.py) + 被测产品 v1(product.py)(16a) / 统计: 重复运行、bootstrap、配对比较、pass^k(16b, framework/eval_stats.py)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
