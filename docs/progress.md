@@ -5,7 +5,11 @@
 
 ## 当前位置
 
-**Week 16（自动化评估）全部完成（2026-12-14）：16a-16g；下一个是 Week 17 FastAPI 后端（开课前先复审大纲第 17 周）**
+**Week 17（FastAPI 后端）进行中：复审完成（2026-12-14），下一个是 17a FastAPI 基础 + 分层**
+
+- 复审（2026-12-14）：复审块和任务拆分（17a-17g）在大纲第 17 周。装了 `fastapi==0.168.0`、`uvicorn==0.56.0`；FastAPI 0.168 原生 SSE（`fastapi.sse`）和内置 OTel 埋点，不另装 sse-starlette / slowapi。接口机制全用 ScriptedModel，真实模型只用于 17b 正确性和端到端演示
+
+**Week 16（自动化评估）全部完成（2026-12-14）：16a-16g**
 
 - 16g（2026-12-14）：`eval.py`、`test_eval_gate.py`、product v2 / GEPA。SCNet 约 1100 次 Agent 运行（dev 消融 549、工具配置 198、test 540，另有 GEPA 第一次白跑的 100 次 + 试跑 22 次）；交叉验证 doubao-seed-2.1-turbo 的额度跑完 v1 就用完了（v2_prompt 全部 429），改用 deepseek-v4.1-flash 5 道题。上线版本定为 v2_prompt（CI 门槛按它）。本周总结 week16 notes §8；语雀已发布周笔记和理论文档《问: 怎么评估一个 AI 应用 / Agent?》
 - **额度（16g 之后，方舟有延迟）**：SCNet-Max 显示约 9737 万（显示值几天没变）；方舟 glm-5.3-flash 约 16.6 万、deepseek-v4-pro-ga 约 10.6 万、doubao-seed-2.0-mini 约 10.6 万、glm-5.4 约 9.6 万、deepseek-v4.1-flash-economy 约 8.1 万、glm-5.2 约 7.4 万、doubao-seed-2.1-pro 约 6 万、kimi 约 5.2 万；doubao-seed-2.1-turbo、doubao-seed-2.0-lite、deepseek-v4-flash 基本用完。`doubao-seed-evolving` 有 50 万但没开通（ModelNotOpen），要用的话需要用户在控制台开通

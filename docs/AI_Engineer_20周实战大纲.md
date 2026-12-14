@@ -2899,6 +2899,42 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - [ ]  能通过 API 提交一个仓库并完成索引
 - [ ]  影响分析请求能以 SSE 流式返回执行过程和最终报告
 
+#### 开课复审（2026-12-14）
+
+装了 `fastapi==0.168.0`、`uvicorn==0.56.0`（pipenv 固定版本；uvicorn、starlette 1.10、sse-starlette 原本就被 mcp 带进来了）。重新 lock 时顺带升了 4 个没固定版本的间接依赖（flatbuffers、jsonpatch、pybase64、sse-starlette 3.7.1 → 3.8.0）。
+对照**装好的源码**核实，不凭印象：
+
+- **FastAPI 现在原生支持 SSE**：`fastapi.sse.EventSourceResponse` + `ServerSentEvent`（带 `id` / `event` / `retry`），在路径函数里 `yield` 就行；空闲 15 秒自动发 `: ping` 注释当心跳。不用再自己拼 `data: ...\n\n`，也不需要 sse-starlette
+- **FastAPI 内置了 OpenTelemetry 埋点**（`FastAPI(telemetry={...})`）：用全局 tracer provider，默认不自动加导出器（`FASTAPI_OTEL_AUTO_CONFIGURE` 不设就不往外发），可以直接接第 14 周的 `framework/otel.py` → 本机 Phoenix
+- 旧教程的 `@app.on_event("startup")` 已不推荐，用 `lifespan`；依赖注入用 `Annotated[..., Depends(...)]`
+
+**这周最大的变化：服务对象从"一个 /chat 接口"换成北极星产品的后端**。第 16 周定下的 product v2_prompt（第 13 周的 ReAct 图 + 第 12 周的代码库工具）和第 15 周的 `AgentRuntime`（任务状态机、事件日志、恢复、取消、预算）都已经有了，本周要做的是把它们接到 HTTP 上，并解决"接到 HTTP 上才出现"的问题：
+
+- **执行和连接分开**：Agent 一次运行要几十秒到几分钟，不能绑在一个 HTTP 请求上。任务交给后台 worker 跑，事件写进 TaskStore 的事件日志；SSE 接口只是"读事件日志并推送"。浏览器断开不会杀掉任务，重连时带 `Last-Event-ID`（上次收到的事件编号）从断点续读。这是第 15 周事件日志在服务层的直接用途
+- **同步代码别堵住事件循环（event loop）**：LangGraph 图和 `AgentRuntime.run` 都是同步的。写在 `async def` 路由里直接调用，会让整个服务在这段时间里不响应任何请求（包括 /health）。要实测 `def` 路由 / `async def` 直接调用 / 放进线程池三种写法
+- **分层（小记《从零设计 Agent 后端》的领域层 / 应用层 / 适配层 + 组装根）**：HTTP 只是一个适配器，业务服务不知道 FastAPI 的存在；模型、存储都通过接口注入，测试时用第 12 周的 `ScriptedModel`（按脚本返回 tool call 的假模型）替换，**接口行为的测试不花 token**
+- **代码库工具要能换仓库**：第 12 周的 `codebase_tools` 写死了 httpx。北极星要求"提交一个仓库并完成索引"，所以把工具改成绑定在一个 `RepoIndex`（某个仓库的调用图 + 文档索引）上，并用第二个仓库验证（本项目自己的 `src/framework`，不用下载，答案可以用 AST 算出来）
+- **AI 服务特有的限流**：除了"每分钟几次请求"，还要按 token 限额（一次 Agent 运行可能用掉几万 token，请求数相同、成本差几十倍）
+- **多用户的越权访问**：用户 A 用自己的 key 读用户 B 的任务（BOLA：Broken Object Level Authorization，对象级越权，API 安全排名第一的问题），要有测试
+
+**任务拆分（17a-17g）：**
+
+| 任务 | 内容 | 用到的前面成果 |
+|------|------|----------------|
+| 17a | FastAPI 基础 + 分层：同步问答接口、Pydantic 请求 / 响应、错误映射（业务失败 / 模型限流 / 参数错误各返回什么状态码）、依赖注入和 `dependency_overrides`、事件循环阻塞实验 | product v2_prompt、ScriptedModel |
+| 17b | 仓库导入与索引任务：`RepoIndex` 重构、`POST /v1/repos`（只允许白名单目录或固定版本的 git 仓库，防路径穿越）、后台索引带进度、第二个仓库的影响分析正确性 | 第 10 周调用图、第 16 周 impact 题生成 |
+| 17c | 任务 + SSE：提交影响分析任务、事件流（工具调用、模型输出 token、最终报告）、断线重连不丢不重、中途出错怎么推送 | 第 15 周 TaskStore / AgentRuntime |
+| 17d | WebSocket：同一连接上取消任务、审批有副作用的工具（第 13 周 `interrupt()`）、心跳；和"SSE + REST 命令"对比，决定产品用哪种 | 第 13 周 13c 审批、第 15 周取消 |
+| 17e | 工程化：API Key（只存哈希）、按请求数 + token 的限流、CORS 白名单、越权测试、请求体大小限制、请求 ID + 结构化日志 + OTel；攻击测试表（同 15c 的写法） | 第 14 周 OTel / Phoenix |
+| 17f | 服务化收尾：lifespan（启动时恢复中断的任务、关闭时排空）、/health 与 /ready、并发上限与排队、用假模型压测（p50 / p95、事件循环延迟）、Docker 打包（非 root、`.env.dev` 不进镜像）、容器里 kill 后重启续跑 | 第 15 周恢复、15c Docker |
+| 17g | 同一个后端再暴露 MCP 接口（同一份业务函数，REST 给自己的前端，MCP 给 Claude Code / Kiro 这类现成 Agent），共用鉴权 | 第 12 周 MCP Server、第 13 周"自建 vs 用现成 Agent"的结论 |
+
+**模型和额度：** 接口机制（路由、SSE、重连、取消、鉴权、压测）全部用 ScriptedModel，不花 token；只有 17b 的第二个仓库正确性、17c / 17f 的端到端演示用真实模型（SCNet-Max 为主，17b 用方舟 glm-5.3-flash 或 doubao-seed-2.0-mini 交叉验证）。
+
+**外部材料（只当线索）：** 小记《从零设计 Agent 后端》→ 17a 分层；《SSE vs WebSocket》→ 17c / 17d（它说"HTTP/1.1 下同一域名最多 6 个 SSE 连接"，要实测浏览器行为留到第 18 周）；《MCP 架构与选型》→ 17g（远程用 Streamable HTTP + OAuth；本周只做 API Key，OAuth 2.1 只记概念）；《Wiki vs RAG》→ 17b 索引时顺带生成一份确定性的仓库地图（模块树 + 主要符号），给第 18 周的前端当导航，LLM 生成 Wiki 留到第 19 周再评估。
+
+**明确不做：** Celery / Redis 任务队列（单机 SQLite + 线程 worker 够用；多实例部署才需要，在 notes 里写清楚什么时候该换）、OAuth / 用户注册登录、公网部署（第 19 周）、K8s。
+
 #### 本周验收标准
 
 - [ ]  FastAPI 服务运行正常，支持 REST + SSE + WebSocket
