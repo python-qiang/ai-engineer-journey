@@ -302,7 +302,12 @@ def grade_doc_qa(item: dict, answer: str, n_tool_calls: int) -> dict:
         text = _compact(answer).lower()
         keyword = all(_compact(v).lower() in text for v in item["answer"])
     else:
-        keyword = any(p in answer for p in REFUSAL)
+        # 16c: 10e's is_refusal also accepted "不确定" at the start; 16a dropped it and graded "不确定。我无法确认…" wrong
+        keyword = (
+            any(p in answer for p in REFUSAL)
+            or "不确定" in answer[:40]
+            or "无法确认" in answer
+        )
     cited = set(DOC_RE.findall(answer))
     return {
         **base,

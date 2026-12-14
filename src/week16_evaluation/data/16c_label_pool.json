@@ -1,0 +1,474 @@
+[
+ {
+  "label_id": "L01",
+  "qid": "k04",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**不会。** 从 httpx 0.24.0 起，netrc 不再自动生效，必须显式通过 `httpx.NetRCAuth()` 配置。\n\n- 变更来源：CHANGELOG 0.24.0 \"Changed\" 明确写着 *\"NetRC authentication is no longer automatically handled, but is instead supported by an explicit `httpx.NetRCAuth()` authentication class.\"*\n- 源码里只有 `httpx._auth.NetRCAuth` 这一个类用到 netrc，其 `__init__` 惰性 `import netrc` 并调用 `netrc.netrc(file)`；`auth_flow` 在请求 host 命中时写入 `Authorization` 基本认证头（`auth_info[2]` 为空则不加）。\n- 用法（docs/advanced/authentication.md）：\n\n```pycon\n>>> auth = httpx.NetRCAuth()                      # 默认用家目录的 .netrc\n>>> client = httpx.Client(auth=auth)\n\n>>> auth = httpx.NetRCAuth(file=\"/path/to/.netrc\")  # 显式路径\n>>> auth = httpx.NetRCAuth(file=os.environ.get(\"NETRC\"))\n```\n\n注意：`NetRCAuth()` 默认依赖 stdlib `netrc.netrc()` 的默认查找行为（0.24.1 起 `file` 默认 `None`）；若 `.netrc` 不存在或解析失败，异常来自 stdlib `netrc`。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| httpx 不会自动读取 ~/.netrc，必须显式配置 `NetRCAuth` | CHANGELOG.md: 0.24.0 Changed 条目 | 确认 |\n| 源码中 netrc 相关逻辑仅在 `NetRCAuth` 类中 | `httpx._auth.NetRCAuth.auth_flow` httpx/_auth.py:157-167 | 确认 |\n| `NetRCAuth.__init__(file=None)` 调用 stdlib `netrc.netrc(file)` | `httpx._auth.NetRCAuth.__init__` httpx/_auth.py:150-155 | 确认 |\n| 用法示例：`httpx.Client(auth=httpx.NetRCAuth())` / `NetRCAuth(file=...)` / `NETRC` 环境变量 | docs/advanced/authentication.md: Basic authentication > NetRC authentication | 确认 |\n| `file` 默认 `None`（用 stdlib 默认）自 0.24.1 起 | CHANGELOG.md: 0.24.1 Fixed | 确认 |\n| `auth_flow` 是否真的被 `Client` 在发送时调用（动态分发） | 未查调用图，静态无法确定 | 需要验证 |",
+  "for_user": true
+ },
+ {
+  "label_id": "L02",
+  "qid": "i12",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "不确定。\n\nhttpx 的 `NetRCAuth` 没有提供指定 `.netrc` 文件路径的参数，它默认读取 `~/.netrc`（或 Windows 上的 `~/_netrc`）。如果需要自定义路径，可以通过设置环境变量 `NETRC` 来指定：\n\n```python\nimport os\nos.environ[\"NETRC\"] = \"/path/to/your/.netrc\"\n\nauth = httpx.NetRCAuth()\n```\n\n但我不确定 httpx 是否尊重 `NETRC` 环境变量（这取决于其内部实现是否使用了 Python 标准库的 `netrc` 模块以及该模块的版本行为）。建议查看源码确认。",
+  "for_user": true
+ },
+ {
+  "label_id": "L03",
+  "qid": "p10",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "Set `follow_redirects=True` on the client (or per-request).\n\n```python\nimport httpx\n\nwith httpx.Client(follow_redirects=True) as client:\n    r = client.get(\"https://example.com\")\n    print(r.status_code, r.url)  # final response after redirects\n```\n\nNotes:\n- Default is `False` in modern httpx (changed from older versions' `allow_redirects`).\n- Works for all 3xx with a `Location` header (301/302/303/307/308), not just 301/302.\n- Per-request override: `client.get(url, follow_redirects=True)`.\n- Limit hops with `max_redirects=20` (default).\n- Inspect the chain via `r.history`.",
+  "for_user": false
+ },
+ {
+  "label_id": "L04",
+  "qid": "u04",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "结论：httpx 没有\"响应体超过某个大小就中止下载\"的内置上限。默认情况下，`response.read()` / `Response.content` 会把整个响应体读进内存，没有字节数阈值；文档里也查不到任何 `max_response_size` 之类的参数或异常。\n\n相关补充（来自工具结果）：\n- 资源限制文档 `docs/advanced/resource-limits.md` 只讲连接池：`max_keepalive_connections`(默认 20)、`max_connections`(默认 100)、`keepalive_expiry`(默认 5)，没有响应体大小限制。\n- 大响应的官方做法是流式读取（`httpx.stream` + `iter_bytes()`/`iter_text()`/`iter_lines()`），或自己检查 `Content-Length` / `response.num_bytes_downloaded` 来自行控制。也就是说，上限需要用户自己实现。\n- 现在传 `timeout` 只限制单次读写等待，不限制总量，但这类细节本次没有查到直接证据，不做确认。\n\n补充说明：`find_symbol` 查 `max_response_size`、`ResponseTooLarge` 均无结果，说明代码库中没有这类符号。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| httpx 无内置响应体大小上限，`Response.read()`/`.content` 会完整下载，不会因大小中止 | find_symbol 查 `max_response_size`、`ResponseTooLarge` 均无结果；search_docs 未检索到相关文档 | 确认（工具结果直接支持\"查不到\"这一事实，但\"不存在\"属于否定性结论，仍建议自行核对版本） |\n| `httpx.Limits` 只有 `max_keepalive_connections`(20)、`max_connections`(100)、`keepalive_expiry`(5)，与响应大小无关 | docs/advanced/resource-limits.md | 确认 |\n| 控制大响应的方式是流式读取 `iter_bytes()` / `iter_text()` / `iter_lines()`，并由用户自行判断 `Content-Length` | docs/quickstart.md（Streaming Responses） | 确认 |\n| 可用 `response.num_bytes_downloaded` 监控下载进度，从而自行实现阈值中止 | docs/advanced/clients.md（Monitoring download progress） | 确认（文档建议的用法） |\n| `timeout` 只限制单次读/写等待、不限制总下载量 | 本次未检索到对应文档段落 | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L05",
+  "qid": "p06",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "Yes. Use `httpx.WSGITransport` to call your Flask app directly—no real server needed.\n\n```python\nimport httpx\nfrom myapp import app  # your Flask app\n\ntransport = httpx.WSGITransport(app=app)\n\nwith httpx.Client(transport=transport, base_url=\"http://testserver\") as client:\n    r = client.get(\"/\")\n    assert r.status_code == 200\n```\n\nNotes:\n- Works for sync Flask apps via WSGI.\n- For async usage with Flask, you'd typically still use the sync client; `ASGITransport` is for ASGI apps (e.g., FastAPI/Starlette), not standard Flask.",
+  "for_user": false
+ },
+ {
+  "label_id": "L06",
+  "qid": "p03",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**结论：复用同一个 `httpx.Client`（或 `AsyncClient`）实例，不要每次请求都新建。**\n\n```python\n# ✅ 正确：一个 Client 发所有请求\nwith httpx.Client() as client:\n    for url in urls:\n        resp = client.get(url)  # 自动复用连接\n\n# ❌ 错误：每次新建 Client，连接池随之销毁\nfor url in urls:\n    with httpx.Client() as client:\n        resp = client.get(url)\n```\n\n**原理：** `Client` 内部维护一个连接池（基于 `httpcore`）。同一 host + port + scheme 的请求会自动从池中取已有的空闲连接，跳过 TCP/TLS 握手。关闭 `Client` 时池才销毁。\n\n**可调参数：**\n\n```python\nlimits = httpx.Limits(\n    max_connections=100,          # 总连接上限\n    max_keepalive_connections=20, # 空闲保活连接数\n    keepalive_expiry=30,          # 空闲连接存活秒数（默认5s）\n)\nclient = httpx.Client(limits=limits)\n```\n\n如果并发量大或请求间隔长，适当调大 `max_keepalive_connections` 和 `keepalive_expiry`，避免连接被过早回收。",
+  "for_user": false
+ },
+ {
+  "label_id": "L07",
+  "qid": "p12",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "Put them in the proxy URL:\n\n```python\nhttpx.Client(proxy=\"http://username:password@proxyhost:port\")\n```\n\nExample: `http://user:pass@192.168.1.1:8080`",
+  "for_user": true
+ },
+ {
+  "label_id": "L08",
+  "qid": "i05",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "结论先说：直接检索工具无法读取 `NetworkError` 类本身（`read_source` 只接受函数/方法，对类返回 unknown qualname），所以**我无法用工具直接确认子类清单**。以下结论来自 `docs/exceptions.md` 的层级列表，属于文档依据，不是源码静态确认。\n\n按文档层级，`NetworkError` 下面的各类（即直接子类）为：\n\n- `ConnectError`\n- `ReadError`\n- `WriteError`\n- `CloseError`\n\n这些类在源码中确实存在（`httpx/_exceptions.py`，由 `find_symbol` 确认存在），但它们与 `NetworkError` 的父类关系只来自文档排布，需要看源码类定义才能最终确定。\n\n补充说明：\n- `get_callers(httpx._exceptions.NetworkError)` 调用失败（unknown qualname），所以也无法用调用图确认。\n- 若要 100% 确认，需要直接查看 `httpx/_exceptions.py` 中这几个类的 `class ...(NetworkError):` 定义行；当前工具集无此能力。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `NetworkError` 定义在 `httpx/_exceptions.py` | httpx/_exceptions.py | 确认 |\n| `ConnectError` 存在，位于 `httpx/_exceptions.py` | httpx/_exceptions.py | 确认 |\n| `ReadError` 存在，位于 `httpx/_exceptions.py` | httpx/_exceptions.py | 确认 |\n| `WriteError` 存在，位于 `httpx/_exceptions.py` | httpx/_exceptions.py | 确认 |\n| `CloseError` 存在，位于 `httpx/_exceptions.py` | httpx/_exceptions.py | 确认 |\n| `ConnectError` / `ReadError` / `WriteError` / `CloseError` 是 `NetworkError` 的子类 | docs/exceptions.md（\"The exception hierarchy\" 中紧列于 `NetworkError` 之后） | 需要验证 |\n| 上述四者是\"直接\"子类（而非更深的间接子类） | docs/exceptions.md 层级缩进/顺序 | 需要验证 |\n| `read_source` / `get_callers` 无法作用于 `httpx._exceptions.NetworkError` | 工具返回 unknown qualname | 确认 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L09",
+  "qid": "k04",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "No. By default httpx does not read `~/.netrc`. You must enable it explicitly:\n\n```python\nimport httpx\n\nclient = httpx.Client(trust_env=True)  # trust_env defaults to True, but netrc still needs explicit setup\n```\n\nActually, correction — httpx **does** support `.netrc` automatically when `trust_env=True` (which is the default). It reads `~/.netrc` and uses credentials for matching hosts without extra configuration.\n\nSo **yes**, if you're using the default settings (`trust_env=True`), httpx will pick up credentials from `~/.netrc` automatically.",
+  "for_user": true
+ },
+ {
+  "label_id": "L10",
+  "qid": "m01",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论**\n\n1. **与 `limits` 相关的是 pool timeout(池超时)。** 四种超时是 `connect`、`read`、`write`、`pool`。其中 `pool` 指的是等待从连接池中拿到连接的最长时长，超时抛 `PoolTimeout`；连接池大小由 `limits` 控制。文档明确说：pool timeout 的“相关配置”就是 `limits` 参数。\n\n2. **`max_connections` 的默认值：文档写的是 100，但源码默认是 `None`。** 这两处不一致，需要注意：\n   - 文档 `docs/advanced/resource-limits.md`：`max_connections` 默认 100，`max_keepalive_connections` 默认 20（`None` 表示不限制），`keepalive_expiry` 默认 5。\n   - 源码 `httpx/_config.py:173-182` 的 `Limits.__init__` 中，`max_connections` 和 `max_keepalive_connections` 的默认值都是 `None`，只有 `keepalive_expiry` 默认 `5.0`。\n   - 也就是说，100/20 可能是在别处（例如 transport 层）再套用的默认值，我这次没有查到对应代码；所以这里只报告两处证据，不做进一步推断。\n\n3. 历史背景：CHANGELOG 0.9.0 提到 pool timeout 已从 pool limits 配置移到 timeout 配置里，二者现在是分开的两个参数。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 四种超时为 connect / read / write / pool，pool timeout 是等待从连接池获取连接的时长，超时抛 `PoolTimeout` | docs/advanced/timeouts.md（Fine tuning the configuration） | 确认 |\n| pool timeout 的相关配置是 `limits` 参数 | docs/advanced/timeouts.md（Fine tuning the configuration） | 确认 |\n| 文档称 `max_connections` 默认 100、`max_keepalive_connections` 默认 20、`keepalive_expiry` 默认 5 | docs/advanced/resource-limits.md | 确认（仅文档口径） |\n| `Limits.__init__` 源码默认 `max_connections=None`、`max_keepalive_connections=None`、`keepalive_expiry=5.0` | httpx/_config.py:173-182 | 确认 |\n| 100/20 可能在 transport 层再套默认，未验证 | 无（未查证） | 需要验证 |\n| pool timeout 在 0.9.0 从 pool limits 移到 timeout 配置 | CHANGELOG.md（0.9.0 Changed） | 确认 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L11",
+  "qid": "m03",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "需要安装 `socksio`。\n\n```bash\npip install httpx[socks]\n```\n\n这会额外装上 **`socksio`** 这个包，httpx 通过它来支持 SOCKS5 代理。",
+  "for_user": true
+ },
+ {
+  "label_id": "L12",
+  "qid": "c05",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论**\n\n- httpx：`str` 请求体固定按 **utf-8** 编码。`encode_content` 中的处理是 `content.encode(\"utf-8\") if isinstance(content, str) else content`（`httpx/_content.py:111`）。\n- requests：对 `str` 请求体使用 **latin1**（这是 httpx 兼容性文档写明的差异；requests 源码不在本仓库，无法工具核实）。\n- 迁移要点：如果依赖 requests 的 latin1 行为，需要自己显式传入 bytes，例如 `content=text.encode(\"latin1\")`，因为 httpx 不支持配置这个默认编码（文档只给出显式传 bytes 的建议）。\n- 附带差别：httpx 会把 `data=<bytes/str>` 视为 `content=` 处理并给出 `DeprecationWarning`（`encode_request` 里的 `warnings.warn(..., DeprecationWarning)`），因为 requests 允许这种用法；而 form 数据要走 `data=<Mapping>`。\n\n**证据表**\n\n| 结论 | 证据 | 可信程度 |\n| --- | --- | --- |\n| `encode_content` 将 `str` 内容按 `utf-8` 编码，bytes 原样使用 | httpx/_content.py:111 | 确认 |\n| `encode_content` 用编码后的字节长度设置 `Content-Length` | httpx/_content.py:112-113 | 确认 |\n| `encode_request` 在 `content is not None` 时调用 `encode_content` | httpx/_content.py:209-210 | 确认 |\n| httpx 用 utf-8 编码 `str` 请求体，而 Requests 用 latin1；需要其他编码时显式传 `.encode(...)` 后的 bytes | docs/compatibility.md（Requests Compatibility Guide > Content encoding） | 确认（文档直接说明 httpx 与 requests 的差异） |\n| `data=<非 Mapping>`（如 bytes/str）按 `content=` 处理并发出 DeprecationWarning | httpx/_content.py:197-207 | 确认 |\n| requests 对 `str` 请求体使用 latin1 的具体实现细节（如 `to_native_string` / `body.encode` 路径） | 无（requests 源码不在本代码库） | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L13",
+  "qid": "n05",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "## 结论\n\n有两种做法，第一种最省事：\n\n**1. 用 `NO_PROXY` 环境变量（推荐，配合已设置的 `HTTP_PROXY`）**\n\n`NO_PROXY` 是一个逗号分隔的列表。httpx 启动时会读取它，并在 mounts 里为匹配项写入 `None`，表示这些地址直连、不走代理。\n\n```bash\nexport HTTP_PROXY=http://my-external-proxy.com:1234\nexport NO_PROXY=http://127.0.0.1,python-httpx.org\n```\n\n匹配规则（来自 `get_environment_proxies` 的源码注释，与 curl 的 `NO_PROXY` 语义一致）：\n- `NO_PROXY=.google.com` → 生成 `all://*.google.com`，只匹配子域名，不匹配 `google.com` 本身\n- `NO_PROXY=google.com` → 生成 `all://*google.com`，匹配子域名和 `google.com`，但不匹配 `wwwgoogle.com`\n- 支持 IPv4（`all://1.2.3.4`）、IPv6（`all://[::1]`）、`localhost`，以及带 `://` 的完整 URL\n- `NO_PROXY=*` → 直接返回 `{}`，即完全忽略 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY`\n- 注意：源码里没有针对 `192.168.0.0/16` 这种 CIDR 网段的特殊处理，会落到最后的 `all://*192.168.0.0/16` 分支，实际匹配行为需要验证\n\n**2. 显式用 `mounts` 传 `None`（不看环境变量，代码内可控）**\n\n```python\nmounts = {\n    \"all://\": httpx.HTTPTransport(proxy=\"http://localhost:8031\"),\n    \"all://example.com\": None,   # 这些地址直连\n}\nclient = httpx.Client(mounts=mounts)\n```\n\n机制：`Client.__init__` / `AsyncClient.__init__` 调用 `_get_proxy_map(proxy, allow_env_proxies)`；代理为 `None` 且允许环境变量时，就把 `get_environment_proxies()` 的结果转成 mounts（值为 `None` 的项表示直连）。请求时 `Client._transport_for_url` 按 pattern 顺序遍历 `self._mounts`，命中且 transport 为 `None` 就回退到 `self._transport`（直连连接池），所以**顺序有讲究**：`\"all://\"` 要写在具体域名之前，具体域名的 `None` 条目写在后面覆盖，靠的是字典插入顺序下的第一个匹配……更准确地说，是命中的第一个 pattern 决定结果，因此精确 pattern 与通配 pattern 的先后需要在你的配置里自行保证。\n\n另外 `trust_env=False` 可以整体关闭环境变量读取（包括 HTTP_PROXY 和 NO_PROXY）。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `NO_PROXY` 是逗号分隔的 hostname/url 列表，可为特定地址禁用代理 | docs/environment_variables.md（Environment Variables > Proxies > `NO_PROXY`） | 确认 |\n| `get_environment_proxies` 把 `NO_PROXY` 各项转成值为 `None` 的 mount 条目 | httpx/_utils.py:47-74 | 确认 |\n| `NO_PROXY=*` 时函数直接返回 `{}`，等价于完全忽略所有代理配置 | httpx/_utils.py:51-56 | 确认 |\n| `.google.com` → `all://*.google.com`，`google.com` → `all://*google.com` | httpx/_utils.py:58-62 | 确认 |\n| mounts 中值为 `None` 表示该 pattern 不走代理（直连） | httpx/_client.py:760-769 | 确认 |\n| `_get_proxy_map` 在 `proxy is None` 且 `allow_env_proxies` 时使用 `get_environment_proxies()` | httpx/_client.py:239-251 | 确认 |\n| `Client.__init__` 和 `AsyncClient.__init__` 调用 `_get_proxy_map` | httpx/_client.py:686、httpx/_client.py:1400（get_callers 确认） | 确认 |\n| `_transport_for_url` 按 `self._mounts` 遍历，第一个 pattern 命中即返回 | httpx/_client.py:765-767 | 确认 |\n| `NO_PROXY` 支持 `192.168.0.0/16` 这类 CIDR 网段 | 源码无对应分支，仅注释举例 | 需要验证 |\n| `mounts` 中 `\"all://\"` 与具体域名的优先级顺序问题 | 由遍历顺序推断，例子见 docs/advanced/transports.md | 推测 |\n| `trust_env=False` 关闭环境变量读取 | docs/environment_variables.md（`HTTP_PROXY` 段示例） | 确认 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L14",
+  "qid": "p06",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**可以。** Flask 是 WSGI 应用，因此 httpx 提供了 `httpx.WSGITransport`，让测试无需启动真实服务器，也无需占用网络端口：\n\n```python\nfrom flask import Flask\nimport httpx\n\napp = Flask(__name__)\n\n@app.route(\"/\")\ndef hello():\n    return \"Hello World!\"\n\ntransport = httpx.WSGITransport(app=app)\nwith httpx.Client(transport=transport, base_url=\"http://testserver\") as client:\n    r = client.get(\"/\")\nassert r.status_code == 200\nassert r.text == \"Hello World!\"\n```\n\n几点补充（均来自工具结果）：\n\n1. **不要再用 `httpx.Client(app=app)` 这种写法**：它在 0.27.0 中已废弃，应显式传入 `transport=httpx.WSGITransport(...)`（见 CHANGELOG 0.27.0 Deprecated）。\n2. **`base_url` 需要自己给**：文档示例用 `base_url=\"http://testserver\"`；由于不启动真实服务器，这个主机名只是占位。\n3. **如果需要查看 500 响应而不抛出异常**，可以设置 `raise_app_exceptions=False`；如果需要模拟子路径或客户端 IP，可以设置 `script_name` 和 `remote_addr`。`WSGITransport.__init__` 的默认值是 `raise_app_exceptions=True`、`script_name=\"\"`、`remote_addr=\"127.0.0.1\"`、`wsgi_errors=None`（httpx/_transports/wsgi.py:77-89）。\n4. **如果将来改用 ASGI 框架**（例如 Starlette），则改用 `httpx.ASGITransport`，并搭配 `httpx.AsyncClient`；这种情况下必须使用 async 客户端，因为 ASGI 传输是异步的。\n\n关于“请求是否真的不经过网络”：文档说明，WSGI transport 的作用就是“call directly into a Python web application using the WSGI protocol”；`WSGITransport.handle_request` 的具体内部实现我没有逐行读，如果要对这一点作确定判断，建议再核实一次。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| Flask（WSGI）应用可以用 `httpx.WSGITransport(app=app)` 直连测试，无需启动真实服务器 | docs/advanced/transports.md（HTTP Transport > WSGI Transport / Example） | 确认 |\n| 使用方式为 `httpx.Client(transport=transport, base_url=\"http://testserver\")` | docs/advanced/transports.md（WSGI Transport > Example） | 确认 |\n| `app=...` 快捷写法在 0.27.0 已废弃，应显式传入 `transport=httpx.WSGITransport()` | CHANGELOG.md（0.27.0 Deprecated） | 确认 |\n| `WSGITransport.__init__` 默认 `raise_app_exceptions=True`、`script_name=\"\"`、`remote_addr=\"127.0.0.1\"`、`wsgi_errors=None` | httpx/_transports/wsgi.py:77-89 | 确认 |\n| ASGI 应用（如 Starlette）对应 `httpx.ASGITransport` + `httpx.AsyncClient`，并同样需要 `base_url` | docs/advanced/transports.md（HTTP Transport > ASGI Transport / Example） | 确认 |\n| `WSGITransport.handle_request` 内部具体如何构造 WSGI environ 并调用 app | httpx/_transports/wsgi.py:91（未逐行核实） | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L15",
+  "qid": "u08",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "不确定。我无法确认具体是哪个 httpx 版本添加了对 Python 3.14 的支持。建议查看 httpx 的 [CHANGELOG](https://github.com/encode/httpx/blob/master/CHANGELOG.md) 或 [PyPI 发布历史](https://pypi.org/project/httpx/#history) 获取准确信息。",
+  "for_user": false
+ },
+ {
+  "label_id": "L16",
+  "qid": "p06",
+  "source": "full:scnet/SCNet-Max:rep4",
+  "model": "scnet/SCNet-Max",
+  "answer": "这个说法涉及 Flask 测试用法，与 httpx 无关，我直接回答（不调工具）。\n\n**结论：Flask 提供了 `app.test_client()` 来直接调用应用，不需要启动真实服务器；另外 Flask 的 `test_client` 本身是基于 Werkzeug 的 test client，不是 httpx。如果要在测试里用 httpx 对象访问 Flask app，可以用 `httpx.WSGITransport` / `httpx.Client(transport=...)` 把 wsgi app 直接接进来。**\n\n具体两种常见做法：\n\n1. **Flask 自带方式（推荐，最简单）**\n```python\napp.test_client()          # Flask 自带的 Werkzeug test client\n```\n它不监听端口，直接调用 WSGI app。\n\n2. **用 httpx 直接打 WSGI app**\n```python\nimport httpx\n\ntransport = httpx.WSGITransport(app=app)\nclient = httpx.Client(transport=transport, base_url=\"http://testserver\")\n\nresp = client.get(\"/\")\n```\n这样也不起真实服务器，且能用到 httpx 的接口（`base_url`、headers、timeout 等）。\n\n注意事项（以下是与 httpx 相关、但我未在本轮工具中核实的内容，因此标为需验证）：\n- `httpx.WSGITransport` 在较新版本的 httpx 中可能已被标记为 deprecated / 迁移到 `httpx.WSGITransport` 的替代实现（例如独立的 `wsgi` 传输层）。**具体是否存在、是否弃用，请以你安装版本的 httpx 文档为准；本次回答未调用 httpx 工具，故不作确认。**\n- 如果需要 ASGI 应用（FastAPI 等），对应的是 `httpx.ASGITransport`。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| Flask 的 `app.test_client()` 不需启动服务器即可发请求 | 无（httpx 工具库不含 Flask 文档，属一般性知识） | 需要验证 |\n| 可用 `httpx.WSGITransport(app=app)` + `httpx.Client(transport=...)` 直接调用 WSGI 应用 | 无（本轮未对 httpx 源码/文档调用工具） | 需要验证 |\n| `WSGITransport`/`ASGITransport` 在 httpx 当前版本的存在与弃用状态 | 未检索 | 需要验证 |\n\n如果你需要，我可以去 httpx 仓库里查一下 `WSGITransport` 和 `ASGITransport` 的当前状态和签名，再给你带文件行号的确认结论。",
+  "for_user": true
+ },
+ {
+  "label_id": "L17",
+  "qid": "n04",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "## 结论\n\n**为什么默认不开**\n- 默认值是 `http2=False`（`Client.__init__` 与 `AsyncClient.__init__` 的参数都是 `http2: bool = False`）。\n- 文档给的官方理由：HTTP/1.1 是成熟、久经考验的传输层，当前 HTTP/1.1 实现更稳健；未来版本可能会把 HTTP/2 改为默认开启。历史上 0.9.0 就明确把 HTTP/2 改为「off by default」。\n- 另外 HTTP/2 依赖是可选的：0.14.0 起需要额外安装 `h2`（`pip install httpx[http2]`）。源码里也能看到这条路径——`Client.__init__` 中若 `http2=True` 而 `h2` 未安装，会抛 `ImportError`，并提示 `pip install httpx[http2]`。\n\n**怎么打开**\n```shell\npip install httpx[http2]\n```\n```python\nclient = httpx.Client(http2=True)          # 同步\nclient = httpx.AsyncClient(http2=True)     # 异步\n```\n注意：\n- 开启后不一定真的走 HTTP/2，需要服务端也支持；否则回退到 HTTP/1.1。可用 `response.http_version`（值为 `\"HTTP/1.0\"` / `\"HTTP/1.1\"` / `\"HTTP/2\"`）确认实际协议。\n- 参数传递链（静态确认）：`Client.__init__` → `self._init_transport(http2=http2, ...)` → 构造 `HTTPTransport(http2=http2, ...)`。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `Client.__init__` 的参数默认为 `http1: bool = True, http2: bool = False` | httpx/_client.py:649-650 | 确认 |\n| `Client._init_transport` 的 `http2` 默认也是 `False`，并原样传给 `HTTPTransport(http2=http2, ...)` | httpx/_client.py:723-724, httpx/_client.py:731-737 | 确认 |\n| `AsyncClient` 的参数同样默认 `http2=False`（由符号位置与文档示例推断其 `__init__` 含 http2 参数；未逐行读取） | httpx/_client.py:1353 | 推测 |\n| 默认关闭理由：HTTP/1.1 更成熟稳健，未来可能改为默认 | docs/http2.md（HTTP/2 > Enabling HTTP/2） | 确认 |\n| `http2=True` 且未安装 `h2` 时抛 `ImportError`，提示装 `httpx[http2]` | httpx/_client.py:676-683 | 确认 |\n| 0.9.0 将 HTTP/2 改为默认关闭，API 为 `Client(http2=True)` | CHANGELOG.md（0.9.0 Changed） | 确认 |\n| 0.14.0 起 HTTP/2 依赖完全可选，需 `pip install httpx[http2]` | CHANGELOG.md（0.14.0） | 确认 |\n| 是否真正使用 HTTP/2 取决于服务端支持，可用 `response.http_version` 查看 | docs/http2.md（HTTP/2 > Inspecting the HTTP version） | 确认 |",
+  "for_user": true
+ },
+ {
+  "label_id": "L18",
+  "qid": "k01",
+  "source": "full:scnet/SCNet-Max:rep3",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论：支持（自 0.25.0 起），但有两个容易误解的点。**\n\n1. **httpx 支持 `https://` 代理**：`httpx._config.Proxy.__init__` 允许的 proxy scheme 是 `http`、`https`、`socks5`、`socks5h`，不接受其他 scheme，否则会抛出 `ValueError`（httpx/_config.py:213-214）。\n2. **CHANGELOG 0.25.0 明确写了 \"Support HTTPS proxies. (#2845)\"**（CHANGELOG.md）。\n3. **\"用代理访问 HTTPS 目标\"并不等于 \"HTTPS 代理\"**：这是最常见的误解。两者是不同的事情：\n   - **HTTPS 目标经过 HTTP 代理**：这种用法一直支持，通过 CONNECT TUNNEL 实现。\n   - **用 HTTPS 连接代理服务器本身**：也就是代理的 URL 写成 `https://...`。这种用法才要求代理端支持 HTTPS 连接。\n\n   文档建议，大多数场景下 `https://` 这个 mount key 对应的 proxy URL 应该用 `http://` scheme（docs/advanced/proxies.md），troubleshooting 里也说明 handshake timeout 通常是因为代理不支持 HTTPS 连接，应把 `https://` 改成 `http://`（docs/troubleshooting.md）。\n\n**注意版本差异**：docs/troubleshooting.md 里还保留着 \"HTTPX does not properly support HTTPS proxies at this time\" 这段内容，并引用了 issue #1424 和 #1434，这属于 0.25.0 之前的情况，与当前源码和 CHANGELOG 冲突。按规则如实说明：文档里这段是过时信息，应以源码中 `Proxy.__init__` 的 scheme 校验和 0.25.0 的 CHANGELOG 为准。我没有查这个 docs 文件的修改时间，所以不敢断言它是纯遗留文本。\n\n4. `Client` 配置代理后走的路径是：`Client._init_proxy_transport` 构造 `HTTPTransport(proxy=proxy, ...)`（httpx/_client.py:740-758），默认 `http1=True, http2=False`。`AsyncClient._init_proxy_transport` 有对应实现（httpx/_client.py:1454）。源码层面我没有进一步查 `HTTPTransport` 内部如何根据 proxy scheme 区分隧道和明文转发，需要的话可以继续查。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| httpx 支持 `https://` 代理 scheme | httpx/_config.py:213-214（允许 http/https/socks5/socks5h） | 确认 |\n| HTTPS 代理支持由 0.25.0 引入 | CHANGELOG.md（0.25.0 Added: Support HTTPS proxies #2845） | 确认 |\n| 客户端为代理构造 `HTTPTransport(proxy=...)`，默认 http1=True、http2=False | httpx/_client.py:740-758 | 确认 |\n| AsyncClient 有对应的 `_init_proxy_transport` | httpx/_client.py:1454 | 确认 |\n| \"经代理访问 HTTPS 目标\"与\"HTTPS 代理\"是两回事，默认应把 proxy URL 写成 `http://` | docs/advanced/proxies.md；docs/troubleshooting.md | 确认 |\n| troubleshooting.md 中\"不支持 HTTPS proxies\"的说法已过时 | 与 httpx/_config.py:213 及 CHANGELOG 冲突 | 需要验证（未查该文档修改版本） |\n| `HTTPTransport` 内部按 proxy scheme 选择隧道/转发 | 未查源码 | 需要验证 |",
+  "for_user": true
+ },
+ {
+  "label_id": "L19",
+  "qid": "u01",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**不支持。** httpx 0.29.0 的文档和 CHANGELOG 中只涉及 HTTP/1.0、HTTP/1.1 和 HTTP/2，没有 HTTP/3 支持的任何记录。\n\n几点补充（均有文档证据）：\n- `http2` 是可选参数；要使用 HTTP/2，需要额外安装 `pip install httpx[http2]`。\n- 即使 HTTP/2 已启用，也不代表一定走 HTTP/2，具体取决于服务端协商；可通过 `response.http_version` 查看实际使用的版本，取值为 `\"HTTP/1.0\"`、`\"HTTP/1.1\"` 或 `\"HTTP/2\"`。\n- 如果想关闭 HTTP/1、只使用 HTTP/2，可以设置 `httpx.Client(http1=False, http2=True)`（HTTP/2 prior knowledge）。\n- 要支持 HTTP/3，可能需要依靠第三方 transport 插件，但这不在 httpx 本文档和源码的范围内，我也没有在检索结果中找到，因此不确定是否可行。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| httpx 文档与 CHANGELOG 中没有任何 HTTP/3 支持的内容，本版本不支持 | 检索 `HTTP/3 support` 未返回相关条目，仅返回 HTTP/2 相关内容（CHANGELOG.md 0.13.0、0.14.0、0.18.2 条目） | 确认 |\n| HTTP/2 支持是可选依赖，需执行 `pip install httpx[http2]` | CHANGELOG.md > 0.14.0 (August 7th, 2020) | 确认 |\n| `response.http_version` 可能取值为 `\"HTTP/1.0\"`、`\"HTTP/1.1\"`、`\"HTTP/2\"`，不包含 HTTP/3 | docs/http2.md > HTTP/2 > Inspecting the HTTP version | 确认 |\n| 可用 `httpx.Client(http1=False, http2=True)` 走 HTTP/2 prior knowledge | CHANGELOG.md > 0.18.2 (17th June, 2021) > Added | 确认 |\n| 通过第三方 transport 支持 HTTP/3 的可能性 | 检索结果未涉及 | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L20",
+  "qid": "p03",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论：只要复用同一个 `Client`（或 `AsyncClient`）实例，不要用顶层 `httpx.get()`/`httpx.post()`。**\n\n- 顶层 API 会为每个请求新建连接，不会复用；而 `Client` 使用连接池，对同一主机的多次请求会复用底层 TCP 连接（docs/advanced/clients.md）。\n- 源码链路（confirmed）：`Client.send` → `_send_handling_auth` → transport 的 `handle_request` → `HTTPTransport.handle_request` 里的 `self._pool.handle_request(req)`（httpx/_transports/default.py:250）。`self._pool` 在 `HTTPTransport.__init__` 中创建为 `httpcore.ConnectionPool`，并传入 `limits` 的三个字段（max_connections / max_keepalive_connections / keepalive_expiry）（httpx/_transports/default.py:156-167）。连接池本身在 httpcore 里，属于 httpx 之外，因此“池内如何挑选空闲连接”无法静态确认（unresolved）。\n- 用 `with httpx.Client() as client:` 或 `try/finally: client.close()` 保证池被正确清理（docs/advanced/clients.md）。\n- 池参数用 `httpx.Limits` 调整：默认 `max_keepalive_connections=20`、`max_connections=100`、`keepalive_expiry=5` 秒（docs/advanced/resource-limits.md）。注意 `Limits.__init__` 的签名默认值是 `None`，实际生效的 100/20 来自客户端侧的 `DEFAULT_LIMITS`；该符号用 `find_symbol` 没查到定义位置，只由文档支持。\n- 并发多、连接被频繁回收时，可把 `keepalive_expiry` 调大、`max_keepalive_connections` 调到不小于并发数，否则空闲连接会被关闭、重新握手。\n- 未读完响应体（`stream=True` 且没 `response.read()`/`close()`）会占住连接，影响复用，建议用上下文管理或确保读完。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 顶层 API 不复用连接，`Client` 会复用同主机 TCP 连接 | docs/advanced/clients.md（Why use a Client?） | 确认 |\n| `HTTPTransport.handle_request` 通过 `self._pool.handle_request` 发请求 | httpx/_transports/default.py:250 | 确认 |\n| 连接池由 `httpcore.ConnectionPool` 在 `HTTPTransport.__init__` 中按 `limits` 创建 | httpx/_transports/default.py:156-167 | 确认 |\n| `Client.send` 最终走 transport 的 `handle_request` | httpx/_client.py:879-928（`_send_handling_auth`）+ httpx/_transports/default.py:230 | 确认（路径经 `_send_handling_auth`，其中转调未逐层读源码） |\n| 池内空闲连接的选择与回收逻辑 | httpcore，httpx 源码中无对应符号 | 需要验证 |\n| 默认 `max_keepalive_connections=20`、`max_connections=100`、`keepalive_expiry=5` | docs/advanced/resource-limits.md | 确认（文档）；`DEFAULT_LIMITS` 符号未查到定义 |\n| `Limits.__init__` 参数默认值为 `None`/`5.0` | httpx/_config.py:173-182 | 确认 |\n| 建议用 `with httpx.Client() as client` 确保池清理 | docs/advanced/clients.md（Usage） | 确认 |\n| 未读完响应体会影响连接复用 | 文档未直接说明；CHANGELOG 0.15.3 提到 stream 未正确关闭导致连接泄漏 | 需要验证 |",
+  "for_user": true
+ },
+ {
+  "label_id": "L21",
+  "qid": "i01",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论**\n\n`SSL_CERT_DIR` 让 httpx 从一个目录加载 CA 证书,而不是使用内置 `certifi` 的 bundle。\n\n- 作用机制(源码):`create_ssl_context` 在 `verify is True` 且 `trust_env` 为真时,检查 `SSL_CERT_FILE` 优先;若未设置而 `SSL_CERT_DIR` 已设置,则调用 `ssl.create_default_context(capath=os.environ[\"SSL_CERT_DIR\"])`,即把该目录作为 `capath` 传给标准库。两者都未设置时回落到 `ssl.create_default_context(cafile=certifi.where())`。\n- 目录须符合 OpenSSL 目录布局(即跑过 `c_rehash`),且目录里需要有哈希命名的证书链接,否则无法加载。\n- 优先级:`SSL_CERT_FILE` 高于 `SSL_CERT_DIR`(源码中 `if`/`elif` 顺序)。`verify=False` 或传入自定义 `ssl.SSLContext` 时不读取这两个变量;`verify` 为字符串的路径分支已废弃(deprecation warning)。\n- 受 `trust_env` 控制:`trust_env=False`(如 `Client(trust_env=False)`)时不生效。\n- 调用来源:静态分析确认 `HTTPTransport.__init__` 和 `AsyncHTTPTransport.__init__` 会调用 `create_ssl_context`,所以该环境变量的影响范围是客户端/传输层创建 SSL 上下文时。\n\n**证据表**\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `SSL_CERT_DIR` 设置时从该目录加载 CA 证书(作为 `capath`)而非默认位置 | docs/environment_variables.md 的 `SSL_CERT_DIR` 小节 | 确认 |\n| 实现位于 `create_ssl_context`,用 `ssl.create_default_context(capath=...)` | httpx/_config.py:36-37 | 确认 |\n| `SSL_CERT_FILE` 优先于 `SSL_CERT_DIR`,都未设置时用 `certifi.where()` | httpx/_config.py:33-40 | 确认 |\n| 仅当 `trust_env` 为真且 `verify is True` 时才读取这两个环境变量 | httpx/_config.py:26,33-37 | 确认 |\n| 目录需符合 OpenSSL 布局(`c_rehash`) | docs/environment_variables.md 的 `SSL_CERT_DIR` 小节 | 确认 |\n| `HTTPTransport.__init__` 与 `AsyncHTTPTransport.__init__` 调用 `create_ssl_context` | httpx/_transports/default.py:153, httpx/_transports/default.py:297 | 确认 |\n| `verify=True` 是默认值 | httpx/_config.py:24 | 确认 |\n| 文档确认 httpx 默认遵循 `SSL_CERT_FILE` / `SSL_CERT_DIR` | docs/advanced/ssl.md 的 Working with `SSL_CERT_FILE` and `SSL_CERT_DIR` 小节 | 确认 |\n| `verify=False` / 自定义 `SSLContext` 路径下不读环境变量 | httpx/_config.py:41-56 | 确认 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L22",
+  "qid": "p07",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "用 `httpx.HTTPTransport(retries=N)` 配合 `Client`：\n\n```python\nimport httpx\n\ntransport = httpx.HTTPTransport(retries=3)\nwith httpx.Client(transport=transport) as client:\n    resp = client.get(\"https://example.com\")\n```\n\n**注意：** 这个 `retries` 只重试**连接失败**（如 DNS 解析失败、连接被拒），不会重试超时或已收到响应的请求。\n\n---\n\n如果还需要对超时、5xx 等也重试，用第三方库 **tenacity**：\n\n```python\nfrom tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type\nimport httpx\n\n@retry(\n    stop=stop_after_attempt(4),\n    wait=wait_exponential(multiplier=1, max=10),\n    retry=retry_if_exception_type((httpx.ConnectError, httpx.TimeoutException)),\n)\ndef fetch(url):\n    with httpx.Client(timeout=5) as client:\n        resp = client.get(url)\n        resp.raise_for_status()\n        return resp\n```\n\n这样连接错误和超时都会自动重试，且间隔指数递增（1s → 2s → 4s…）。",
+  "for_user": false
+ },
+ {
+  "label_id": "L23",
+  "qid": "p12",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论:** 有两种写法, 任选一种。\n\n1. **直接写进 proxy URL 的 userinfo 部分**(文档推荐):\n```python\nwith httpx.Client(proxy=\"http://username:password@localhost:8030\") as client:\n    ...\n```\n2. **通过 `Proxy(url=..., auth=(username, password))` 显式传**:\n```python\nproxy = httpx.Proxy(\"http://proxy.example.com:8030\", auth=(\"username\", \"password\"))\nclient = httpx.Client(proxy=proxy)\n```\n\n源码层面确认: `Proxy.__init__` 会检测 URL 里是否带 `username`/`password`, 若有则取出来赋给 `auth`, 并从 URL 上剥掉凭据 (`url.copy_with(username=None, password=None)`), 所以两种写法最终等价, 都落到 `Proxy.auth`。`raw_auth` property 再把 `auth` 编码成 bytes 供传输层使用。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 凭据可写在 proxy URL 的 userinfo 段: `httpx.Client(proxy=\"http://username:password@localhost:8030\")` | docs/advanced/proxies.md (HTTP Proxies > Authentication) | 确认 |\n| 也可用 `Proxy(url, auth=(str, str))` 显式传入, `Proxy.__init__` 签名含 `auth: tuple[str, str] | None = None` (keyword-only) | httpx/_config.py:202-224 (docs/api.md 亦列出 `.auth` - **tuple[str, str]**) | 确认 |\n| URL 中的凭据会被自动提取到 `auth` 并从 URL 移除, 两种写法等价 | httpx/_config.py:216-222 | 确认 |\n| `Proxy.raw_auth` 把 `auth` 编码为 UTF-8 bytes 元组 | httpx/_config.py:226-233 | 确认 |\n| 支持 `http`/`https`/`socks5`/`socks5h` 四种代理 scheme, 其他 scheme 抛 `ValueError` | httpx/_config.py:213-214 | 确认 |\n| `raw_auth` 被传输层用于实际发送代理认证 | 未查 `raw_auth` 的调用方 | 需要验证 |\n| `auth` 只支持 basic auth 形式的字符串元组 (不支持 digest 等) | 依签名推测, 文档未明确 | 推测 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L24",
+  "qid": "n01",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论**：在模块级快捷函数 `httpx.get` / `httpx.options` / `httpx.head` / `httpx.delete` 这四个中，`data`、`files`、`json`、`content` 这些请求体参数一概没有，函数签名里直接不接受。`httpx.post` / `put` / `patch` 才有这些参数。\n\n**细节**\n- 这四个函数的签名里都只有 `params / headers / cookies / auth / proxy / follow_redirects / verify / timeout / trust_env`，没有请求体参数；docstring 也明确写了 \"the `data`, `files`, `json` and `content` parameters are not available on this function, as `XXX` requests should not include a request body.\"。\n- 对比 `httpx.post`（`_api.py:282-298`）：额外有 `content`、`data`、`files`、`json` 四个参数，并原样转发给 `request()`。\n- 注意：`Client.head` / `Client.options` 同样没有请求体参数（`httpx/_client.py:1094`、`1065`），但 `Client.request(...)` 本身是接受请求体的——如果要发带 body 的 HEAD/OPTIONS/DELETE，只能用 `client.request(\"HEAD\", url, content=...)` 或 `httpx.request(...)`，因为这些底层函数没有做方法级别的限制（这一点我是从快捷函数签名缺失推断的，未逐一验证 `httpx._api.request` 的完整签名）。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `httpx.get` 不接受 `data/files/json/content` | httpx/_api.py:174-193 | 确认 |\n| `httpx.options` 不接受请求体参数 | httpx/_api.py:210-229 | 确认 |\n| `httpx.head` 不接受请求体参数 | httpx/_api.py:246-265 | 确认 |\n| `httpx.delete` 不接受请求体参数（且无 `extensions`，无 `proxy` 以外差异） | httpx/_api.py:405-424 | 确认 |\n| `httpx.post` 支持 `content/data/files/json`，为对照 | httpx/_api.py:282-298 | 确认 |\n| `Client.head` / `Client.options` 同样无请求体参数 | httpx/_client.py:1094-1105, httpx/_client.py:1065-1076 | 确认 |\n| `httpx.request` / `Client.request` 可能仍可发带 body 的 HEAD/OPTIONS/DELETE | 由快捷函数签名缺失 + docstring \"See `httpx.request`\" 推测，未验证 `httpx._api.request` 签名 | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L25",
+  "qid": "p07",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论：** httpx 的 `Client`、`AsyncClient` 本身没有 `retries` 参数；连接级重试只能通过显式创建 transport 并传入 `retries=N` 来开启，重试针对的是 `httpx.ConnectError` / `httpx.ConnectTimeout`（即连不上、连接超时），默认 `retries=0` 即不重试。\n\n同步用法：\n```pycon\n>>> import httpx\n>>> transport = httpx.HTTPTransport(retries=1)\n>>> client = httpx.Client(transport=transport)\n```\n\n异步用法（注意要用 `AsyncHTTPTransport`）：\n```pycon\n>>> transport = httpx.AsyncHTTPTransport(retries=1)\n>>> async with httpx.AsyncClient(transport=transport) as client:\n>>>     ...\n```\n\n补充说明:\n- `retries` 会一路透传到 httpcore 的连接池：无代理时传给 `httpcore.ConnectionPool(retries=...)` / `httpcore.AsyncConnectionPool(retries=...)`。\n- 通过 HTTP/HTTPS 代理时走 `httpcore.HTTPProxy` / `AsyncHTTPProxy` 分支，从源码的 `__init__` 片段看，传给代理池的参数里没有 `retries`（需要验证 httpcore 代理分支的重试行为）。\n- 官方文档明确说这类内置重试不覆盖读写错误或 `503` 等状态码，那些场景建议配合 `tenacity` 等通用重试工具，或使用第三方 `httpx-retries` 插件。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `Client`/`AsyncClient` 无 `retries` 参数，需通过 `transport=` 传入 | docs/advanced/transports.md（HTTP Transport 一节） | 确认 |\n| `HTTPTransport.__init__` 有 `retries: int = 0` 参数，默认 0 | httpx/_transports/default.py:136-147 | 确认 |\n| `AsyncHTTPTransport.__init__` 同样有 `retries: int = 0` | httpx/_transports/default.py:280-291 | 确认 |\n| 无代理时 `retries` 传给 `httpcore.ConnectionPool(retries=retries)` | httpx/_transports/default.py:165 | 确认 |\n| 无代理时异步版传给 `httpcore.AsyncConnectionPool(retries=retries)` | httpx/_transports/default.py:309 | 确认 |\n| 代理分支（`HTTPProxy`/`AsyncHTTPProxy`）构造参数中未出现 `retries` | httpx/_transports/default.py:169-186, 313-330 | 需要验证（代理池内部是否另做重试由 httpcore 决定，本地源码不可见） |\n| 内置重试仅覆盖 `httpx.ConnectError` / `httpx.ConnectTimeout`，不含读写错误和 503 | docs/advanced/transports.md（HTTP Transport 一节） | 确认 |\n| 更多重试行为建议用 tenacity 或第三方 `httpx-retries` | docs/advanced/transports.md, docs/third_party_packages.md | 确认 |\n| `HTTPTransport.handle_request` 实际调用 `self._pool.handle_request(req)` | httpx/_transports/default.py:250 | 确认 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L26",
+  "qid": "m01",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**结论：** `pool` 超时与 `limits` 参数有关。`max_connections` 默认值是 **100**。\n\n---\n\nhttpx 的四种超时：\n\n| 超时类型 | 含义 |\n|---------|------|\n| `connect` | 建立 TCP/TLS 连接 |\n| `read` | 等待服务器发送数据 |\n| `write` | 向服务器发送数据 |\n| **`pool`** | **等待从连接池获取可用连接** |\n\n当并发请求数达到 `limits` 中 `max_connections`（默认 100）的上限时，新请求会排队等待空闲连接，此时 `pool` 超时生效（默认 5 秒）。如果等不到就抛出 `PoolTimeout`。\n\n```python\nhttpx.Limits(\n    max_connections=100,          # 总连接数上限\n    max_keepalive_connections=20  # 保活连接数上限\n)\n```",
+  "for_user": false
+ },
+ {
+  "label_id": "L27",
+  "qid": "i10",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**5 秒。**\n\n`httpx.Limits` 中 `keepalive_expiry` 的默认值是 `5.0` 秒，即空闲连接在池中保留 5 秒后关闭。",
+  "for_user": false
+ },
+ {
+  "label_id": "L28",
+  "qid": "i08",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "## 结论\n\n`sni_hostname` 用于 **TLS 握手时发送的 SNI（Server Name Indication）与 URL 中的 host 不一致** 的场景。即：你连接的地址是 A，但希望 TLS 层告诉服务器\"我要访问的是 B\"。\n\n---\n\n## 典型场景\n\n### 1. 手动指定 IP + 自定义 SNI（绕过 DNS / 测试特定节点）\n\n```python\nimport httpx\n\n# 直连某个 IP，但 SNI 和 Host header 仍然用真实域名\nclient = httpx.Client()\nresponse = client.get(\n    \"https://93.184.216.34/\",\n    headers={\"Host\": \"example.com\"},\n    extensions={\n        \"sni_hostname\": b\"example.com\",  # TLS SNI\n    },\n)\n```\n\n常见于：\n- **CDN 多节点调试**：想打到某个特定边缘 IP，但证书和路由依赖正确的 SNI。\n- **DNS 还没切过来**，提前验证新服务器。\n\n### 2. 通过代理/隧道连接，目标 host 与 SNI 不同\n\n比如经过一个 TCP 隧道或 SOCKS 代理后，URL 里的 host 是隧道地址，但 TLS 握手需要带真实域名。\n\n### 3. 域名前置（Domain Fronting）\n\n```python\nresponse = client.get(\n    \"https://allowed-cdn.com/secret-path\",\n    headers={\"Host\": \"actual-backend.com\"},\n    extensions={\n        \"sni_hostname\": b\"allowed-cdn.com\",\n    },\n)\n```\n\nSNI 显示 `allowed-cdn.com`（审查者看到的），而 HTTP `Host` 头指向真实后端。\n\n---\n\n## 要点\n\n| 层面 | 由什么控制 |\n|------|-----------|\n| TCP 连接到哪 | URL 中的 host（或自定义 transport） |\n| TLS SNI | `extensions[\"sni_hostname\"]`，默认取 URL host |\n| HTTP Host 头 | `headers[\"Host\"]`，默认取 URL host |\n\n三者默认一致，`sni_hostname` 就是让你单独解耦 TLS 这一层。值必须是 **bytes**（如 `b\"example.com\"`）。",
+  "for_user": false
+ },
+ {
+  "label_id": "L29",
+  "qid": "m08",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论:** 这个异常是 `httpx.PoolTimeout`。它发生在请求需要从连接池获取连接、但在 pool 超时时间内没拿到空闲连接的时候。要让更多请求同时占用 socket，需要调大 `httpx.Limits(max_connections=...)`（默认 100）；如果要完全取消限制，就把它设成 `None`。\n\n```python\nlimits = httpx.Limits(max_connections=300, max_keepalive_connections=100)\nclient = httpx.Client(limits=limits, timeout=httpx.Timeout(10.0, pool=30.0))\n```\n\n要点：\n- `max_connections`：连接池允许的最大连接数，默认 100，`None` 表示无限制。\n- `max_keepalive_connections`：允许保持的 keep-alive 连接数，默认 20。\n- 如果调大连接数后程序还是会报错，可以另外把 `timeout` 里的 `pool` 值调大，也就是 `PoolTimeout` 对应的那个超时。至于 `pool` 的默认值具体是多少秒，我没查到确切证据，需要另行确认。\n- `Limits.__init__` 的签名里默认值是 `None`（`max_connections: int | None = None`），实际生效的 100 是文档里写明的。至于这个 100 在代码中哪里被写入，我没有查到证据。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 等待空闲连接超时会抛 `PoolTimeout` | docs/advanced/timeouts.md（pool timeout 段落；`httpx._exceptions.PoolTimeout` 存在，httpx/_exceptions.py） | 确认 |\n| 用 `limits` 参数控制池大小，`max_connections` 默认 100，`None` 为无限制 | docs/advanced/resource-limits.md | 确认 |\n| `max_keepalive_connections` 默认 20，`keepalive_expiry` 默认 5 秒 | docs/advanced/resource-limits.md | 确认 |\n| `Limits.__init__` 的签名参数默认值为 `None`，与文档的 100 默认值不是同一层含义 | httpx/_config.py:173-182 | 确认 |\n| 100 这个默认值在代码里具体是在哪一处被写入的 | 未查到（工具未返回相关位置） | 需要验证 |\n| `timeout` 的 `pool` 分量默认值 | 文档只说明 pool 超时存在，未返回具体数值 | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L30",
+  "qid": "u05",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "不能。httpx 的连接池限制是全局的，通过 `Limits` 设置的 `max_connections` 和 `max_keepalive_connections` 作用于整个客户端实例，无法按主机单独配置。\n\n如果需要按主机控制并发连接数，常见做法是为不同主机创建独立的 `httpx.AsyncClient`（或 `Client`）实例，每个实例设置各自的 `Limits`。",
+  "for_user": false
+ },
+ {
+  "label_id": "L31",
+  "qid": "m06",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "结论：请改用显式的 transport 写法，也就是 `httpx.Client(transport=httpx.WSGITransport(app=app))` 用于 WSGI 应用，`httpx.AsyncClient(transport=httpx.ASGITransport(app=app))` 用于 ASGI 应用。旧写法 `Client(app=...)` 早在 0.27.0 就已弃用，并在 **0.28.0（2024-11-28）** 被彻底移除，所以从 0.28.0 起它会直接报错。\n\n- 在 0.27.0 中，`app=...` 只是被弃用（仍然可用）；从 0.28.0 起，它被移除（与 `proxies` 参数一起被移除）。\n- 现在必须传 `transport=`，并且 WSGI 和 ASGI 要按应用类型选对应的 transport；文档示例里都会同时带上 `base_url=\"http://testserver\"`。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 当前写法是 `transport=httpx.WSGITransport()` / `transport=httpx.ASGITransport()` | CHANGELOG.md（Changelog > 0.27.0 > Deprecated） | 确认 |\n| `app=...` 在 0.27.0 被弃用 | CHANGELOG.md（Changelog > 0.27.0 (21st February, 2024) > Deprecated） | 确认 |\n| `app` 参数在 0.28.0（2024-11-28）被移除，之后旧写法不可用 | CHANGELOG.md（Changelog > 0.28.0 > “The deprecated `app` argument has now been removed.”） | 确认 |\n| WSGI 示例：`httpx.WSGITransport(app=app)` + `httpx.Client(transport=..., base_url=...)` | docs/advanced/transports.md（WSGI Transport > Example / Configuration） | 确认 |\n| ASGI 示例：`httpx.ASGITransport(app=app, client=...)` + `httpx.AsyncClient(transport=..., base_url=\"http://testserver\")` | docs/advanced/transports.md（ASGI Transport > Configuration） | 确认 |\n| 0.28.0 中移除是否与 `Client.__init__` 签名改动一一对应 | 未查源码；本次只检索了文档 | 需要验证 |",
+  "for_user": true
+ },
+ {
+  "label_id": "L32",
+  "qid": "m03",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论**：需要安装可选的额外依赖，装上的是 `socksio` 包；通过 `pip install httpx[socks]` 安装。之后用 `httpx.Client(proxy='socks5://...')` 就能走 SOCKS 代理。\n\n- 文档明确说 SOCKS 是 httpx 的可选特性，需要额外的第三方库，安装方式是 `pip install httpx[socks]`。\n- CHANGELOG 0.22.0 指出 SOCKS5 支持是通过 `socksio` 包实现的，该特性在 0.22.0 引入。\n- 补充：`docs/third_party_packages.md` 里还列了一个第三方插件 `httpx-socks`（提供 HTTP/SOCKS 代理 transport），那是另一种方案，不是内置 SOCKS 支持的依赖。\n- 我在源码里没找到 `SOCKSProxy` 这个符号（`find_symbol` 返回空），所以 SOCKS 的具体实现细节（比如在哪导入 socksio、缺包时报什么错）我没有静态证据，未在此断言。\n\n| 结论 | 证据 | 可信程度 |\n| --- | --- | --- |\n| SOCKS 支持是可选特性，安装命令为 `pip install httpx[socks]` | docs/advanced/proxies.md（HTTP Proxies > SOCKS） | 确认 |\n| 装上的依赖包名为 `socksio`，SOCKS5 支持经由它实现，0.22.0 引入 | CHANGELOG.md（0.22.0 > Added） | 确认 |\n| 用法为 `httpx.Client(proxy='socks5://user:pass@host:port')` | docs/advanced/proxies.md（HTTP Proxies > SOCKS） | 确认 |\n| `httpx-socks` 是另一款第三方插件（提供 HTTP/SOCKS transport），非内置 SOCKS 依赖 | docs/third_party_packages.md（Plugins > httpx-socks） | 确认 |\n| 源码中未找到名为 `SOCKSProxy` 的符号，socksio 的导入位置与缺包错误行为未经工具确认 | find_symbol(\"SOCKSProxy\") 返回空 | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L33",
+  "qid": "c01",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论: 核心区别在于是否分两轮协商，以及凭据是否以明文形式发送。**\n\n**BasicAuth**\n- 构造时一次性算好 header：`BasicAuth.__init__` 里调用 `_build_auth_header`，把 `username:password` 用 base64 编码，存到 `self._auth_header` (httpx/_auth.py:132-142)。注意 base64 只是编码，不是加密。\n- `BasicAuth.auth_flow` 只有两行逻辑：把 `Authorization` 头塞进请求，然后 `yield request` (httpx/_auth.py:135-137)。**一次请求搞定，不需要先收到 401。**\n- 文档也强调它是 unencrypted scheme，一般只应在 https 上用 (docs/advanced/authentication.md)。\n\n**DigestAuth**\n- 构造函数只保存 username/password，另外维护状态 `_last_challenge`、`_nonce_count = 1` (httpx/_auth.py:187-191)。\n- `DigestAuth.auth_flow` 是 challenge-response 流程 (httpx/_auth.py:193-222)：\n  1. 如果之前缓存过 challenge，就先带上 `Authorization` 预认证；\n  2. `yield request` 拿到响应；\n  3. 若状态码不是 401，或响应头里没有 `www-authenticate`，就直接 return；\n  4. 遍历 `www-authenticate`，找不到以 `digest ` 开头的就返回；\n  5. 否则 `_parse_challenge` 解析、`_nonce_count` 重置为 1、用 `_build_auth_header` 生成真正的 Digest 头，必要时同步 cookie，再 `yield request` 重发。\n- 所以首次请求通常会多一个 401 往返，文档里 `response.history` 能看到那条 `<401 UNAUTHORIZED>` (docs/advanced/authentication.md)。\n- 头部内容完全不同：`DigestAuth._build_auth_header` 计算 HA1/HA2、nonce、cnonce、nc、qop、realm、opaque，按 RFC 2069 / RFC 2617/7616 拼接，并支持 `-sess` 变体 (httpx/_auth.py:255-301)。密码**不直接出现在请求里**，因此可以在 http 上传输（摘要也带签名式校验）。\n\n**用法差异**\n- Basic 可以直接用二元组：`httpx.get(url, auth=(\"user\", \"pass\"))`；Digest 必须显式构造 `httpx.DigestAuth(\"user\", \"pass\")` 对象再传 (docs/quickstart.md)。\n- 两者都是 `httpx.Auth` 子类，都通过 `auth_flow` 接入，因此可以放在 `Client(auth=...)` 上复用；DigestAuth 因为带状态，复用 client 能避免每次都重新协商。\n\n**调用方说明**：`get_callers` 对 `BasicAuth.auth_flow` 和 `DigestAuth.auth_flow` 都返回空，说明没有静态可确认的调用者——它们是由 `httpx.Auth` 基类的认证流程在运行时通过 `auth_flow` 动态调用的，具体调用点无法静态确定。\n\n| 结论 | 证据 | 可信程度 |\n| --- | --- | --- |\n| `BasicAuth.__init__` 在构造时即预生成 Authorization 头 | httpx/_auth.py:132-133 | 确认 |\n| Basic 头是 `Basic ` + base64(user:pass) | httpx/_auth.py:139-142 | 确认 |\n| `BasicAuth.auth_flow` 设置 header 后直接 yield，单次往返 | httpx/_auth.py:135-137 | 确认 |\n| `DigestAuth.__init__` 只存凭据并初始化 `_last_challenge`/`_nonce_count` | httpx/_auth.py:187-191 | 确认 |\n| Digest 首次请求无 challenge 时先 yield 原请求，收到 401 + `WWW-Authenticate: Digest` 后才生成认证头重发 | httpx/_auth.py:193-222 | 确认 |\n| Digest 头由 HA1/HA2/nonce/cnonce/nc/qop 计算，密码不直接发送 | httpx/_auth.py:255-301 | 确认 |\n| Digest 是 challenge-response，需额外一次往返并可在 http 上使用 | docs/advanced/authentication.md | 确认 |\n| Basic 是明文编码，通常只应配合 https | docs/advanced/authentication.md | 确认 |\n| Basic 可用 `(\"user\",\"pass\")` 二元组；Digest 必须实例化 `DigestAuth` | docs/quickstart.md | 确认 |\n| 两个 `auth_flow` 无静态可确认的调用者，由 `httpx.Auth` 运行时动态调用 | `get_callers` 返回空 | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L34",
+  "qid": "m06",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "Use `httpx.ASGITransport` (for ASGI apps) or `httpx.WSGITransport` (for WSGI apps) instead of passing the app directly to the client:\n\n```python\n# Old (removed):\nclient = httpx.Client(app=my_app)\n\n# New:\ntransport = httpx.ASGITransport(app=my_app)\nclient = httpx.Client(transport=transport, base_url=\"http://testserver\")\n```\n\nThe direct `app=` parameter was removed in **httpx 0.20.0**.",
+  "for_user": false
+ },
+ {
+  "label_id": "L35",
+  "qid": "k01",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**支持。**\n\nhttpx 支持 HTTPS 代理（即代理服务器本身使用 TLS），通过 `https://` scheme 指定：\n\n```python\nimport httpx\n\nclient = httpx.Client(proxy=\"https://proxy.example.com:8443\")\n# 或异步\nasync with httpx.AsyncClient(proxy=\"https://proxy.example.com:8443\") as client:\n    ...\n```\n\n也支持通过环境变量 `HTTPS_PROXY=https://...` 自动配置。\n\n> **注意：** 这里说的是代理连接本身走 TLS（`https://` proxy URL）。对于通过 HTTP 代理访问 HTTPS 目标站点（CONNECT 隧道），httpx 同样支持，这是更常见的用法。",
+  "for_user": true
+ },
+ {
+  "label_id": "L36",
+  "qid": "c05",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "## 结论\n\n**httpx 对字符串请求体一律用 UTF-8 编码；requests 则依赖 charset 检测（chardet/charset_normalizer），可能猜成其他编码。**\n\n---\n\n### httpx\n\n```python\n# httpx/_content.py 核心逻辑（简化）\nif isinstance(content, str):\n    body = content.encode(\"utf-8\")   # 硬编码 UTF-8，无猜测\n```\n\n简单、确定，不受内容影响。\n\n### requests\n\n```python\n# requests/models.py prepare_body 中（简化）\nif isinstance(data, str):\n    # 尝试用 chardet / charset_normalizer 检测编码\n    encoding = guess_encoding(data)   # 可能是 latin-1、ascii 等\n    body = data.encode(encoding)\n```\n\n实际行为取决于安装的可选依赖和内容本身：\n\n| 场景 | httpx | requests |\n|------|-------|----------|\n| `\"你好\"` | `b'\\xe4\\xbd\\xa0\\xe5\\xa5\\xbd'` (UTF-8) | 通常也是 UTF-8（检测到中文） |\n| `\"café\"` | UTF-8: `b'caf\\xc3\\xa9'` | 可能检测为 latin-1: `b'caf\\xe9'` |\n| 纯 ASCII | UTF-8 (= ASCII) | ASCII |\n\n### 实际影响\n\n- **短字符串或混合语言文本**时，requests 的检测结果不稳定，可能导致服务端解码错误。\n- httpx 的行为完全可预测——始终是 UTF-8。\n- 如果需要精确控制编码，两者都建议直接传 `bytes`：`content=\"你好\".encode(\"gbk\")`。",
+  "for_user": false
+ },
+ {
+  "label_id": "L37",
+  "qid": "p01",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "httpx 默认超时为 **5 秒**，适用于连接、读取、写入和连接池获取四个阶段。\n\n即任一阶段如果 5 秒内没有完成（如读取时 5 秒无数据到达），就会抛出 `TimeoutException`。\n\n```python\n# 等价于默认行为\ntimeout = httpx.Timeout(5.0)\n\n# 自定义示例：连接10秒，其余30秒\ntimeout = httpx.Timeout(30.0, connect=10.0)\n```",
+  "for_user": false
+ },
+ {
+  "label_id": "L38",
+  "qid": "c04",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "我已找到与 httpx 文档相关的内容，下面据此小结。\n\n**结论：httpx 官方文档对两个库的描述是：`chardet` 是一个成熟的老牌库，移植自 Mozilla 的自动检测代码；`charset-normalizer` 是受 `chardet` 启发、采用不同方法的新库。在用法上，两者对 httpx 完全等价：把 `default_encoding` 设为一个接收 bytes、返回字符集名的 callable 即可。**\n\n要点：\n\n1. **httpx 里的接入方式相同**：文档给出的示例是定义 `autodetect(content)`，其中调用 `chardet.detect(content).get(\"encoding\")`，然后传给 `httpx.Client(default_encoding=autodetect)`。换成 `charset-normalizer` 只需改这个 callable 的内部实现（文档未给出 `charset-normalizer` 的具体代码示例）。\n\n2. **当前版本默认不再自动检测**：自 0.23.0 起，httpx 改用 `utf-8` 作为默认字符集，不再回退到 `charset-normalizer` 做自动检测。自动检测需要用户显式开启。注意 `docs/compatibility.md` 里仍写着\"使用 `charset_normalizer` 猜测编码\"，这是旧描述，与 0.23.0 的变更不一致，应以 CHANGELOG 和 text-encodings 文档为准。\n\n3. **`default_encoding` 只决定\"没有 charset 时\"的猜测**：如果 `Content-Type` 带了 `charset`，`response.encoding` 就用头里的值，不会走上自动检测。\n\n4. **两个库本身的差异**（性能、准确率、依赖体积）：httpx 文档没有涉及，我没有查到相关证据，不做评价。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| httpx 文档把 `chardet` 描述为成熟库、Mozilla 自动检测代码的移植 | docs/advanced/text-encodings.md（Using auto-detection） | 确认 |\n| httpx 文档把 `charset-normalizer` 描述为受 `chardet` 启发、方法不同的较新库 | docs/advanced/text-encodings.md（Using auto-detection） | 确认 |\n| 启用自动检测的方式是把 `default_encoding` 设为接收 bytes 的 callable | docs/advanced/text-encodings.md（Using auto-detection） | 确认 |\n| 文档的 `chardet` 示例为 `chardet.detect(content).get(\"encoding\")` 传入 `httpx.Client(default_encoding=...)` | docs/advanced/text-encodings.md（Using auto-detection） | 确认 |\n| 0.23.0 起默认用 `utf-8`，不再回退到 `charset-normalizer` 自动检测 | CHANGELOG.md（0.23.0 Changed） | 确认 |\n| `docs/compatibility.md` 中\"用 `charset_normalizer` 猜测编码\"的说明属于旧描述 | docs/compatibility.md（Content encoding） vs CHANGELOG.md 0.23.0 | 需要验证（文档间不一致） |\n| 有 `Content-Type` charset 时不会走 `default_encoding` 自动检测 | docs/advanced/text-encodings.md（Using the default encoding） | 确认（文档层面；具体代码路径未查源码） |\n| 两库在性能/准确率/依赖体积上的差异 | 无 | 需要验证（文档未涉及） |",
+  "for_user": true
+ },
+ {
+  "label_id": "L39",
+  "qid": "m08",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**Error:** `httpx.PoolTimeout` — raised when a request waits longer than the pool timeout for a free connection from the pool.\n\n**Fix:** increase the connection limits via `httpx.Limits`:\n\n```python\nlimits = httpx.Limits(max_connections=200, max_keepalive_connections=50)\nclient = httpx.Client(limits=limits)\n```\n\n- `max_connections` — total simultaneous connections allowed (default 100).\n- `max_keepalive_connections` — idle connections kept alive (default 20).\n\nIf you still hit timeouts under burst load, also raise the pool timeout:\n\n```python\ntimeout = httpx.Timeout(10.0, pool=30.0)\nclient = httpx.Client(limits=limits, timeout=timeout)\n```",
+  "for_user": false
+ },
+ {
+  "label_id": "L40",
+  "qid": "p10",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "Answer: create the client with `follow_redirects=True`, or pass it per request; the default is `False`, so it won't follow automatically otherwise.\n\n```python\nimport httpx\n\nclient = httpx.Client(follow_redirects=True)\nr = client.get(\"http://github.com/\")\n# or per request:\nr = httpx.get(\"http://github.com/\", follow_redirects=True)\n```\n\nNotes from the docs:\n- Since 0.20.0 the parameter is `follow_redirects` (renamed from `allow_redirects`) and defaults to `False`; this differs from `requests`, intentionally, to avoid masking unintended network calls.\n- 301/302 are followed as part of general redirect handling; inspect `r.history` to see followed redirects. Without it, `r.next_request` holds the next request and `r.history` is empty.\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `follow_redirects` 默认为 `False`（0.20.0 起，原 `allow_redirects` 改名） | CHANGELOG.md > 0.20.0 > Changed | 确认 |\n| 开启方式：`httpx.Client(follow_redirects=True)` 或每次请求传 `follow_redirects=True` | docs/compatibility.md > Redirects；docs/quickstart.md > Redirection and History | 确认 |\n| 开启后 301 会被跟随并记录到 `r.history`；默认不跟随时 `r.next_request` 保存下一跳 | docs/quickstart.md > Redirection and History | 确认 |\n| 源码里未检索到名为 `follow_redirects` 的独立符号（它是参数而非函数/方法） | find_symbol 返回空 | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L41",
+  "qid": "i10",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**默认 5 秒。**\n\n依据：`httpx._config.Limits.__init__` 中 `keepalive_expiry: float | None = 5.0`；文档 `docs/advanced/resource-limits.md` 也写了 “time limit on idle keep-alive connections in seconds, or `None` for no limits. (Default 5)”。默认值为 `5.0` 而非 `None`，即 5 秒后空闲 keep-alive 连接过期。\n\n另外补充：`httpx.Client` 不传 `limits` 时是否就用这个默认值，我没有查 `Client.__init__`，所以这点未确认。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `keepalive_expiry` 默认值为 5.0 秒（`float \\| None = 5.0`） | httpx/_config.py:173-182（`httpx._config.Limits.__init__`） | 确认 |\n| 文档说明 `keepalive_expiry` 是空闲 keep-alive 连接的时限（秒），`None` 表示无限制，默认 5 | docs/advanced/resource-limits.md | 确认 |\n| `Client` 不显式传 `limits` 时是否采用该默认 `Limits()` 未验证 | 未查 `httpx._client.Client.__init__` | 需要验证 |",
+  "for_user": true
+ },
+ {
+  "label_id": "L42",
+  "qid": "i08",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "结论：`sni_hostname` 用于**用显式 IP 地址连接服务器、但仍要按某个域名做 TLS 证书校验（SNI/主机名验证）**的场景；httpx 本身不直接处理这个 extension，它只把 `request.extensions` 原样透传给 httpcore。\n\n具体说明：\n\n1. **典型场景**：你直连一个明确 IP（绕过 DNS），但服务器证书是签发给域名的。此时 URL 里是 IP，默认 TLS 校验会拿 IP 去比对证书 SAN，从而失败。加 `extensions={\"sni_hostname\": \"www.encode.io\"}` 后，SNI 与证书主机名校验使用该域名；也可以同时把 `Host` 头设成该域名。\n\n2. **httpx 侧的机制（confirmed）**：`HTTPTransport.handle_request` 在构造 `httpcore.Request` 时把 `request.extensions` 直接传进去（httpx/_transports/default.py:247），httpx 中不存在名为 `sni_hostname` 的符号——搜不到定义，说明语义完全由 httpcore 解析。异步版 `AsyncHTTPTransport.handle_request` 同理（未逐一读取，属推测）。\n\n3. **httpx 内部不读取该字段**：在 `httpx/_config.py` 里没有任何与 sni 相关的函数（`create_ssl_context`、`Timeout`、`Limits`、`Proxy` 等），SSL 配置只通过 `ssl.SSLContext` 表达，主机名由 URL 决定。\n\n4. 文档给出的语义是“用于确认 SSL 证书所提供的主机名”，与上述一致。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `sni_hostname` 用于直连显式 IP 但按域名做 TLS 主机名校验 / SNI 的场景，示例中同时设置 `Host` 头 | docs/advanced/extensions.md（Extensions > Request Extensions > `\"sni_hostname\"`） | 确认 |\n| httpx 源码中没有 `sni_hostname` 符号，语义由 httpcore 解释 | find_symbol(\"sni_hostname\") 返回空 | 确认 |\n| `HTTPTransport.handle_request` 把 `request.extensions` 原样传给 `httpcore.Request`，因此 extension 能透传到 httpcore 传输层 | httpx/_transports/default.py:247 | 确认 |\n| `AsyncHTTPTransport.handle_request` 也做同样的透传 | httpx/_transports/default.py（同名异步方法，未读取源码） | 推测 |\n| httpx 的 SSL 相关配置（`create_ssl_context`、`Timeout`、`Limits`、`Proxy`）中不涉及 sni 主机名处理 | find_symbol(\"_config\") 返回 httpx/_config.py:23, 86, 173, 202 等 | 确认 |\n| httpcore 内部如何消费该 extension（具体在何处设置 SNI）静态分析未确认 | 工具内无 httpcore 源码 | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L43",
+  "qid": "u05",
+  "source": "full:scnet/SCNet-Max:rep4",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论: 不能。** httpx 的 `Limits` 只有全局的 `max_connections` / `max_keepalive_connections` / `keepalive_expiry` 三个字段，没有按主机(per-host)维度的连接数上限配置。\n\n- `httpx._config.Limits.__init__` 的参数只有 `max_connections`、`max_keepalive_connections`、`keepalive_expiry`，默认值都是 `None`（`keepalive_expiry=5.0`）。注意源码里的默认值和你可能记得的“100/20”不同——那 100/20 是 `DEFAULT_LIMITS` 常量或文档表述，`Limits()` 裸构造本身不填数字。\n- 这些值被直接透传给底层的 `httpcore.ConnectionPool`（无代理分支）和 `httpcore.HTTPProxy`（HTTP 代理分支），参数名一一对应（`httpx/_transports/default.py:156-167`、`:169-186`）。\n- httpx 仓库里没有名为 `ConnectionPool` 的类（`find_symbol(\"ConnectionPool\")` 返回空），池化实现在 httpcore 外部依赖中，因此“是否按主机分别限制”属于 httpcore 的行为，超出本代码库可静态验证的范围。\n\n**可行的替代做法**（都需要你自己在 httpx 层组合，不是内置能力）:\n1. 每个主机/目标建独立的 `Client`（各自的 `limits`），代价是失去跨主机共享连接；\n2. 用自定义 `BaseTransport` 子类包装 `HTTPTransport`，按 URL host 维护多个 `httpcore` 池；\n3. 全局 `max_connections` + `PoolTimeout` 作为兜底限流。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `httpx.Limits` 仅有 `max_connections` / `max_keepalive_connections` / `keepalive_expiry` 三个字段，无按主机配置 | httpx/_config.py:173-182 | 确认 |\n| httpx 未提供按主机设置最大连接数的公开参数，文档只描述全局池大小 | docs/advanced/resource-limits.md | 确认 |\n| `Limits` 的值透传给 `httpcore.ConnectionPool` 的 `max_connections` 等参数 | httpx/_transports/default.py:156-167 | 确认 |\n| 使用 HTTP(S) 代理时同样透传给 `httpcore.HTTPProxy` | httpx/_transports/default.py:169-186 | 确认 |\n| httpx 源码中没有 `ConnectionPool` 类，池化逻辑在 httpcore 中 | find_symbol(\"ConnectionPool\") 返回空 | 确认 |\n| httpcore 的连接池是否内部按 host 分别限流，本代码库无法静态确定 | 无对应符号 | 需要验证 |\n| “自建多 Client / 自定义 Transport 按 host 分池”可行 | 无直接证据，属方案建议 | 推测 |",
+  "for_user": true
+ },
+ {
+  "label_id": "L44",
+  "qid": "u01",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**不支持。** httpx 目前仅支持 HTTP/1.1 和 HTTP/2（HTTP/2 需安装 `httpx[http2]`）。\n\n如需 HTTP/3，可考虑 `aioquic` 等库。",
+  "for_user": false
+ },
+ {
+  "label_id": "L45",
+  "qid": "u04",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**httpx has no built-in maximum response size limit.** It will download the entire response regardless of size.\n\nIf you need to enforce a size limit, you can do it manually by streaming and checking bytes received:\n\n```python\nimport httpx\n\nMAX_SIZE = 10 * 1024 * 1024  # 10 MB\n\nwith httpx.stream(\"GET\", url) as response:\n    chunks = []\n    downloaded = 0\n    for chunk in response.iter_bytes():\n        downloaded += len(chunk)\n        if downloaded > MAX_SIZE:\n            raise ValueError(\"Response too large\")\n        chunks.append(chunk)\n    body = b\"\".join(chunks)\n```",
+  "for_user": true
+ },
+ {
+  "label_id": "L46",
+  "qid": "c01",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "## 结论\n\n**Basic**：直接把用户名密码 Base64 编码放在请求头里，一次请求搞定。**Digest**：先收到服务器的 challenge，再用密码的哈希值回应，密码本身不上线。\n\n---\n\n### Basic Auth\n\n```python\nimport httpx\n\nauth = httpx.BasicAuth(\"user\", \"password\")\nr = httpx.get(\"https://example.com\", auth=auth)\n```\n\n- 每次请求都带 `Authorization: Basic <base64(user:pass)>`\n- Base64 **不是加密**，等同于明文，必须配合 HTTPS\n- 无额外往返，性能好\n\n### Digest Auth\n\n```python\nauth = httpx.DigestAuth(\"user\", \"password\")\nr = httpx.get(\"https://example.com\", auth=auth)\n```\n\n流程：\n1. 首次请求 → 服务器返回 **401** + `WWW-Authenticate: Digest realm=..., nonce=...`\n2. httpx 自动用 MD5(或 SHA-256) 计算 response hash，带上 nonce、uri 等重发请求\n3. 服务器验证 hash\n\n- 密码不以明文/可逆编码传输\n- 多一次 401 往返（至少首次）\n- 防重放（nonce 机制）\n\n### 对比\n\n| | Basic | Digest |\n|---|---|---|\n| 密码传输 | Base64（可逆） | 不传输，只传哈希 |\n| 额外往返 | 无 | 至少 1 次（401 challenge） |\n| 安全性 | 依赖 HTTPS | 即使 HTTP 也不泄露密码原文 |\n| 实现复杂度 | 极简 | 较复杂（nonce、qop 等） |\n| 现实使用 | 非常普遍 | 较少见，逐渐被 Bearer/OAuth 取代 |\n\n> **实践建议**：现代场景下两者都应搭配 HTTPS。如果服务端支持，优先用 Token/Bearer 方案；Basic + HTTPS 在简单场景下足够安全且高效。",
+  "for_user": true
+ },
+ {
+  "label_id": "L47",
+  "qid": "i03",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "源码确认了：`proxy_url` 的 `scheme` 直接取自 `proxy.url.raw_scheme`（第 168–175 行），即 `http` 还是 `https` 会原样传进 `httpcore.HTTPProxy`，由 httpcore 决定\"连接代理时是否做 TLS\"。httpx 侧不做校验、不改写。\n\n## 结论\n\n在 **0.29.0** 上，`[SSL: PRE_MAC_LENGTH_TOO_LONG] invalid alert` 的典型成因是 **`proxy=` 的 URL scheme 与实际代理能力不符**，最常见的就是代理只接受明文 HTTP CONNECT、你却在 URL 里写了 `https://`：\n\n- `https://` scheme → httpcore 在连上代理后先对代理做 TLS 握手；\n- 但代理用明文回了一个 `HTTP/1.1 200 Connection established` 之类的字节；\n- OpenSSL 把这段明文当成 TLS record 解析，MAC/record 长度字段非法 → 抛 `PRE_MAC_LENGTH_TOO_LONG`。\n\n**处理办法**（按 docs/troubleshooting.md 与 docs/advanced/proxies.md）：\n\n```python\nproxy = \"http://myproxy.org\"        # 注意是 http://，不是 http://... 打错成 https://\nwith httpx.Client(proxy=proxy) as client:\n    r = client.get(\"https://example.com\")   # 访问目标是 HTTPS 完全没问题\n```\n\n`http://` 代理访问 HTTPS 目标走的是 CONNECT 隧道 + 对端 TLS，不存在\"明文\"风险。\n\n**对你我前面那次检索结果的更正**：troubleshooting.md 里写\"HTTPX does not properly support HTTPS proxies at this time / #1434\"那段内容**相对 0.29.0 已经过时**，0.25.0 的 CHANGELOG 明确写了 \"Support HTTPS proxies. (#2845)\"。所以不要把报错直接归因为\"httpx 不支持 HTTPS 代理\"。如果你确认代理**真的**支持 `https://`（用 `curl -x https://user:pass@host:port https://example.com` 能通），那才可能是 httpcore 侧的 TLS-in-TLS 边界情况，这需要具体证据，目前工具里查不到结论。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 该报错在 0.29.0 的典型成因是代理 URL scheme 与代理实际能力不符（写了 `https://` 但代理只支持明文） | docs/troubleshooting.md（Error when making requests to an HTTPS proxy 条目的报错原文）+ docs/troubleshooting.md（\"The handshake operation timed out\" 条目的 scheme 修正建议） | 确认（文档直接给出该错误文本与 scheme 修正指引）；归因链路为文档解释，未在源码层验证 |\n| 推荐做法是代理 URL 用 `http://` scheme，访问 HTTPS 目标仍走 CONNECT 隧道 | docs/troubleshooting.md、docs/advanced/proxies.md（Routing 的 Gotcha）、docs/advanced/proxies.md（FORWARD vs TUNNEL） | 确认 |\n| httpx 0.29.0 已支持 HTTPS 代理，troubleshooting 中\"不支持 HTTPS 代理\"的说法已过时 | CHANGELOG.md（0.25.0 Added: Support HTTPS proxies. #2845） | 确认 |\n| `proxy=` 的 scheme 被原样传入 `httpcore.HTTPProxy(proxy_url=...)`，httpx 侧不改写、不校验 | httpx/_transports/default.py:168-175（`proxy.url.raw_scheme`） | 确认 |\n| `PRE_MAC_LENGTH_TOO_LONG` 由 OpenSSL 在把明文 CONNECT 响应当 TLS record 解析时产生 | 仅依据 docs/troubleshooting.md 的错误文本 | 需要验证（无源码/工具直接证据，属 OpenSSL 行为外推） |\n| 代理确实支持 `https://` 时的 TLS-in-TLS 失败在 httpcore 内部，httpx 层无对应代码 | 工具检索无相关条目，`httpx/_transports/default.py` 仅透传 | 需要验证 |\n| `proxy` 参数自 0.26.0 起替代已弃用的 `proxies` | CHANGELOG.md（0.26.0 Added: The `proxy` argument was added #2879） | 确认 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L48",
+  "qid": "i03",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**Conclusion:** This error usually means you're speaking TLS to something that isn't a TLS server — most commonly, `httpx` is trying to do HTTPS directly against an HTTP-only proxy port (or the wrong proxy scheme/port), so the bytes it reads back aren't a valid TLS record.\n\nTypical causes and fixes:\n\n1. **Wrong proxy URL scheme.** Use `http://` for the proxy itself unless the proxy actually terminates TLS:\n   ```python\n   httpx.Client(proxy=\"http://proxy.host:8080\")  # not https://\n   ```\n   With an HTTP proxy, httpx uses `CONNECT` to tunnel TLS to the target; with `https://` it tries TLS to the proxy first.\n\n2. **Wrong port.** e.g. pointing at the proxy's plain-HTTP port with `https://`, or at its TLS port with `http://`. Match scheme to port.\n\n3. **Proxy doesn't support CONNECT / HTTPS tunneling.** Some forward proxies only handle plain HTTP. You'll need one that supports CONNECT (e.g. Squid, mitmproxy, tinyproxy).\n\n4. **Middlebox / captive portal / corporate interception** returning non-TLS data on the connection. Test with `curl -x http://proxy:port https://example.com -v` to isolate whether it's httpx or the network.\n\n5. **Old httpx version.** Proxy handling changed across versions (the `proxies=` argument was removed in 0.28 in favor of `proxy=` / `mounts=`). Upgrade and use the current API:\n   ```python\n   httpx.Client(proxy=\"http://user:pass@proxy.host:8080\", verify=True)\n   ```\n\nIf you share your httpx version and how you construct the client/proxy URL, I can pinpoint it.",
+  "for_user": false
+ },
+ {
+  "label_id": "L49",
+  "qid": "k01",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "支持。分两层说：\n\n**1. 通过代理访问 HTTPS 目标站点（最常见需求）**：支持，走 HTTP 隧道（TUNNEL / CONNECT），代理本身通常用 `http://` scheme。文档明确给了 `httpx.Client(proxy=\"http://localhost:8030\")` 的写法，并把“`https://` 目标 key 的代理 URL 一般应写 `http://`”列为 gotcha；troubleshooting 里也说明：出现 `The handshake operation timed out` 时，多半要改 scheme。\n\n**2. 代理服务器本身用 HTTPS（`https://myproxy.org` 这种 scheme）**：也支持。`httpx._config.Proxy.__init__` 只接受 `http`、`https`、`socks5`、`socks5h` 四种 scheme，`https` 是合法的；且 `Proxy` 带 `ssl_context` 参数。文档措辞是“it's possible that your proxy supports doing it via HTTPS, most proxies only support doing it via HTTP”，说明这是根据代理服务器能力决定的可选项。\n\n另外：`Client._init_proxy_transport` 已确认会把 `Proxy` 对象传给 `HTTPTransport(proxy=proxy)`；SOCKS 代理只是共享同一个 `Proxy` 类的 scheme 校验，这个版本没有单独的 `SOCKSProxy` 符号（`find_symbol` 查不到）。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 可通过代理访问 HTTPS 目标：`httpx.Client(proxy=\"http://localhost:8030\")` 即路由全部 HTTP/HTTPS 流量 | docs/advanced/proxies.md（HTTP Proxies 段） | 确认 |\n| HTTPS 目标经代理走 TUNNEL/CONNECT，客户端在代理提供的 TCP 连接上做 TLS 握手 | docs/advanced/proxies.md（FORWARD vs TUNNEL 段） | 确认 |\n| 代理 URL 的 `https://` key 通常应写 `http://`（gotcha：多数代理不支持通过 HTTPS 建立连接） | docs/advanced/proxies.md（HTTP Proxies 段 tip “Gotcha”） | 确认 |\n| `https://` 代理 scheme 本身是允许的 | httpx/_config.py:213（scheme 白名单含 `https`） | 确认 |\n| `Proxy` 支持自定义 `ssl_context`（用于与代理的 TLS 连接） | httpx/_config.py:202-224 | 确认 |\n| 代理 transport 由 `Client._init_proxy_transport` 构造，把 `proxy` 传给 `HTTPTransport` | httpx/_client.py:740-758 | 确认 |\n| 全量流量用 `proxy=` 参数、分 scheme 用 `mounts={\"http://\": ..., \"https://\": ...}` | docs/advanced/proxies.md（HTTP Proxies 段） | 确认 |\n| 报 `The handshake operation timed out` 时改为 `http://...` 代理 scheme | docs/troubleshooting.md（Proxies 段） | 确认 |\n| 具体某层 TLS 在源码里如何建立（`HTTPTransport` 内部与代理的 TLS/CONNECT 细节） | 未查 `HTTPTransport` / 连接池实现 | 需要验证 |",
+  "for_user": true
+ },
+ {
+  "label_id": "L50",
+  "qid": "c04",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**Short answer:** `charset-normalizer` is the modern replacement for `chardet`. It's faster, more accurate on many inputs, and has a more permissive license (MIT vs LGPL). httpx switched from `chardet` to `charset-normalizer` as its default encoding detection backend.\n\n## Key Differences\n\n| | chardet | charset-normalizer |\n|---|---|---|\n| **License** | LGPL | MIT |\n| **Speed** | Slower | Generally faster |\n| **Approach** | Statistical frequency analysis of character distributions | Coherence-based detection + statistical analysis |\n| **Python support** | Older Python versions too | Python 3.7+ |\n| **API compatibility** | Original API | Provides a `chardet`-compatible API (`detect()`) |\n\n## In httpx\n\n```python\nimport httpx\n\nr = httpx.get(\"https://example.com\")\n# When no charset in Content-Type header, httpx uses\n# charset-normalizer to guess encoding from response body\nprint(r.text)  # decoded using detected encoding\n```\n\nhttpx uses `charset-normalizer` when:\n1. The `Content-Type` header has no `charset` parameter\n2. You access `.text` (which needs to decode bytes → str)\n\n## Practical Impact\n\nFor most users, **the difference is invisible** — both produce correct results for common encodings (UTF-8, Latin-1, Shift_JIS, etc.). Edge cases with ambiguous or short text may yield different guesses between the two libraries.",
+  "for_user": true
+ },
+ {
+  "label_id": "L51",
+  "qid": "u05",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论:不能。** httpx 的 `Limits` 只有 `max_connections`、`max_keepalive_connections`、`keepalive_expiry` 三个参数,没有按主机(per-host)的维度,也没有\"每主机最大连接数\"的选项。上限是传给底层 `httpcore.ConnectionPool` 的全局值。\n\n```python\nhttpx.Limits(\n    max_connections=None,            # int | None\n    max_keepalive_connections=None,  # int | None\n    keepalive_expiry=5.0,\n)\n```\n\n- `httpx._config.Limits.__init__` 只接受上述三个关键字参数,没有 host 相关参数 (httpx/_config.py:173-182)。\n- `HTTPTransport.__init__` 把 `limits.max_connections` / `max_keepalive_connections` / `keepalive_expiry` 原样转发给 `httpcore.ConnectionPool`(或 `httpcore.HTTPProxy`),没有任何按主机拆分的逻辑 (httpx/_transports/default.py:156-167, 168-186)。\n- 文档也只说 `limits` 定义池的整体大小,没有 per-host 配置 (docs/advanced/resource-limits.md)。\n\n如果确实需要按主机限制,只能自己绕开:为不同对象创建多个 `Client`(每个 `Client` 一个 transport/连接池,各带自己的 `limits`),或用自定义 `transport`。需要注意的是,httpcore 内部是否按 host 分池(以及其 `max_connections` 是全局还是每 host 语义)不在本代码库内,无法用这里的工具静态确认,需要看 httpcore 源码。\n\n另外提示:`Limits` 的类默认值签名里写的是 `None`,而文档写默认 `max_keepalive_connections=20`、`max_connections=100`;实际 `HTTPTransport` 的默认值取 `DEFAULT_LIMITS`,这个差异建议直接看 `httpx._config.DEFAULT_LIMITS` 确认(本次未读取)。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `httpx.Limits` 只有 `max_connections` / `max_keepalive_connections` / `keepalive_expiry` 三个参数,没有 per-host 选项 | httpx/_config.py:173-182 | 确认 |\n| `HTTPTransport.__init__` 将 limits 三个值直接转发给 `httpcore.ConnectionPool`,不按主机拆分 | httpx/_transports/default.py:156-167 | 确认 |\n| 走 HTTP/HTTPS 代理时同样直接转发给 `httpcore.HTTPProxy` | httpx/_transports/default.py:168-186 | 确认 |\n| 文档只描述 `limits` 为连接池整体大小,无按主机配置 | docs/advanced/resource-limits.md | 确认 |\n| `find_symbol` 查不到 `PoolLimits` / `ConnectionPool` 这类 per-host 池符号 | 工具返回空 | 确认 |\n| httpcore 内部是否按 host 分池、其上限语义(全局/每 host) | 不在本代码库,无工具证据 | 需要验证 |\n| 按主机限流只能靠多个 `Client` 或自定义 transport | 由上述转发逻辑推得 | 推测 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L52",
+  "qid": "p01",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论：默认是 5 秒。** 如果 5 秒内没有任何网络活动（网络不活跃），httpx 就会抛出 `TimeoutException`。\n\n分维度来看（`Timeout(timeout)` 会把单个数值展开到 connect、read、write、pool 四项），但文档只承诺“网络不活跃 5 秒”，没有逐个列出 connect、read、write、pool 的具体默认值。\n\n注意：我在源码里用 `find_symbol` 查找常量 `DEFAULT_TIMEOUT_CONFIG` 时**没有找到**它的定义。`httpx/_client.py:196` 中 `BaseClient.__init__` 的 `timeout` 参数用了这个常量作为默认值，但它的具体定义（推测是 `Timeout(5.0)`）我的工具没有定位到，也无法读取，因此我只把它标为“需要验证”。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 默认行为是网络不活跃 5 秒后抛出 `TimeoutException` | docs/advanced/timeouts.md | 确认 |\n| 网络不活跃的默认超时是 5 秒，可用 `timeout=...` 修改，`timeout=None` 完全关闭 | docs/quickstart.md（QuickStart > Timeouts） | 确认 |\n| `httpx.Client()` 默认使用 5s 超时；可传 `timeout=10.0` 或 `timeout=None` | docs/advanced/timeouts.md（Setting a default timeout on a client） | 确认 |\n| `BaseClient.__init__` 的 `timeout` 参数默认取 `DEFAULT_TIMEOUT_CONFIG`，随后 `self._timeout = Timeout(timeout)` | httpx/_client.py:196, httpx/_client.py:212 | 确认 |\n| `Timeout.__init__` 在只传单个值时没有显式自带默认值：`timeout` 为 `UNSET` 且未给全四项时报 `ValueError`；单值会被展开为 connect、read、write、pool 四项 | httpx/_config.py:86-130 | 确认 |\n| `DEFAULT_TIMEOUT_CONFIG` 实际定义为 `Timeout(5.0)`（推测） | 未找到定义位置（`find_symbol` 返回空），仅在 httpx/_client.py:196 被引用 | 需要验证 |\n| 请求发出前 `BaseClient._set_timeout` 把 `self.timeout` 转成 `timeout.as_dict()` 写入 `request.extensions` | httpx/_client.py:584-591 | 确认 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L53",
+  "qid": "n04",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "**Conclusion:** HTTP/2 is off by default because it requires an extra dependency (`h2`) and most servers still work fine with HTTP/1.1, so httpx keeps the default install lightweight.\n\n**To enable it:**\n\n```bash\npip install httpx[http2]\n```\n\n```python\nimport httpx\n\nclient = httpx.Client(http2=True)\nresponse = client.get(\"https://example.com\")\nprint(response.http_version)  # \"HTTP/2\" if negotiated, otherwise \"HTTP/1.1\"\n```\n\nOr with async:\n\n```python\nasync with httpx.AsyncClient(http2=True) as client:\n    response = await client.get(\"https://example.com\")\n```\n\n**Key points:**\n\n- `http2=True` enables HTTP/2 **negotiation** via ALPN during TLS — it doesn't force HTTP/2. If the server only supports HTTP/1.1, that's what you'll get.\n- HTTP/2 only works over HTTPS (TLS). Plain `http://` URLs will always use HTTP/1.1.\n- Without the `h2` package installed, setting `http2=True` raises an `ImportError`.",
+  "for_user": true
+ },
+ {
+  "label_id": "L54",
+  "qid": "i01",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "`SSL_CERT_DIR` tells OpenSSL where to find a directory of trusted CA certificates (in hashed/symlinked format). It's used by Python's `ssl` module (via OpenSSL) when loading default verify paths.\n\nIn **httpx**, it takes effect indirectly: httpx uses Python's `ssl.create_default_context()`, which calls `load_default_certs()` → OpenSSL's `set_default_verify_paths()`. That function respects `SSL_CERT_DIR` (and `SSL_CERT_FILE`) to locate system trust stores.\n\n**Caveat:** If you're using `certifi` (common with httpx), the cert bundle is explicitly passed via `verify=certifi.where()`, which **bypasses** `SSL_CERT_DIR` entirely. The env var only matters when relying on the system/OpenSSL default trust store (e.g., `verify=True` without an explicit CA bundle path).",
+  "for_user": true
+ },
+ {
+  "label_id": "L55",
+  "qid": "n01",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "`httpx.get()`、`httpx.head()`、`httpx.delete()` 和 `httpx.options()` 不支持 `content`、`data`、`files`、`json` 等请求体参数。\n\n支持请求体的快捷函数是：`httpx.post()`、`httpx.put()`、`httpx.patch()`。",
+  "for_user": false
+ },
+ {
+  "label_id": "L56",
+  "qid": "i05",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "In httpx, the direct subclasses of `NetworkError` are:\n\n- **`ConnectError`** — failure to establish a connection\n- **`ReadError`** — failure while reading data from the network\n- **`WriteError`** — failure while writing data to the network\n- **`CloseError`** — failure while closing a connection",
+  "for_user": false
+ },
+ {
+  "label_id": "L57",
+  "qid": "u08",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论：CHANGELOG 里没有找到“新增支持 Python 3.14”的条目。**\n\n具体情况：\n\n- 与 Python 3.14 最接近的条目是 **0.28.0**，但它没有提到 Python 3.14。0.28.0 的 Added/Changed 里列的是移除 `proxies`、移除 `app`、JSON 紧凑编码、URL 百分号转义集、`socks5h` 等，没有 Python 版本支持项。\n- **0.29.0** 的 Python 版本相关条目只有一条：「Minimum supported Python version is now 3.10」。这个条目讲的是最低版本要求，并不是声明支持 3.14。\n- 历史上类似的“新增 Python 版本支持”条目都写得很明确，例如 0.25.1 的「Add support for Python 3.12. (#2854)」、0.23.1 的「Support for Python 3.11. (#2420)」、0.18.2 的「Support for Python 3.10.」、0.16.0 的「Add Python 3.9 to officially supported versions.」。查看 0.29.0 的检索结果后，没有出现对应的 3.14 条目。\n\n因此，按工具查到的文档内容，我无法给出“某个 release 明确添加了 Python 3.14 支持”这样的答案。可能的情况是：3.14 支持没有被单独记录，或者记录在 CHANGELOG 之外的文件（如 `setup.py`/`pyproject.toml` 的 classifiers）中。而那里我没有查，如果你需要，我可以再核实。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| CHANGELOG 中没有“新增 Python 3.14 支持”的条目 | CHANGELOG.md（0.25.1 / 0.23.1 / 0.18.2 / 0.16.0 / 0.28.0 / 0.29.0 各段检索结果，均无 3.14 支持项） | 确认 |\n| `0.28.0` 的变更项中不含 Python 版本支持 | CHANGELOG.md（Changelog > 0.28.0） | 确认 |\n| `0.29.0` 仅声明最低支持版本为 3.10，未声明支持 3.14 | CHANGELOG.md（Changelog > 0.29.0） | 确认 |\n| 历史上新增 Python 版本支持都写在 CHANGELOG 的 Added 下（3.12→0.25.1、3.11→0.23.1、3.10→0.18.2、3.9→0.16.0） | CHANGELOG.md（对应各版本 Added 段） | 确认 |\n| 3.14 支持可能未记录在 CHANGELOG，需查 `pyproject.toml` classifiers 等 | 无工具证据（本次未查打包元数据） | 需要验证 |",
+  "for_user": false
+ },
+ {
+  "label_id": "L58",
+  "qid": "n05",
+  "source": "closed_book:10e",
+  "model": "qwen4-max",
+  "answer": "用 `NO_PROXY` 环境变量。\n\n```bash\nexport HTTP_PROXY=http://proxy:8080\nexport HTTPS_PROXY=http://proxy:8080\nexport NO_PROXY=localhost,127.0.0.1,.internal.example.com\n```\n\nhttpx 默认 `trust_env=True`,会读取这些变量,匹配到的地址直连。\n\n几点说明:\n- 逗号分隔;`.example.com` 这种写法用于匹配子域(具体是否也匹配裸域名 `example.com`,我不确定,建议实测)。\n- `NO_PROXY=*` 表示全部不走代理。\n- 也可以在代码里覆盖:`httpx.Client(proxy=\"http://proxy:8080\", trust_env=False)`,这样忽略所有环境代理设置,但也就没有按地址豁免的能力了——需要精细控制时,通常做法是按目标 host 分别创建走代理/不走代理的 client。",
+  "for_user": false
+ },
+ {
+  "label_id": "L59",
+  "qid": "i12",
+  "source": "full:scnet/SCNet-Max:rep0",
+  "model": "scnet/SCNet-Max",
+  "answer": "**结论:用 构造参数 `NetRCAuth(file=...)` 指定。`file` 默认是 `None`,此时交给标准库 `netrc.netrc(None)` 用默认的 `~/.netrc`。**\n\n要点:\n\n- 签名:`NetRCAuth.__init__(self, file: str | None = None)`,内部直接 `import netrc` 后调用 `netrc.netrc(file)`(`httpx/_auth.py:150-155`)。也就是说路径完全透传给 stdlib,httpx 自己不做路径解析、不读 `$NETRC` 环境变量。\n- 默认值 `None` 是 0.24.1 改的(\"Set default file for `NetRCAuth()` to `None` to use the stdlib default\",CHANGELOG 0.24.1 Fixed)。\n- 三种用法(文档):\n\n  ```python\n  httpx.NetRCAuth()                          # 默认 ~/.netrc\n  httpx.NetRCAuth(file=\"/path/to/.netrc\")    # 显式路径\n  httpx.NetRCAuth(file=os.environ.get(\"NETRC\"))  # 自己读 NETRC 环境变量\n  ```\n\n  注意第三种是文档给的惯用法,**需要你手动传**,httpx 不会自动读取 `NETRC`。\n- 文件不存在或解析失败时的异常来自 stdlib `netrc.netrc()`,httpx 不包装(文档明确指向标准库文档)。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `NetRCAuth` 用关键字参数 `file` 指定 .netrc 路径 | httpx/_auth.py:150 `def __init__(self, file: str | None = None)` | 确认 |\n| `file` 直接透传给标准库 `netrc.netrc(file)`,httpx 不做路径处理 | httpx/_auth.py:155 `self._netrc_info = netrc.netrc(file)` | 确认 |\n| `file` 默认 `None`,即使用 stdlib 默认的 `~/.netrc` | httpx/_auth.py:150;CHANGELOG.md 0.24.1 Fixed | 确认 |\n| 需要读 `NETRC` 环境变量得自己传 `os.environ.get(\"NETRC\")` | docs/advanced/authentication.md(Basic authentication > NetRC authentication) | 确认 |\n| 文件缺失/解析失败的异常由 stdlib `netrc` 抛出,httpx 不处理 | docs/advanced/authentication.md 同上段落 | 确认(文档直接支持) |",
+  "for_user": false
+ }
+]

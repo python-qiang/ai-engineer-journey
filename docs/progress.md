@@ -5,10 +5,13 @@
 
 ## 当前位置
 
-**Week 16（自动化评估）进行中：16a、16b 完成（2026-12-14），下一个是 16c LLM-as-Judge 校准（要叫用户盲标 20 条）**
+**Week 16（自动化评估）进行中：16a、16b 完成，16c 等用户盲标（2026-12-14）**
+
+- **待用户**：盲标 `devenv_temp/labels/16c_user_labels.md` 里的 20 条（标完告诉教练）；之后补 week16 notes §3.5，再做 16d
 
 - 16a（2026-12-14）：`week16_evaluation/eval_set.py`（121 题，`data/product_eval.json`）、`graders.py`（确定性评分器）、`product.py`（产品 v1 + TOOLSETS）。SCNet-Max dev full 约 59 万、no_impact 约 26 万 token。见 week16 notes §1
 - 16b（2026-12-14）：`framework/eval_stats.py`、`16b_statistics.py`。SCNet 约 355 万 token；交叉验证 doubao-seed-2.0-lite 约 29 万。doubao-seed-2.1-turbo 的约 29 万因为两个进程写同一个文件被覆盖、白用了（已改成每个进程一个文件），turbo 剩约 21 万。见 week16 notes §2
+- 16c（2026-12-14）：裁判调用 SCNet 约 29 万、doubao-seed-2.0-mini 约 18 万、deepseek-v4.1-flash 和 glm-5.4 各约 4.5 万。见 week16 notes §3
 
 - 复审（2026-12-14）：复审块和任务拆分（16a-16g）在大纲第 16 周。装了 `ragas==0.4.4`、`agentevals==0.0.9`（带进 `openevals==0.2.6`）；Ragas 遥测用 `.env.dev` 的 `RAGAS_DO_NOT_TRACK=true` 关掉；DeepEval 不装（降级依赖、带遥测）
 - 额度（2026-12-14 查询）：SCNet-Max 约 9737 万（四笔，12-17 到 12-20 滚动到期，用户每天签到补）。方舟新接入 doubao-seed-2.1-turbo / 2.0-lite / 2.0-mini（各 50 万，week12 notes §9.5），加上 glm-5.4 约 14 万、glm-5.3-flash 约 16.6 万、deepseek-v4.1-flash 约 15.8 万、deepseek-v4-flash 约 14.3 万、deepseek-v4-pro-ga 约 10.6 万、doubao-seed-2.1-pro 约 6 万，合计约 230 万。`deepseek-v4-pro`（260425）和 `doubao-seed-2-0-pro` 的额度还在，但模型已下线（404）
