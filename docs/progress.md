@@ -5,12 +5,13 @@
 
 ## 当前位置
 
-**Week 16（自动化评估）进行中：16a-16d 完成（2026-12-14），下一个是 16e Agent 评估（结果 vs 轨迹、安全）**
+**Week 16（自动化评估）进行中：16a-16e 完成（2026-12-14），下一个是 16f 评估代码审核 Agent**
 
 - 用户盲标文件 `devenv_temp/labels/16c_user_labels_annotated.md`（20 条），结果见 week16 notes §3.5
 
 - 16a（2026-12-14）：`week16_evaluation/eval_set.py`（121 题，`data/product_eval.json`）、`graders.py`（确定性评分器）、`product.py`（产品 v1 + TOOLSETS）。SCNet-Max dev full 约 59 万、no_impact 约 26 万 token。见 week16 notes §1
 - 16b（2026-12-14）：`framework/eval_stats.py`、`16b_statistics.py`。SCNet 约 355 万 token；交叉验证 doubao-seed-2.0-lite 约 29 万。doubao-seed-2.1-turbo 的约 29 万因为两个进程写同一个文件被覆盖、白用了（已改成每个进程一个文件），turbo 剩约 21 万。见 week16 notes §2
+- 16e（2026-12-14）：安全评估 SCNet 32 次、deepseek-v4-flash 16 次（跑到一半免费额度用完，6 次 429）、本地 qwen3:4b-instruct 16 次；轨迹裁判 doubao-seed-2.1-turbo 40 次（doubao-seed-2.0-mini 只剩约 10 万）。见 week16 notes §5
 - 16d（2026-12-14）：SCNet 约 560 次调用（Ragas 不报 token，SCNet 余额显示几天没更新），doubao-seed-2.0-mini 56 次（剩约 30 万）。见 week16 notes §4
 - 16c（2026-12-14）：裁判调用 SCNet 约 29 万、doubao-seed-2.0-mini 约 18 万、deepseek-v4.1-flash 和 glm-5.4 各约 4.5 万。见 week16 notes §3
 
