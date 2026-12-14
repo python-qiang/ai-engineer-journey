@@ -59,6 +59,7 @@ HERE = Path(__file__).resolve().parent
 POOL_PATH = HERE / "data" / "16c_label_pool.json"
 COACH_LABELS = HERE / "data" / "16c_coach_labels.json"
 USER_LABEL_FILE = ROOT / "devenv_temp" / "labels" / "16c_user_labels.md"
+USER_ANNOTATED = ROOT / "devenv_temp" / "labels" / "16c_user_labels_annotated.md"
 W10_ANSWERS = ROOT / "devenv_temp" / "test_results" / "week10" / "10e_answers.json"
 RESULTS_DIR = ROOT / "devenv_temp" / "test_results" / "week16"
 REPORT_PATH = RESULTS_DIR / "16c_llm_judge.md"
@@ -440,6 +441,21 @@ def load_coach() -> dict:
     return {k: v for k, v in data.items() if not k.startswith("_")}
 
 
+def load_user() -> dict[str, str]:
+    """label id -> 对 / 错 / 不确定, read from the user's annotated copy of the blind-label file."""
+    if not USER_ANNOTATED.exists():
+        return {}
+    text = USER_ANNOTATED.read_text(encoding="utf-8")
+    out = {}
+    for lid, body in re.findall(
+        r"^## (L\d+)\n(.*?)(?=^## L\d+|\Z)", text, re.MULTILINE | re.DOTALL
+    ):
+        m = re.search(r"\*\*标注\*\*[:：]\s*(对|错|不确定)", body)
+        if m:
+            out[lid] = m.group(1)
+    return out
+
+
 def verdict(
     result: dict | None, variant: str = "v1_binary", threshold: int = 4
 ) -> str | None:
@@ -643,6 +659,21 @@ def report():
             ),
             "",
         ]
+    user = load_user()
+    if user:
+        lines += [
+            f"\n## 用户盲标({len(user)} 条)\n",
+            "| 比较 | 条数 | 一致(Wilson 95%) | kappa | 判对了用户判错的 | 判错了用户判对的 |",
+            "|---|---|---|---|---|---|",
+        ]
+        lines.append(_row("教练", agreement(user, {k: truth[k] for k in user})))
+        lines.append(_row("关键词(16a)", agreement(user, keyword_labels(pool))))
+        for judge, store in stores.items():
+            pred = {k: verdict(store.get(f"v1_binary:{k}")) for k in user}
+            lines.append(_row(judge, agreement(user, pred)))
+        lines.append(
+            f"\n教练和用户不一致(教练, 用户): {[(k, truth[k], user[k]) for k in sorted(user) if truth[k] != user[k]]}"
+        )
     tokens = defaultdict(int)
     for judge, store in stores.items():
         for r in store.values():

@@ -5,9 +5,9 @@
 
 ## 当前位置
 
-**Week 16（自动化评估）进行中：16a、16b 完成，16c 等用户盲标（2026-12-14）**
+**Week 16（自动化评估）进行中：16a-16c 完成（2026-12-14），下一个是 16d RAG 评估（Ragas）**
 
-- **待用户**：盲标 `devenv_temp/labels/16c_user_labels.md` 里的 20 条（标完告诉教练）；之后补 week16 notes §3.5，再做 16d
+- 用户盲标文件 `devenv_temp/labels/16c_user_labels_annotated.md`（20 条），结果见 week16 notes §3.5
 
 - 16a（2026-12-14）：`week16_evaluation/eval_set.py`（121 题，`data/product_eval.json`）、`graders.py`（确定性评分器）、`product.py`（产品 v1 + TOOLSETS）。SCNet-Max dev full 约 59 万、no_impact 约 26 万 token。见 week16 notes §1
 - 16b（2026-12-14）：`framework/eval_stats.py`、`16b_statistics.py`。SCNet 约 355 万 token；交叉验证 doubao-seed-2.0-lite 约 29 万。doubao-seed-2.1-turbo 的约 29 万因为两个进程写同一个文件被覆盖、白用了（已改成每个进程一个文件），turbo 剩约 21 万。见 week16 notes §2
