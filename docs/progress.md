@@ -5,7 +5,7 @@
 
 ## 当前位置
 
-**Week 15（Agent Harness）进行中：15a-15e 完成，下一个是 15f 容错与降级（本周最后一个）**
+**Week 15（Agent Harness）全部完成（2026-12-14）：15a-15f；下一个是 Week 16 自动化评估（开课前先复审大纲第 16 周）**
 
 - 15a（2026-12-11）：`framework/harness.py`（TaskStore 状态机 + 事件日志、AgentRuntime 启动 / 恢复 / 取消）。SCNet-Max 48 次 kill / 恢复，约 58 万 token。见 week15 notes §1
 - 15b（2026-12-13）：`harness.py` 加 Budget / 重复调用检测（要求结果也相同）/ with_repeat_note / 超限后的回答。SCNet-Max 40 次约 80 万 token；交叉验证用方舟 `deepseek-v4.1-flash-economy`（新探测的模型，50 万），只跑了 3 种和模型有关的配置，用了约 44 万。见 week15 notes §2
@@ -14,6 +14,7 @@
 - 15c（2026-12-13）：`framework/sandbox.py`（host / process / docker 三层，同一接口）；镜像 `python:3.13-slim`（用户同意拉取）；httpx 依赖复制到 `devenv_temp/sandboxes/15c/deps` 只读挂载。SCNet-Max 约 280 万 token、方舟 glm-5.2 约 31.5 万（剩约 8 万）。**额度（2026-12-13 15c 之后查询；方舟、SCNet 的余额都有延迟，实际更少）**：方舟 deepseek-v4.1-flash-economy 显示约 10 万、glm-5.2 约 7.4 万、glm-5.3-flash 约 50 万（关不掉思考、不执行 tool_choice）、doubao-seed-2.1-pro 约 25.5 万、glm-5.4 约 19.4 万、deepseek-v4-pro-ga 约 10.6 万；SCNet-Max 显示约 9700 万。见 week15 notes §3
 - 15d（2026-12-14）：`framework/guards.py`、`week15_harness/data/guard_samples.json`（假密钥在代码里拼出来，避免 GitHub push protection）。SCNet-Max 约 37 万 token，doubao-seed-2.1-pro、glm-5.4 各约 6 万。见 week15 notes §4
 - 15e（2026-12-14）：本地 qwen3:4b 24 次（免费）、SCNet 约 36 万、方舟 glm-5.3-flash 约 20 万（开着思考；剩约 30 万）。deepseek-v4.1-flash-economy 只剩约 10 万、只试跑了 1 题。见 week15 notes §5
+- 15f（2026-12-14）：`framework/resilience.py`。SCNet 约 70 万、glm-5.3-flash 约 14 万、doubao-seed-2.1-pro 约 13 万（备用模型）。本周总结 week15 notes §7。**额度（15f 之后查询，方舟余额有延迟）**：方舟 glm-5.3-flash 约 16.6 万（关不掉思考）、glm-5.4 约 14 万、deepseek-v4-pro-ga 约 10.6 万、deepseek-v4.1-flash-economy 约 8.1 万、glm-5.2 约 7.4 万、doubao-seed-2.1-pro 约 6 万；SCNet-Max 显示约 9737 万（这几天显示值没变，可能有延迟或签到补上了）。**第 16 周交叉验证的额度很紧**：合计约 63 万，要提前规划
 
 **Week 14（可观测性）全部完成（2026-12-11）：14a-14e**
 

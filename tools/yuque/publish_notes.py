@@ -128,6 +128,15 @@ def week_notes() -> list[tuple[str, str]]:
                 ),
             ),
         ),
+        (
+            "第 15 周 Agent Harness(任务生命周期与恢复 / 预算与死循环 / 隔离执行 / 护栏 / 自纠错 / 容错与降级)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week15_harness/docs/notes.md").read_text(encoding="utf-8"),
+            ),
+        ),
     ]
 
 
@@ -330,6 +339,11 @@ THEORY_DOCS = [
     (
         "问: 线上没有标准答案, 怎么评估 Agent 的回答? 成本和延迟的指标、告警怎么定?",
         "theory_online_eval_alerts.md",
+        "09 可观测性、评估与 Harness(待补充)",
+    ),
+    (
+        "问: Agent Harness 要做哪些事? 恢复、预算、沙箱、护栏、纠错、容错各解决什么, 代价是什么?",
+        "theory_agent_harness.md",
         "09 可观测性、评估与 Harness(待补充)",
     ),
 ]
