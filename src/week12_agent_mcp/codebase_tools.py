@@ -14,7 +14,7 @@ One Action Multiple Surface(同一个业务函数, 多种入口): 这里只写�
 
 import os
 import threading
-from functools import cache
+from functools import cache, partial
 from typing import Any
 
 import numpy as np
@@ -83,10 +83,12 @@ def _doc_index():
     return chunks, matrix / np.linalg.norm(matrix, axis=1, keepdims=True)
 
 
-def _definition(qualname: str):
-    graph = _graph()
+def _definition(qualname: str, graph: CallGraph | None = None):
+    graph = graph or _graph()
     if qualname not in graph.defs:
-        hint = [m["qualname"] for m in find_symbol(qualname.rsplit(".", 1)[-1])][:5]
+        hint = [
+            m["qualname"] for m in find_symbol(qualname.rsplit(".", 1)[-1], graph=graph)
+        ][:5]
         raise BusinessError(
             f"unknown qualname {qualname!r}; closest matches: {hint or 'none'}"
         )
@@ -122,9 +124,9 @@ def search_docs(query: str, top_k: int = 3) -> list[dict]:
     ]
 
 
-def find_symbol(name: str) -> list[dict]:
+def find_symbol(name: str, graph: CallGraph | None = None) -> list[dict]:
     needle = name.strip().lower()
-    graph = _graph()
+    graph = graph or _graph()
     rows = [
         (d.qualname, "method" if d.cls else "function", f"{d.path}:{d.lineno}")
         for d in graph.defs.values()
@@ -140,8 +142,8 @@ def find_symbol(name: str) -> list[dict]:
     ]
 
 
-def read_source(qualname: str) -> dict[str, Any]:
-    d = _definition(qualname)
+def read_source(qualname: str, graph: CallGraph | None = None) -> dict[str, Any]:
+    d = _definition(qualname, graph)
     lines = d.source.splitlines()
     shown = [
         f"{d.lineno + n:5d}  {line}" for n, line in enumerate(lines[:MAX_SOURCE_LINES])
@@ -154,9 +156,9 @@ def read_source(qualname: str) -> dict[str, Any]:
     }
 
 
-def get_callers(qualname: str) -> list[dict]:
-    _definition(qualname)
-    found = _graph().callers(qualname, labels=(CONFIRMED, INFERRED))
+def get_callers(qualname: str, graph: CallGraph | None = None) -> list[dict]:
+    _definition(qualname, graph)
+    found = (graph or _graph()).callers(qualname, labels=(CONFIRMED, INFERRED))
     rows = [
         {"caller": caller, "label": e.label, "line": e.lineno, "expr": e.expr}
         for caller, edges in sorted(found.items())
@@ -165,10 +167,10 @@ def get_callers(qualname: str) -> list[dict]:
     return rows[: MAX_LIST * 2]
 
 
-def get_callees(qualname: str) -> list[dict]:
-    _definition(qualname)
+def get_callees(qualname: str, graph: CallGraph | None = None) -> list[dict]:
+    _definition(qualname, graph)
     rows = []
-    for e in _graph().callees(qualname):
+    for e in (graph or _graph()).callees(qualname):
         row = {"expr": e.expr, "label": e.label, "line": e.lineno}
         if e.label == UNRESOLVED:
             row["reason"] = e.reason
@@ -179,11 +181,14 @@ def get_callees(qualname: str) -> list[dict]:
 
 
 def get_impact(
-    qualname: str, depth: int = 2, include_inferred: bool = False
+    qualname: str,
+    depth: int = 2,
+    include_inferred: bool = False,
+    graph: CallGraph | None = None,
 ) -> dict[str, Any]:
-    _definition(qualname)
+    _definition(qualname, graph)
     labels = (CONFIRMED, INFERRED) if include_inferred else (CONFIRMED,)
-    hops = _graph().impact(qualname, depth=depth, labels=labels)
+    hops = (graph or _graph()).impact(qualname, depth=depth, labels=labels)
     by_hop: dict[int, list[str]] = {}
     for caller, hop in sorted(hops.items()):
         by_hop.setdefault(hop, []).append(caller)
@@ -237,3 +242,17 @@ TOOLS = {
         "变更影响分析: 沿调用者往上找 depth 跳, 列出修改这个函数可能影响到的代码, 按跳数分组。",
     ),
 }
+CODE_TOOLS = ("find_symbol", "read_source", "get_callers", "get_callees", "get_impact")
+
+
+def code_tools_for(graph: CallGraph, name: str) -> dict:
+    """week 17: the five code tools bound to another repository's call graph, same shape as TOOLS.
+    Descriptions say `name` where TOOLS says httpx; search_docs stays httpx-only (its index is the httpx docs)."""
+    return {
+        tool: (
+            partial(TOOLS[tool][0], graph=graph),
+            TOOLS[tool][1],
+            TOOLS[tool][2].replace("httpx", name),
+        )
+        for tool in CODE_TOOLS
+    }

@@ -12,12 +12,13 @@ import logging
 import uuid
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .core import Answer, ModelUnavailable, ProductService
+from .repos import RepoNotFound, RepoNotReady, RepoRejected, RepoService, RepoSpec
 
 log = logging.getLogger("service")
 
@@ -59,20 +60,45 @@ def problem(
     )
 
 
+class RepoOut(BaseModel):
+    id: str
+    label: str
+    status: str = Field(
+        description="queued / cloning / parsing / embedding / ready / failed"
+    )
+    progress: dict = Field(description="当前阶段的进度, 如 embedding 的 done / total")
+    stats: dict = Field(
+        description="ready 之后: 模块、函数、类、调用边(按 confirmed / inferred / unresolved)、文档块数"
+    )
+    error: str | None
+    spec: dict
+
+
+class RepoAsk(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=1, max_length=2000)
+
+
 def get_service(request: Request) -> ProductService:
     return request.app.state.service
 
 
+def get_repos(request: Request) -> RepoService:
+    return request.app.state.repos
+
+
 ServiceDep = Annotated[ProductService, Depends(get_service)]
+ReposDep = Annotated[RepoService, Depends(get_repos)]
 
 
-def create_app(service: ProductService) -> FastAPI:
+def create_app(service: ProductService, repos: RepoService | None = None) -> FastAPI:
     app = FastAPI(
         title="Codebase Intelligence API",
         version="0.1.0",
         description="AI 代码库理解与变更影响分析(北极星产品后端)",
     )
     app.state.service = service
+    app.state.repos = repos
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
@@ -103,6 +129,24 @@ def create_app(service: ProductService) -> FastAPI:
             "model-quota-exhausted",
             "Model quota exhausted",
             "The configured model has no quota left; retrying will not help.",
+        )
+
+    @app.exception_handler(RepoRejected)
+    async def repo_rejected(request: Request, exc: RepoRejected):
+        return problem(request, 422, "repo-rejected", "Repository rejected", str(exc))
+
+    @app.exception_handler(RepoNotFound)
+    async def repo_not_found(request: Request, exc: RepoNotFound):
+        return problem(request, 404, "repo-not-found", "Repository not found", str(exc))
+
+    @app.exception_handler(RepoNotReady)
+    async def repo_not_ready(request: Request, exc: RepoNotReady):
+        return problem(
+            request,
+            409,
+            "repo-not-ready",
+            "Repository not ready",
+            f"{exc}; poll GET /v1/repos/{{id}} until status is ready",
         )
 
     @app.exception_handler(RequestValidationError)
@@ -138,5 +182,45 @@ def create_app(service: ProductService) -> FastAPI:
     def ask(body: AskRequest, service: ServiceDep) -> Answer:
         """同步问答: 一次请求跑完整个 Agent(十几秒到一两分钟)。长任务用 17c 的任务接口。"""
         return service.ask(body.question)
+
+    if repos is None:
+        return app
+
+    @app.post("/v1/repos", status_code=202, responses={422: {"model": Problem}})
+    def submit_repo(spec: RepoSpec, repos: ReposDep, response: Response) -> RepoOut:
+        """提交一个仓库; 校验通过后在后台索引, 立刻返回 202。同一来源重复提交返回同一个 id, 不重复索引。"""
+        repo = repos.submit(spec)
+        response.headers["Location"] = f"/v1/repos/{repo['id']}"
+        return RepoOut(**{k: repo[k] for k in RepoOut.model_fields})
+
+    @app.get("/v1/repos")
+    def list_repos(repos: ReposDep) -> list[RepoOut]:
+        return [
+            RepoOut(**{k: r[k] for k in RepoOut.model_fields}) for r in repos.list()
+        ]
+
+    @app.get("/v1/repos/{repo_id}", responses={404: {"model": Problem}})
+    def get_repo(repo_id: str, repos: ReposDep) -> RepoOut:
+        repo = repos.get(repo_id)
+        return RepoOut(**{k: repo[k] for k in RepoOut.model_fields})
+
+    @app.get(
+        "/v1/repos/{repo_id}/map",
+        responses={404: {"model": Problem}, 409: {"model": Problem}},
+    )
+    def repo_map(repo_id: str, repos: ReposDep) -> list[dict]:
+        """仓库地图: 每个模块的公开函数和类(确定性生成, 给前端做导航)。"""
+        return repos.index(repo_id).repo_map()
+
+    @app.post(
+        "/v1/repos/{repo_id}/ask",
+        responses={
+            404: {"model": Problem},
+            409: {"model": Problem},
+            503: {"model": Problem},
+        },
+    )
+    def ask_repo(repo_id: str, body: RepoAsk, repos: ReposDep) -> Answer:
+        return repos.ask(repo_id, body.question)
 
     return app

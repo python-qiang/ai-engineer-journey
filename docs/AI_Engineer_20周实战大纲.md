@@ -2929,6 +2929,10 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 | 17f | 服务化收尾：lifespan（启动时恢复中断的任务、关闭时排空）、/health 与 /ready、并发上限与排队、用假模型压测（p50 / p95、事件循环延迟）、Docker 打包（非 root、`.env.dev` 不进镜像）、容器里 kill 后重启续跑 | 第 15 周恢复、15c Docker |
 | 17g | 同一个后端再暴露 MCP 接口（同一份业务函数，REST 给自己的前端，MCP 给 Claude Code / Kiro 这类现成 Agent），共用鉴权 | 第 12 周 MCP Server、第 13 周"自建 vs 用现成 Agent"的结论 |
 
+**进展记录：**
+- 17a（2026-12-14）：按计划完成。`async def` 里直接调同步 Agent 时 /health 等 8 秒，`def` 路由 8 ms
+- 17b（2026-12-14）：第二、三个仓库是本项目的 `src/framework`（本机）和 starlette 1.10.0（GitHub）；攻击表 19/19。偏离计划的发现：第 16 周上线的 v2_prompt 到 starlette 的 2 跳题只对 2/8，v2（get_impact 直接返回定义位置）8/8，**产品默认版本改成 v2**。交叉验证用方舟 doubao-seed-2.0-mini（额度只够 starlette 4 道题）
+
 **模型和额度：** 接口机制（路由、SSE、重连、取消、鉴权、压测）全部用 ScriptedModel，不花 token；只有 17b 的第二个仓库正确性、17c / 17f 的端到端演示用真实模型（SCNet-Max 为主，17b 用方舟 glm-5.3-flash 或 doubao-seed-2.0-mini 交叉验证）。
 
 **外部材料（只当线索）：** 小记《从零设计 Agent 后端》→ 17a 分层；《SSE vs WebSocket》→ 17c / 17d（它说"HTTP/1.1 下同一域名最多 6 个 SSE 连接"，要实测浏览器行为留到第 18 周）；《MCP 架构与选型》→ 17g（远程用 Streamable HTTP + OAuth；本周只做 API Key，OAuth 2.1 只记概念）；《Wiki vs RAG》→ 17b 索引时顺带生成一份确定性的仓库地图（模块树 + 主要符号），给第 18 周的前端当导航，LLM 生成 Wiki 留到第 19 周再评估。

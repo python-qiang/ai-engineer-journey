@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 17（FastAPI 后端）进行中：17a 完成（2026-12-14），下一个是 17b 仓库导入与索引**
+**Week 17（FastAPI 后端）进行中：17a、17b 完成（2026-12-14），下一个是 17c 任务 + SSE**
+
+- 17b（2026-12-14）：`service/repos.py`（来源校验、RepoStore、RepoService）、`repo_eval.py`（通用影响分析题和评分器）；codebase_tools 的代码工具加了 graph 参数。攻击表 19/19；starlette 索引约 200 秒（几乎全是文档向量化）；通用评分器在 httpx 历史回答上和第 16 周一致 98/99；SCNet v2_prompt 31/40、v2 impact 32/32，**产品默认版本改成 v2**。SCNet 约 35 万 token、doubao-seed-2.0-mini 约 4.6 万。见 week17 notes §2
 
 - 17a（2026-12-14）：`week17_backend/service/`（core 领域 + 应用、api HTTP 适配、main 组装根）。契约 9/9（假模型）；`async def` 里直接调同步 Agent 时 /health 等 8 秒、`def` 路由 8 ms；默认线程池 40；SCNet 端到端 3/3，约 3.4 万 token。见 week17 notes §1
 

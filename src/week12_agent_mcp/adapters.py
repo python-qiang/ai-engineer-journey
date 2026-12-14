@@ -42,10 +42,12 @@ def _wrap(func):
     return run
 
 
-def to_langchain(names=None) -> list[StructuredTool]:
+def to_langchain(names=None, specs: dict | None = None) -> list[StructuredTool]:
+    """specs: a TOOLS-shaped dict (week 17's code_tools_for another repo); default the httpx TOOLS."""
+    specs = specs or TOOLS
     tools = []
-    for name in names or TOOLS:
-        func, args_model, description = TOOLS[name]
+    for name in names or specs:
+        func, args_model, description = specs[name]
         tools.append(
             StructuredTool.from_function(
                 func=_wrap(func),
