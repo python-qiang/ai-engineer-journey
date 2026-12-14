@@ -481,3 +481,18 @@ Kiro 的做法相同：system prompt 里只有 skill 目录（id + 描述），�
 | doubao-seed-2.0-lite / 2.0-mini | json_schema 符合；指定股票工具时 symbol 填"北京" |
 
 额度列表里还有两笔用不了：`deepseek-v4-pro`（版本 260425，预览版）和 `doubao-seed-2-0-pro`，平台状态是 Shutdown（`arkcli api model.list_foundation_model_versions` 可查），调用返回 404。额度列表不会因为模型下线而去掉那一行，所以**额度在不等于能用**，接入前先查状态、发一次请求。
+
+### 9.6 用过的模型，按实际表现分档（2026-12-14，第 16 周之后回看）
+
+不是同一批题上的正面对比：每个模型参与的实验不同，很多实验强模型都到顶了。下面按"在有区分度的实验里的表现"粗分三档，档内不再细排。
+
+| 档 | 模型 | 依据 |
+|---|---|---|
+| 强 | glm-5.4、qwen4-max、kimi-k3.1-pro（**开思考**） | 13g 去掉 get_impact 的宽任务：SCNet 单 Agent 4/12，这三个基本全对，固定拆分时写的子任务方向也都对。kimi 关思考时约 1/3 不调工具、直接编结果（§9.3），所以只算"开思考的 kimi" |
+| 强 | deepseek-v4-pro（GA） | 13a 12/12；13g 当 reviewer 指出了任务描述的歧义；用得少，证据不多 |
+| 中 | deepseek-v4.1-flash / economy、doubao-seed-2.1-pro、doubao-seed-2.0-lite / mini、glm-5.2、glm-5.3-flash | 15 周的预算、护栏、容错、自纠错交叉验证都和 SCNet 一致或更好；16c 当裁判和人工一致 52/55；但 doubao-2.0-lite 在 16b 也有"拿到名单就停、不查位置"（pass@1 71%），deepseek-v4-flash 在 16e 注入测试里 8 次中招 3 次 |
+| 中 | SCNet-Max（主力） | 工具调用和 Harness 类任务都稳；多步推理和细节偏弱：13g 宽任务 4/12、拆分时 96 个子任务里 15 个方向写反、16a 影响分析题常常不查定义位置；不执行 json_schema |
+| 弱 | tongyi-xiaomi 系列、本地 qwen3:4b、qwen2.5:1.5b | tongyi-xiaomi 收下 response_format / tool_choice 却不执行、自己编公司译名；qwen3:4b 在 15e 第一版 17/24；qwen3:4b-instruct 在 16e 对照组只答对 1/8；1.5B 读不懂反馈、会把工具调用写成正文 |
+
+另外几个只用于单项任务、不参与分档：qwen4-35b-a3b、qwen-plus（第 8 周生成）、doubao-seed-2.1-lite / 2.1-turbo（重排、轨迹裁判）。
+同一模型在不同平台、不同思考开关下表现可能不同（§9.2 的 tool_choice 差异、§9.3 的 kimi），换平台要重新测。
