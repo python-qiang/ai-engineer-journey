@@ -50,6 +50,9 @@ TARGETS = {
     "ark/glm-5.2": {"thinking": {"type": "disabled"}},
     "ark/glm-5.3-flash": {"thinking": {"type": "disabled"}},
     "ark/deepseek-v4.1-flash-economy": {"thinking": {"type": "disabled"}},
+    "ark/doubao-seed-2.1-turbo": {"thinking": {"type": "disabled"}},
+    "ark/doubao-seed-2.0-lite": {"thinking": {"type": "disabled"}},
+    "ark/doubao-seed-2.0-mini": {"thinking": {"type": "disabled"}},
 }
 THINKING_OFF = {
     "bailian": {"enable_thinking": False},

@@ -5,7 +5,13 @@
 
 ## 当前位置
 
-**Week 15（Agent Harness）全部完成（2026-12-14）：15a-15f；下一个是 Week 16 自动化评估（开课前先复审大纲第 16 周）**
+**Week 16（自动化评估）进行中：复审完成（2026-12-14），下一个是 16a 产品评估集 + 确定性评分器**
+
+- 复审（2026-12-14）：复审块和任务拆分（16a-16g）在大纲第 16 周。装了 `ragas==0.4.4`、`agentevals==0.0.9`（带进 `openevals==0.2.6`）；Ragas 遥测用 `.env.dev` 的 `RAGAS_DO_NOT_TRACK=true` 关掉；DeepEval 不装（降级依赖、带遥测）
+- 额度（2026-12-14 查询）：SCNet-Max 约 9737 万（四笔，12-17 到 12-20 滚动到期，用户每天签到补）。方舟新接入 doubao-seed-2.1-turbo / 2.0-lite / 2.0-mini（各 50 万，week12 notes §9.5），加上 glm-5.4 约 14 万、glm-5.3-flash 约 16.6 万、deepseek-v4.1-flash 约 15.8 万、deepseek-v4-flash 约 14.3 万、deepseek-v4-pro-ga 约 10.6 万、doubao-seed-2.1-pro 约 6 万，合计约 230 万。`deepseek-v4-pro`（260425）和 `doubao-seed-2-0-pro` 的额度还在，但模型已下线（404）
+- 16c 需要用户盲标 20 条（不看教练的标签），用来算两人一致率；用户不方便时改用"教练标注 + 两个不同系列的强模型复核"
+
+**Week 15（Agent Harness）全部完成（2026-12-14）：15a-15f**
 
 - 15a（2026-12-11）：`framework/harness.py`（TaskStore 状态机 + 事件日志、AgentRuntime 启动 / 恢复 / 取消）。SCNet-Max 48 次 kill / 恢复，约 58 万 token。见 week15 notes §1
 - 15b（2026-12-13）：`harness.py` 加 Budget / 重复调用检测（要求结果也相同）/ with_repeat_note / 超限后的回答。SCNet-Max 40 次约 80 万 token；交叉验证用方舟 `deepseek-v4.1-flash-economy`（新探测的模型，50 万），只跑了 3 种和模型有关的配置，用了约 44 万。见 week15 notes §2

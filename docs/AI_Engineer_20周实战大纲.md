@@ -2696,6 +2696,53 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 - [ ]  有覆盖上面 5 项的产品级评估集，以及基线 vs 当前版本的对比报告
 
+#### 开课复审（2026-12-14）
+
+**前面已经做过的评估，本周不重学：**
+
+| 内容 | 在哪做过 |
+|------|---------|
+| 实验 runner（Variant、repeats、accuracy / latency / token） | 第 2 周 04e `framework/experiment.py` |
+| 固定用例跑分、parity / snapshot 测试 | 第 2 周 05b |
+| hit@k / MRR，dev / test 分开 | 第 5、6、10 周 |
+| RAG Triad（LLM 当裁判）、失败归因 | 第 8 周 08b `framework/rag_eval.py` |
+| 闭卷基线、LLM 评委和关键词判分对照（109/112 一致） | 第 10 周 10e |
+| DSPy 的 Signature / Metric / Optimizer（BootstrapFewShot） | 第 9 周 05b |
+| 在线检查（不需要标准答案）、回归用例、annotation 挂回 trace | 第 14 周 14e |
+| LangSmith 的 Dataset + Experiment | 第 14 周 14f |
+
+所以原大纲 §1 "手动打 1-5 分"、§2 "跑通 ragas 官方示例"、§5 "持续监控" 不单独做。本周要补的是前面一直没解决的几件事：
+
+- **题目到顶**：第 12-15 周强模型反复满分，按自己的规则不能下"谁更好"的结论。评估集要有难度分层，重点是去掉 `get_impact` 后的多跳题、动态调用（静态分析解析不了，正确答案是"需要验证"）、更深的影响范围；目标是主力模型分数落在 40-80%，留出区分空间
+- **题太少**：`hard_tasks` 只有 8 道。产品级题目改为**从调用图自动生成**（第 10 周 10f 的 callgraph 和 13g 的 AST 已经能算出标准答案），人工只审题目措辞和抽查标准答案
+- **样例自己造**：Anthropic 代码审核小记（94227003）的做法——**用真实故障做评测集**。本项目的真实故障就是前几周记下来的失败：14e 的 `regression_cases.json`、13e/13g 里方向写反的子任务、15e 的编名字和漏查。题目分 regression（回归：以前错过、修好了，不能再错）和 capability（能力：还做不好、用来衡量进步）两类（概念来自 Anthropic 2026 年关于 Agent 评估的文章，教练的知识，未核实原文）
+- **一次结果不可信**：第 2 周 04a 已经看到"单次跑分有随机性"，但后面一直只跑 1-2 次。本周补统计：重复运行、bootstrap 置信区间（bootstrap：有放回地重抽题目算很多次分数，看分数的波动范围）、同一批题上两种配置的配对比较、pass@k（k 次里至少对一次）和 pass^k（k 次全对，Agent 上线更该看这个；来自 τ-bench，教练的知识）、"要多少题才能分出 5 个百分点"
+- **裁判本身要评估**：第 8 周的 Triad 裁判误判过、10e 只和关键词比过一次。本周拿人工标注当 ground truth（标准答案），测裁判的一致率和 Cohen's kappa（扣除碰巧一致后的一致程度）；比较二元判断（对 / 错）和 1-5 分、有无参考答案、有无 rubric（评分细则）；测已知偏差：position bias（位置偏差：两两比较时偏向放在前面的）、verbosity bias（偏向长回答）、self-preference（偏向自己家模型写的）；多个裁判模型对比
+  - 人工标注：教练按 rubric 先标全部；**用户另标 20 条（盲标，不看教练的标签）**，算两人之间的一致率——这正是原大纲 §1 任务 3 "能否让另一个人用同样标准打出相似的分"。用户不方便标时，退回到"教练标注 + 两个不同系列的强模型复核"
+- **评估代码审核**（承接 13g 的 reviewer 和小记 94227003）：在 13g 的沙箱任务上，用"埋了真实类型 bug 的改动"测审核召回、用"已知没问题的改动"测无效意见比例；轮数上限、后几轮只看新改动
+
+**框架选型（2026-12-14 安装并读源码确认）：**
+- `ragas==0.4.4`：指标改成 `ragas.metrics.collections` 下的独立类（`Faithfulness(llm=...)`、`await metric.ascore(...)`），LLM 用 `llm_factory(model, client=AsyncOpenAI(base_url=...))` 接任意 OpenAI 兼容平台，内部用 instructor 的 JSON 模式做结构化输出。在 SCNet-Max 上冒烟通过（"5 秒超时 + 默认重试 3 次"对只说了超时的资料，Faithfulness = 0.5）。
+  **Ragas 默认把使用统计发到 `t.explodinggradients.com`**，已在 `.env.dev` 设 `RAGAS_DO_NOT_TRACK=true`
+- `agentevals==0.0.9`（带进 `openevals==0.2.6`，LangChain 官方的轻量评估库）：轨迹匹配（strict / unordered / subset / superset，参数可忽略）和 LLM 轨迹裁判
+- **DeepEval 不装**：4.3.7 会把 click、rich、tabulate 降级，带进 posthog 遥测和一整套 pytest 插件；功能和 Ragas + openevals 重叠，只做概念对照
+- DSPy 3.5 自带 `dspy.GEPA`（依赖 `gepa==0.1.4`，已装）和 `MIPROv2`：回收第 9 周留下的"自动优化留到评估之后"
+- LangSmith 的 evaluate 14f 已跑通，本周不重复；CI 用本地 pytest + 缓存，不上传
+
+**任务拆分**（一个文件一个任务）：
+- 16a 产品评估集 + 确定性评分器：北极星的 5 项（知识问答、证据准确率、影响范围召回率、编造率 / 该说"需要验证"时有没有说、结构化代码关系检索 vs 关键词 / 普通 RAG 的收益）；题目从调用图生成 + 第 10 周 56 题 + 真实故障回归题；难度分层、dev / test；评分器全是代码（文件和行号核对、调用边是否在图里、名字是否存在），不用模型
+- 16b 统计：SCNet-Max 在 dev 上重复运行，bootstrap 置信区间、配对比较、pass@k / pass^k、题量和能分辨的差距；回头看前几周哪些结论在置信区间里站不住
+- 16c LLM-as-Judge 校准：人工标注 → 裁判一致率 / kappa；二元 vs 1-5 分、有无参考答案和 rubric；三种偏差；SCNet 和方舟几个模型当裁判对比；每次裁判的成本
+- 16d RAG 评估：Ragas 的 Faithfulness / Context Precision / Context Recall / Response Relevancy 在 10e 已有回答上跑（不重新生成），和第 8 周 Triad、10e 评委、关键词判分对照；读 Ragas 的 prompt 看它怎么拆论断；不一致的逐条看
+- 16e Agent 评估：结果（outcome）vs 轨迹（trajectory）——agentevals 的轨迹匹配和 LLM 轨迹裁判 vs 16a 的确定性评分；步骤效率、工具选择、"答案对但过程错"（凭记忆答对）和"过程对但答案错"；安全评估（12e / 15d 的注入样例里，Agent 有没有做不该做的动作）
+- 16f 评估代码审核 Agent：13g 沙箱任务 + 埋 bug 的改动 + 已知没问题的改动；召回、无效意见比例、轮数上限；比较 reviewer 的两版 prompt
+- 16g 评估驱动迭代：一键 `eval.py`（缓存、dev / test、报告）+ pytest 回归门槛（regression 题必须全过）；基线 vs 当前版本（北极星第 5 项：有 / 无调用图工具）的完整对比报告；用 GEPA 在 dev 上优化一个 prompt，在 test 上检查有没有过拟合；本周总结
+
+**模型：**
+- 被测系统主力 `scnet/SCNet-Max`（关思考）：会犯错，正好检验评估集能不能区分好坏；剩约 9737 万，分四笔滚动到期
+- 裁判和交叉验证用方舟：glm-5.4（约 14 万）、deepseek-v4-pro（GA 版，约 10.6 万）、doubao-seed-2.1-pro（约 6 万）、deepseek-v4.1-flash（约 15.8 万）、deepseek-v4-flash（约 14.3 万）、glm-5.3-flash（约 16.6 万），以及 2026-12-14 新接入的 doubao-seed-2.1-turbo / 2.0-lite / 2.0-mini（各 50 万，都支持 json_schema，探测结果见 week12 notes §9.5）。方舟合计约 230 万
+- SCNet-Max 不当主裁判（不执行 json_schema，推理细节差）；它当裁判时的表现作为 16c 的一个对照
+
 #### 本周验收标准
 
 - [ ]  构建了包含 30+ 问题的评估数据集

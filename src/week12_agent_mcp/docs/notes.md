@@ -467,3 +467,17 @@ Kiro 的做法相同：system prompt 里只有 skill 目录（id + 描述），�
 ### 9.4 怎么用
 
 `chat_model("ark/kimi-k3.1-pro")`、`chat_model("scnet/SCNet-Max")`：前缀选平台，`framework/providers.py` 补上带版本的模型 ID，并按平台的写法传思考开关。前缀用 `/` 而不用 `:`，因为 Ollama 的模型名已经用了 `:`(`qwen3:4b`)。SCNet 只允许 SCNet-Max，其他模型在发请求之前就报错。`ensure_quota` 会按前缀去对应平台查余额。
+
+### 9.5 后来补接的方舟模型（2026-12-13 / 12-14）
+
+方舟账号里还有几笔没用过的 50 万免费额度，模型不用另外开通就能调用。同一组探测各跑一遍：
+
+| 模型 | 和上表不同的地方 |
+|---|---|
+| glm-5.2 | 工具调用正常；json_object / json_schema 都不执行 |
+| glm-5.3-flash | 关不掉思考；`tool_choice` 的 required / none 不执行 |
+| deepseek-v4.1-flash-economy | 各项正常 |
+| doubao-seed-2.1-turbo | json_schema 符合；`required` + 无关问题时**编出一个不存在的工具** `ToolError`（自己写了一段"未找到工具"的参数） |
+| doubao-seed-2.0-lite / 2.0-mini | json_schema 符合；指定股票工具时 symbol 填"北京" |
+
+额度列表里还有两笔用不了：`deepseek-v4-pro`（版本 260425，预览版）和 `doubao-seed-2-0-pro`，平台状态是 Shutdown（`arkcli api model.list_foundation_model_versions` 可查），调用返回 404。额度列表不会因为模型下线而去掉那一行，所以**额度在不等于能用**，接入前先查状态、发一次请求。

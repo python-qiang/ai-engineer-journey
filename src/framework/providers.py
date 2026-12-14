@@ -69,6 +69,10 @@ PROVIDERS = {
             "glm-5.2": "glm-5-2-260617",
             "glm-5.3-flash": "glm-5-3-flash-260828",
             "deepseek-v4.1-flash-economy": "deepseek-v4-1-flash-economy-261017",
+            # 2026-12-14: more unused 500K quotas; deepseek-v4-pro-260425 and doubao-seed-2-0-pro are shut down (404)
+            "doubao-seed-2.1-turbo": "doubao-seed-2-1-turbo-260628",
+            "doubao-seed-2.0-lite": "doubao-seed-2-0-lite-260428",
+            "doubao-seed-2.0-mini": "doubao-seed-2-0-mini-260428",
         },
     ),
     "scnet": Provider(

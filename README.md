@@ -22,6 +22,7 @@
 - **Agent / 工具协议**: LangChain create_agent, MCP Python SDK 1.30 (FastMCP), langchain-mcp-adapters
 - **编排**: LangGraph 1.3 (langgraph-checkpoint-sqlite)
 - **可观测性**: OpenTelemetry SDK + OpenInference, Phoenix(本机), LangSmith
+- **评估**: Ragas 0.4, agentevals / openevals, DSPy GEPA
 - **后续**: FastAPI, Next.js
 
 ## 项目结构
