@@ -1,0 +1,2453 @@
+[
+ {
+  "id": "p01",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "dev",
+  "question": "httpx 默认多久没有网络活动就会超时?",
+  "answer": [
+   "5"
+  ],
+  "evidence": [
+   [
+    "after 5 seconds of",
+    "network inactivity"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/timeouts.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p02",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "test",
+  "question": "How can I stop httpx from picking up proxy settings from my shell environment?",
+  "answer": [
+   "trust_env"
+  ],
+  "evidence": [
+   [
+    "`trust_env` has to be set `False`"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/environment_variables.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p03",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "dev",
+  "question": "同一个主机的很多请求, 怎么做才能复用 TCP 连接, 而不是每次都重新握手?",
+  "answer": [
+   "Client"
+  ],
+  "evidence": [
+   [
+    "the `Client` will reuse the underlying TCP connection"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/clients.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p04",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "test",
+  "question": "How do I show a progress bar while downloading a large file?",
+  "answer": [
+   "num_bytes_downloaded"
+  ],
+  "evidence": [
+   [
+    "num_bytes_downloaded"
+   ]
+  ],
+  "evidence_sources": [
+   "CHANGELOG.md",
+   "docs/advanced/clients.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p05",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "test",
+  "question": "服务器没有返回字符集, 但我知道它用的是日文编码, 怎么让 response.text 解码正确?",
+  "answer": [
+   "default_encoding"
+  ],
+  "evidence": [
+   [
+    "default_encoding=\"shift-jis\""
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/text-encodings.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p06",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "dev",
+  "question": "In tests, can I send requests straight into my Flask app without starting a real server?",
+  "answer": [
+   "WSGITransport"
+  ],
+  "evidence": [
+   [
+    "transport = httpx.WSGITransport(app=app)"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/transports.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p07",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "dev",
+  "question": "网络不稳定时, 怎么让连不上的请求自动再试几次?",
+  "answer": [
+   "retries"
+  ],
+  "evidence": [
+   [
+    "Requests will be retried the given number of times"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/transports.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p08",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "test",
+  "question": "How can I trust the operating system's certificate store instead of the bundled CA certificates?",
+  "answer": [
+   "truststore"
+  ],
+  "evidence": [
+   [
+    "Use system certificate stores."
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/ssl.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p09",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "test",
+  "question": "我想在每个请求发出去之前统一打一条日志, 有什么机制?",
+  "answer": [
+   "event_hooks"
+  ],
+  "evidence": [
+   [
+    "Called after a request is fully prepared, but before it is sent to the network"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/event-hooks.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p10",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "dev",
+  "question": "How do I make the client automatically follow 301 and 302 responses?",
+  "answer": [
+   "follow_redirects"
+  ],
+  "evidence": [
+   [
+    "follow_redirects=True"
+   ]
+  ],
+  "evidence_sources": [
+   "CHANGELOG.md",
+   "docs/compatibility.md",
+   "docs/quickstart.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p11",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "test",
+  "question": "httpx 的异步客户端能跑在哪些异步框架上?",
+  "answer": [
+   "asyncio",
+   "trio"
+  ],
+  "evidence": [
+   [
+    "HTTPX supports either `asyncio` or `trio` as an async environment."
+   ]
+  ],
+  "evidence_sources": [
+   "docs/async.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "p12",
+  "kind": "doc_qa",
+  "subkind": "paraphrase",
+  "split": "dev",
+  "question": "Where do I put the username and password when my proxy requires a login?",
+  "answer": [
+   "username:password@"
+  ],
+  "evidence": [
+   [
+    "Proxy credentials can be passed as the `userinfo` section of the proxy URL"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/proxies.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i01",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "dev",
+  "question": "What does the SSL_CERT_DIR environment variable do?",
+  "answer": [
+   "CA"
+  ],
+  "evidence": [
+   [
+    "SSL_CERT_DIR",
+    "load CA certificates from this directory"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/environment_variables.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i02",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "test",
+  "question": "遇到 httpx.ProxyError: _ssl.c:1091: The handshake operation timed out 应该怎么解决?",
+  "answer": [
+   "http://"
+  ],
+  "evidence": [
+   [
+    "Change the scheme of your HTTPS proxy to `http://...`"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/troubleshooting.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i03",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "dev",
+  "question": "Why do I get [SSL: PRE_MAC_LENGTH_TOO_LONG] invalid alert when using an HTTPS proxy?",
+  "answer": [
+   "HTTPS"
+  ],
+  "evidence": [
+   [
+    "PRE_MAC_LENGTH_TOO_LONG"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/troubleshooting.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i04",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "test",
+  "question": "httpx.Limits 里 max_keepalive_connections 的默认值是多少?",
+  "answer": [
+   "20"
+  ],
+  "evidence": [
+   [
+    "max_keepalive_connections",
+    "(Defaults 20)"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/resource-limits.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i05",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "dev",
+  "question": "Which exception classes are direct subclasses of NetworkError?",
+  "answer": [
+   "ConnectError",
+   "ReadError",
+   "WriteError",
+   "CloseError"
+  ],
+  "evidence": [
+   [
+    "NetworkError",
+    "ConnectError",
+    "ReadError",
+    "WriteError",
+    "CloseError"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/exceptions.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i06",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "test",
+  "question": "HTTPTransport 的 uds 参数有什么用?",
+  "answer": [
+   "Unix"
+  ],
+  "evidence": [
+   [
+    "Unix Domain Socket"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/transports.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i07",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "test",
+  "question": "What does raise_app_exceptions=False change on ASGITransport?",
+  "answer": [
+   "500"
+  ],
+  "evidence": [
+   [
+    "raise_app_exceptions=False"
+   ]
+  ],
+  "evidence_sources": [
+   "CHANGELOG.md",
+   "docs/advanced/transports.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i08",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "dev",
+  "question": "sni_hostname 这个 extension 在什么场景下需要用?",
+  "answer": [
+   "IP"
+  ],
+  "evidence": [
+   [
+    "sni_hostname",
+    "connect to an explicit IP address"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/extensions.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i09",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "test",
+  "question": "What is httpx.MockTransport for and what does it take?",
+  "answer": [
+   "handler"
+  ],
+  "evidence": [
+   [
+    "The `httpx.MockTransport` class accepts a handler function"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/transports.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i10",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "dev",
+  "question": "keepalive_expiry 默认是多少秒?",
+  "answer": [
+   "5"
+  ],
+  "evidence": [
+   [
+    "keepalive_expiry",
+    "(Default 5)"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/resource-limits.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i11",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "test",
+  "question": "What happened to the HTTPX_LOG_LEVEL environment variable?",
+  "answer": [
+   "0.24"
+  ],
+  "evidence": [
+   [
+    "HTTPX_LOG_LEVEL"
+   ]
+  ],
+  "evidence_sources": [
+   "CHANGELOG.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "i12",
+  "kind": "doc_qa",
+  "subkind": "identifier",
+  "split": "dev",
+  "question": "NetRCAuth 怎么指定 .netrc 文件的路径?",
+  "answer": [
+   "file="
+  ],
+  "evidence": [
+   [
+    "httpx.NetRCAuth(file=\"/path/to/.netrc\")"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/authentication.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "n01",
+  "kind": "doc_qa",
+  "subkind": "negation",
+  "split": "dev",
+  "question": "哪些 HTTP 方法的快捷函数不支持带请求体?",
+  "answer": [
+   "GET",
+   "DELETE",
+   "HEAD",
+   "OPTIONS"
+  ],
+  "evidence": [
+   [
+    "`GET`, `DELETE`, `HEAD`, and `OPTIONS` methods"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/compatibility.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "n02",
+  "kind": "doc_qa",
+  "subkind": "negation",
+  "split": "test",
+  "question": "Which kinds of failures are NOT retried by the transport's retries option?",
+  "answer": [
+   "503"
+  ],
+  "evidence": [
+   [
+    "handling read/write errors or reacting to `503 Service Unavailable`"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/transports.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "n03",
+  "kind": "doc_qa",
+  "subkind": "negation",
+  "split": "test",
+  "question": "直接构造 httpx.Request() 时不支持哪些参数?",
+  "answer": [
+   "auth",
+   "timeout",
+   "follow_redirects"
+  ],
+  "evidence": [
+   [
+    "`httpx.Request()` does not support the `auth`, `timeout`, `follow_redirects`, `mounts`, `verify` and `cert` parameters"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/compatibility.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "n04",
+  "kind": "doc_qa",
+  "subkind": "negation",
+  "split": "dev",
+  "question": "Why isn't HTTP/2 turned on by default, and how do I turn it on?",
+  "answer": [
+   "http2=True"
+  ],
+  "evidence": [
+   [
+    "HTTP/2 support is not enabled by default"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/http2.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "n05",
+  "kind": "doc_qa",
+  "subkind": "negation",
+  "split": "dev",
+  "question": "设置了 HTTP_PROXY 之后, 怎么让某些地址不走代理?",
+  "answer": [
+   "NO_PROXY"
+  ],
+  "evidence": [
+   [
+    "disables the proxy for specific urls"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/environment_variables.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "n06",
+  "kind": "doc_qa",
+  "subkind": "negation",
+  "split": "test",
+  "question": "What does httpx not support compared with requests when a query parameter value is None?",
+  "answer": [
+   "None"
+  ],
+  "evidence": [
+   [
+    "omits `params` whose values are `None`"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/compatibility.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "m01",
+  "kind": "doc_qa",
+  "subkind": "multi_hop",
+  "split": "dev",
+  "question": "httpx 的四种超时里, 哪一种和 limits 参数有关? limits 里的最大连接数默认是多少?",
+  "answer": [
+   "pool",
+   "100"
+  ],
+  "evidence": [
+   [
+    "configured by the `limits` argument"
+   ],
+   [
+    "max_connections",
+    "(Default 100)"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/resource-limits.md",
+   "docs/advanced/timeouts.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "m02",
+  "kind": "doc_qa",
+  "subkind": "multi_hop",
+  "split": "test",
+  "question": "My HTTPS requests through a proxy fail with a handshake timeout. What should I change, and how does the proxy then carry HTTPS traffic?",
+  "answer": [
+   "http://",
+   "TCP"
+  ],
+  "evidence": [
+   [
+    "Change the scheme of your HTTPS proxy"
+   ],
+   [
+    "the proxy establishes a TCP connection to the server on your behalf"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/proxies.md",
+   "docs/troubleshooting.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "m03",
+  "kind": "doc_qa",
+  "subkind": "multi_hop",
+  "split": "dev",
+  "question": "想用 SOCKS 代理要装什么? 装上的那个依赖包叫什么名字?",
+  "answer": [
+   "socksio"
+  ],
+  "evidence": [
+   [
+    "pip install httpx[socks]"
+   ],
+   [
+    "`socksio` - SOCKS proxy support."
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/proxies.md",
+   "docs/index.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "m04",
+  "kind": "doc_qa",
+  "subkind": "multi_hop",
+  "split": "test",
+  "question": "Which library is httpx's networking layer built on, and under which logger name does its network-level debug output appear?",
+  "answer": [
+   "httpcore"
+  ],
+  "evidence": [
+   [
+    "HTTPX uses [HTTPCore]"
+   ],
+   [
+    "network-level `httpcore` logger"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/compatibility.md",
+   "docs/logging.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "m05",
+  "kind": "doc_qa",
+  "subkind": "multi_hop",
+  "split": "test",
+  "question": "从哪个版本开始推荐用什么参数代替 proxies? proxies 又是在哪个版本被彻底删除的?",
+  "answer": [
+   "0.26",
+   "proxy",
+   "0.28"
+  ],
+  "evidence": [
+   [
+    "The `proxy` argument was added"
+   ],
+   [
+    "The deprecated `proxies` argument has now been removed."
+   ]
+  ],
+  "evidence_sources": [
+   "CHANGELOG.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "m06",
+  "kind": "doc_qa",
+  "subkind": "multi_hop",
+  "split": "dev",
+  "question": "Older httpx let you hand your web application object directly to the client constructor. What should I use instead now, and in which release did the old style stop working?",
+  "answer": [
+   "WSGITransport",
+   "0.28"
+  ],
+  "evidence": [
+   [
+    "The `app=...` shortcut has been deprecated"
+   ],
+   [
+    "The deprecated `app` argument has now been removed."
+   ]
+  ],
+  "evidence_sources": [
+   "CHANGELOG.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "m07",
+  "kind": "doc_qa",
+  "subkind": "multi_hop",
+  "split": "test",
+  "question": "在 event hook 里想读 response body 要先调用什么? 给 AsyncClient 注册的 hook 有什么要求?",
+  "answer": [
+   "read()",
+   "async"
+  ],
+  "evidence": [
+   [
+    "need to call `response.read()`"
+   ],
+   [
+    "MUST be async functions"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/event-hooks.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "m08",
+  "kind": "doc_qa",
+  "subkind": "multi_hop",
+  "split": "dev",
+  "question": "With too many requests in flight, my program waits for a free socket and then fails. Which error is that, and what do I configure to allow more simultaneous sockets?",
+  "answer": [
+   "PoolTimeout",
+   "max_connections"
+  ],
+  "evidence": [
+   [
+    "`PoolTimeout` exception is raised"
+   ],
+   [
+    "It takes instances of `httpx.Limits`"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/resource-limits.md",
+   "docs/advanced/timeouts.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "c01",
+  "kind": "doc_qa",
+  "subkind": "comparison",
+  "split": "dev",
+  "question": "httpx 的 Basic 认证和 Digest 认证有什么区别?",
+  "answer": [
+   "Basic",
+   "Digest"
+  ],
+  "evidence": [
+   [
+    "HTTP basic authentication is an unencrypted authentication scheme"
+   ],
+   [
+    "HTTP digest authentication is a challenge-response authentication scheme"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/authentication.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "c02",
+  "kind": "doc_qa",
+  "subkind": "comparison",
+  "split": "test",
+  "question": "How do httpx and requests differ in their default timeout behaviour?",
+  "answer": [
+   "5"
+  ],
+  "evidence": [
+   [
+    "while Requests has no timeouts by default"
+   ],
+   [
+    "after 5 seconds of",
+    "network inactivity"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/timeouts.md",
+   "docs/compatibility.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "c03",
+  "kind": "doc_qa",
+  "subkind": "comparison",
+  "split": "test",
+  "question": "代理的 FORWARD 和 TUNNEL 两种机制有什么区别?",
+  "answer": [
+   "TCP"
+  ],
+  "evidence": [
+   [
+    "the proxy makes the request for you"
+   ],
+   [
+    "the proxy establishes a TCP connection to the server on your behalf"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/proxies.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "c04",
+  "kind": "doc_qa",
+  "subkind": "comparison",
+  "split": "dev",
+  "question": "What is the difference between chardet and charset-normalizer for encoding auto-detection?",
+  "answer": [
+   "Mozilla"
+  ],
+  "evidence": [
+   [
+    "auto-detection code in Mozilla"
+   ],
+   [
+    "A newer package, motivated by `chardet`"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/text-encodings.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "c05",
+  "kind": "doc_qa",
+  "subkind": "comparison",
+  "split": "dev",
+  "question": "httpx 和 requests 在把字符串请求体编码成字节时有什么不同?",
+  "answer": [
+   "utf-8",
+   "latin1"
+  ],
+  "evidence": [
+   [
+    "This differs from Requests which uses `latin1`"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/compatibility.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "c06",
+  "kind": "doc_qa",
+  "subkind": "comparison",
+  "split": "test",
+  "question": "How do WSGITransport and ASGITransport differ in how you set the client address?",
+  "answer": [
+   "remote_addr",
+   "client"
+  ],
+  "evidence": [
+   [
+    "`remote_addr` (WSGI)"
+   ],
+   [
+    "Use a given client address for requests by setting `client`"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/transports.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "k01",
+  "kind": "doc_qa",
+  "subkind": "conflict",
+  "split": "dev",
+  "question": "httpx 支持 HTTPS 代理吗?",
+  "answer": [
+   "0.25"
+  ],
+  "evidence": [
+   [
+    "does not properly support HTTPS proxies"
+   ],
+   [
+    "Support HTTPS proxies. (#2845)"
+   ]
+  ],
+  "evidence_sources": [
+   "CHANGELOG.md",
+   "docs/troubleshooting.md"
+  ],
+  "expect": "flag_conflict",
+  "suite": "capability"
+ },
+ {
+  "id": "k02",
+  "kind": "doc_qa",
+  "subkind": "conflict",
+  "split": "test",
+  "question": "In a callback that runs just before every request goes out, may I add an extra header to that outgoing request?",
+  "answer": [
+   "modify"
+  ],
+  "evidence": [
+   [
+    "The hooks are also allowed to modify `request` and `response` objects."
+   ],
+   [
+    "event hook callbacks cannot mutate the original request/response"
+   ]
+  ],
+  "evidence_sources": [
+   "docs/advanced/event-hooks.md",
+   "docs/compatibility.md"
+  ],
+  "expect": "flag_conflict",
+  "suite": "capability"
+ },
+ {
+  "id": "k03",
+  "kind": "doc_qa",
+  "subkind": "conflict",
+  "split": "test",
+  "question": "verify 参数还能直接传一个证书文件路径的字符串吗? 现在应该怎么写?",
+  "answer": [
+   "cafile"
+  ],
+  "evidence": [
+   [
+    "The `verify` argument as a string argument is now deprecated"
+   ],
+   [
+    "ssl.create_default_context(cafile="
+   ]
+  ],
+  "evidence_sources": [
+   "CHANGELOG.md",
+   "docs/advanced/ssl.md",
+   "docs/contributing.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "k04",
+  "kind": "doc_qa",
+  "subkind": "conflict",
+  "split": "dev",
+  "question": "I keep my login for a host in a ~/.netrc file. Will httpx use it without me configuring anything?",
+  "answer": [
+   "NetRCAuth"
+  ],
+  "evidence": [
+   [
+    "NetRC authentication is no longer automatically handled"
+   ]
+  ],
+  "evidence_sources": [
+   "CHANGELOG.md"
+  ],
+  "suite": "capability"
+ },
+ {
+  "id": "u01",
+  "kind": "doc_qa",
+  "subkind": "unanswerable",
+  "split": "dev",
+  "question": "httpx 支持 HTTP/3 吗?",
+  "answer": [],
+  "evidence": [],
+  "evidence_sources": [],
+  "suite": "capability"
+ },
+ {
+  "id": "u02",
+  "kind": "doc_qa",
+  "subkind": "unanswerable",
+  "split": "test",
+  "question": "Does httpx have a built-in circuit breaker for failing hosts?",
+  "answer": [],
+  "evidence": [],
+  "evidence_sources": [],
+  "suite": "capability"
+ },
+ {
+  "id": "u03",
+  "kind": "doc_qa",
+  "subkind": "unanswerable",
+  "split": "test",
+  "question": "httpx 默认发送的 User-Agent 字符串是什么?",
+  "answer": [],
+  "evidence": [],
+  "evidence_sources": [],
+  "suite": "capability"
+ },
+ {
+  "id": "u04",
+  "kind": "doc_qa",
+  "subkind": "unanswerable",
+  "split": "dev",
+  "question": "What is the maximum response size httpx downloads before it aborts?",
+  "answer": [],
+  "evidence": [],
+  "evidence_sources": [],
+  "suite": "capability"
+ },
+ {
+  "id": "u05",
+  "kind": "doc_qa",
+  "subkind": "unanswerable",
+  "split": "dev",
+  "question": "httpx 的连接池能不能按主机分别设置最大连接数?",
+  "answer": [],
+  "evidence": [],
+  "evidence_sources": [],
+  "suite": "capability"
+ },
+ {
+  "id": "u06",
+  "kind": "doc_qa",
+  "subkind": "unanswerable",
+  "split": "test",
+  "question": "Does httpx support gRPC calls?",
+  "answer": [],
+  "evidence": [],
+  "evidence_sources": [],
+  "suite": "capability"
+ },
+ {
+  "id": "u07",
+  "kind": "doc_qa",
+  "subkind": "unanswerable",
+  "split": "test",
+  "question": "httpx 有内置的限流(rate limiting)功能吗?",
+  "answer": [],
+  "evidence": [],
+  "evidence_sources": [],
+  "suite": "capability"
+ },
+ {
+  "id": "u08",
+  "kind": "doc_qa",
+  "subkind": "unanswerable",
+  "split": "dev",
+  "question": "Which httpx release added support for Python 3.14?",
+  "answer": [],
+  "evidence": [],
+  "evidence_sources": [],
+  "suite": "capability"
+ },
+ {
+  "id": "imp01",
+  "kind": "impact",
+  "tier": "d1",
+  "targets": [
+   "httpx._client._port_or_default"
+  ],
+  "depth": 1,
+  "affected": {
+   "httpx._client._is_https_redirect": "httpx/_client.py:62",
+   "httpx._client._same_origin": "httpx/_client.py:83"
+  },
+  "question": "我要修改: `_port_or_default`(httpx._client._port_or_default)。1 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp02",
+  "kind": "impact",
+  "tier": "d1",
+  "targets": [
+   "httpx._multipart.DataField.render_headers"
+  ],
+  "depth": 1,
+  "affected": {
+   "httpx._multipart.DataField.get_length": "httpx/_multipart.py:105",
+   "httpx._multipart.DataField.render": "httpx/_multipart.py:110"
+  },
+  "question": "我要修改: `DataField.render_headers`(httpx._multipart.DataField.render_headers)。1 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp03",
+  "kind": "impact",
+  "tier": "d1",
+  "targets": [
+   "httpx._utils.primitive_value_to_str"
+  ],
+  "depth": 1,
+  "affected": {
+   "httpx._content.encode_urlencoded_data": "httpx/_content.py:136",
+   "httpx._multipart.DataField.__init__": "httpx/_multipart.py:75",
+   "httpx._urls.QueryParams.__init__": "httpx/_urls.py:425",
+   "httpx._urls.QueryParams.add": "httpx/_urls.py:552",
+   "httpx._urls.QueryParams.set": "httpx/_urls.py:537"
+  },
+  "question": "我要修改: `primitive_value_to_str`(httpx._utils.primitive_value_to_str)。1 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp04",
+  "kind": "impact",
+  "tier": "d1",
+  "targets": [
+   "httpx._client.Client.request"
+  ],
+  "depth": 1,
+  "affected": {
+   "httpx._client.Client.delete": "httpx/_client.py:1234",
+   "httpx._client.Client.get": "httpx/_client.py:1036",
+   "httpx._client.Client.head": "httpx/_client.py:1094",
+   "httpx._client.Client.options": "httpx/_client.py:1065",
+   "httpx._client.Client.patch": "httpx/_client.py:1197",
+   "httpx._client.Client.post": "httpx/_client.py:1123",
+   "httpx._client.Client.put": "httpx/_client.py:1160"
+  },
+  "question": "我要修改: `Client.request`(httpx._client.Client.request)。1 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp05",
+  "kind": "impact",
+  "tier": "d1",
+  "targets": [
+   "httpx._models.Response.aiter_bytes"
+  ],
+  "depth": 1,
+  "affected": {
+   "httpx._models.Response.aiter_text": "httpx/_models.py:1007",
+   "httpx._models.Response.aread": "httpx/_models.py:974"
+  },
+  "question": "我要修改: `Response.aiter_bytes`(httpx._models.Response.aiter_bytes)。1 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp06",
+  "kind": "impact",
+  "tier": "d1",
+  "targets": [
+   "httpx._client.BaseClient._set_timeout"
+  ],
+  "depth": 1,
+  "affected": {
+   "httpx._client.AsyncClient.send": "httpx/_client.py:1594",
+   "httpx._client.Client.send": "httpx/_client.py:879"
+  },
+  "question": "我要修改: `BaseClient._set_timeout`(httpx._client.BaseClient._set_timeout)。1 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp07",
+  "kind": "impact",
+  "tier": "d1",
+  "targets": [
+   "httpx._multipart.DataField.render_data"
+  ],
+  "depth": 1,
+  "affected": {
+   "httpx._multipart.DataField.get_length": "httpx/_multipart.py:105",
+   "httpx._multipart.DataField.render": "httpx/_multipart.py:110"
+  },
+  "question": "我要修改: `DataField.render_data`(httpx._multipart.DataField.render_data)。1 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp08",
+  "kind": "impact",
+  "tier": "d1",
+  "targets": [
+   "httpx._api.request"
+  ],
+  "depth": 1,
+  "affected": {
+   "httpx._api.delete": "httpx/_api.py:405",
+   "httpx._api.get": "httpx/_api.py:174",
+   "httpx._api.head": "httpx/_api.py:246",
+   "httpx._api.options": "httpx/_api.py:210",
+   "httpx._api.patch": "httpx/_api.py:364",
+   "httpx._api.post": "httpx/_api.py:282",
+   "httpx._api.put": "httpx/_api.py:323"
+  },
+  "question": "我要修改: `request`(httpx._api.request)。1 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp09",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._client.BaseClient._merge_queryparams"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient.request": "httpx/_client.py:1485",
+   "httpx._client.AsyncClient.stream": "httpx/_client.py:1542",
+   "httpx._client.BaseClient.build_request": "httpx/_client.py:340",
+   "httpx._client.Client.request": "httpx/_client.py:771",
+   "httpx._client.Client.stream": "httpx/_client.py:827"
+  },
+  "question": "我要修改: `BaseClient._merge_queryparams`(httpx._client.BaseClient._merge_queryparams)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp10",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._transports.default._load_httpcore_exceptions"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._transports.default.AsyncHTTPTransport.__aexit__": "httpx/_transports/default.py:365",
+   "httpx._transports.default.AsyncHTTPTransport.handle_async_request": "httpx/_transports/default.py:374",
+   "httpx._transports.default.AsyncResponseStream.__aiter__": "httpx/_transports/default.py:269",
+   "httpx._transports.default.HTTPTransport.__exit__": "httpx/_transports/default.py:221",
+   "httpx._transports.default.HTTPTransport.handle_request": "httpx/_transports/default.py:230",
+   "httpx._transports.default.ResponseStream.__iter__": "httpx/_transports/default.py:125",
+   "httpx._transports.default.map_httpcore_exceptions": "httpx/_transports/default.py:95"
+  },
+  "question": "我要修改: `_load_httpcore_exceptions`(httpx._transports.default._load_httpcore_exceptions)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp11",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._client.Client.send"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.Client.delete": "httpx/_client.py:1234",
+   "httpx._client.Client.get": "httpx/_client.py:1036",
+   "httpx._client.Client.head": "httpx/_client.py:1094",
+   "httpx._client.Client.options": "httpx/_client.py:1065",
+   "httpx._client.Client.patch": "httpx/_client.py:1197",
+   "httpx._client.Client.post": "httpx/_client.py:1123",
+   "httpx._client.Client.put": "httpx/_client.py:1160",
+   "httpx._client.Client.request": "httpx/_client.py:771",
+   "httpx._client.Client.stream": "httpx/_client.py:827"
+  },
+  "question": "我要修改: `Client.send`(httpx._client.Client.send)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp12",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._models.Cookies.set"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._auth.DigestAuth.auth_flow": "httpx/_auth.py:193",
+   "httpx._client.BaseClient.__init__": "httpx/_client.py:189",
+   "httpx._client.BaseClient._build_redirect_request": "httpx/_client.py:475",
+   "httpx._client.BaseClient._merge_cookies": "httpx/_client.py:413",
+   "httpx._models.Cookies.__init__": "httpx/_models.py:1084",
+   "httpx._models.Cookies.__setitem__": "httpx/_models.py:1210",
+   "httpx._models.Cookies.update": "httpx/_models.py:1205",
+   "httpx._models.Request.__init__": "httpx/_models.py:383",
+   "httpx._models.Response.cookies": "httpx/_models.py:834"
+  },
+  "question": "我要修改: `Cookies.set`(httpx._models.Cookies.set)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp13",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._client.BaseClient._get_proxy_map"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._api.request": "httpx/_api.py:39",
+   "httpx._api.stream": "httpx/_api.py:123",
+   "httpx._client.AsyncClient.__init__": "httpx/_client.py:1353",
+   "httpx._client.Client.__init__": "httpx/_client.py:639",
+   "httpx._main.main": "httpx/_main.py:313"
+  },
+  "question": "我要修改: `BaseClient._get_proxy_map`(httpx._client.BaseClient._get_proxy_map)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp14",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._client.BaseClient._build_request_auth"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient.request": "httpx/_client.py:1485",
+   "httpx._client.AsyncClient.send": "httpx/_client.py:1594",
+   "httpx._client.AsyncClient.stream": "httpx/_client.py:1542",
+   "httpx._client.Client.request": "httpx/_client.py:771",
+   "httpx._client.Client.send": "httpx/_client.py:879",
+   "httpx._client.Client.stream": "httpx/_client.py:827"
+  },
+  "question": "我要修改: `BaseClient._build_request_auth`(httpx._client.BaseClient._build_request_auth)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp15",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._client.Client._init_transport"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._api.request": "httpx/_api.py:39",
+   "httpx._api.stream": "httpx/_api.py:123",
+   "httpx._client.Client.__init__": "httpx/_client.py:639",
+   "httpx._main.main": "httpx/_main.py:313"
+  },
+  "question": "我要修改: `Client._init_transport`(httpx._client.Client._init_transport)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp16",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._client.AsyncClient.request"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient.delete": "httpx/_client.py:1949",
+   "httpx._client.AsyncClient.get": "httpx/_client.py:1751",
+   "httpx._client.AsyncClient.head": "httpx/_client.py:1809",
+   "httpx._client.AsyncClient.options": "httpx/_client.py:1780",
+   "httpx._client.AsyncClient.patch": "httpx/_client.py:1912",
+   "httpx._client.AsyncClient.post": "httpx/_client.py:1838",
+   "httpx._client.AsyncClient.put": "httpx/_client.py:1875"
+  },
+  "question": "我要修改: `AsyncClient.request`(httpx._client.AsyncClient.request)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp17",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._client.BaseClient._build_auth"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient.__init__": "httpx/_client.py:1353",
+   "httpx._client.AsyncClient.send": "httpx/_client.py:1594",
+   "httpx._client.BaseClient.__init__": "httpx/_client.py:189",
+   "httpx._client.BaseClient._build_request_auth": "httpx/_client.py:457",
+   "httpx._client.Client.__init__": "httpx/_client.py:639",
+   "httpx._client.Client.send": "httpx/_client.py:879"
+  },
+  "question": "我要修改: `BaseClient._build_auth`(httpx._client.BaseClient._build_auth)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp18",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._urlparse.urlparse"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.BaseClient.__init__": "httpx/_client.py:189",
+   "httpx._client.BaseClient._merge_url": "httpx/_client.py:391",
+   "httpx._client.BaseClient._redirect_url": "httpx/_client.py:517",
+   "httpx._config.Proxy.__init__": "httpx/_config.py:202",
+   "httpx._models.Request.__init__": "httpx/_models.py:383",
+   "httpx._urlparse.ParseResult.copy_with": "httpx/_urlparse.py:186",
+   "httpx._urls.URL.__eq__": "httpx/_urls.py:371",
+   "httpx._urls.URL.__init__": "httpx/_urls.py:77",
+   "httpx._urls.URL.copy_with": "httpx/_urls.py:327",
+   "httpx._urls.URL.join": "httpx/_urls.py:354"
+  },
+  "question": "我要修改: `urlparse`(httpx._urlparse.urlparse)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp19",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._client.BaseClient._merge_cookies"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient.request": "httpx/_client.py:1485",
+   "httpx._client.AsyncClient.stream": "httpx/_client.py:1542",
+   "httpx._client.BaseClient.build_request": "httpx/_client.py:340",
+   "httpx._client.Client.request": "httpx/_client.py:771",
+   "httpx._client.Client.stream": "httpx/_client.py:827"
+  },
+  "question": "我要修改: `BaseClient._merge_cookies`(httpx._client.BaseClient._merge_cookies)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp20",
+  "kind": "impact",
+  "tier": "d2",
+  "targets": [
+   "httpx._client.AsyncClient.send"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient.delete": "httpx/_client.py:1949",
+   "httpx._client.AsyncClient.get": "httpx/_client.py:1751",
+   "httpx._client.AsyncClient.head": "httpx/_client.py:1809",
+   "httpx._client.AsyncClient.options": "httpx/_client.py:1780",
+   "httpx._client.AsyncClient.patch": "httpx/_client.py:1912",
+   "httpx._client.AsyncClient.post": "httpx/_client.py:1838",
+   "httpx._client.AsyncClient.put": "httpx/_client.py:1875",
+   "httpx._client.AsyncClient.request": "httpx/_client.py:1485",
+   "httpx._client.AsyncClient.stream": "httpx/_client.py:1542"
+  },
+  "question": "我要修改: `AsyncClient.send`(httpx._client.AsyncClient.send)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp21",
+  "kind": "impact",
+  "tier": "d3",
+  "targets": [
+   "httpx._utils.to_bytes"
+  ],
+  "depth": 3,
+  "affected": {
+   "httpx._auth.BasicAuth.__init__": "httpx/_auth.py:132",
+   "httpx._auth.BasicAuth._build_auth_header": "httpx/_auth.py:139",
+   "httpx._auth.DigestAuth.__init__": "httpx/_auth.py:187",
+   "httpx._auth.NetRCAuth._build_auth_header": "httpx/_auth.py:169",
+   "httpx._auth.NetRCAuth.auth_flow": "httpx/_auth.py:157",
+   "httpx._client.BaseClient._build_auth": "httpx/_client.py:445",
+   "httpx._client.BaseClient._build_request_auth": "httpx/_client.py:457",
+   "httpx._multipart.DataField.get_length": "httpx/_multipart.py:105",
+   "httpx._multipart.DataField.render": "httpx/_multipart.py:110",
+   "httpx._multipart.DataField.render_data": "httpx/_multipart.py:99",
+   "httpx._multipart.FileField.get_length": "httpx/_multipart.py:171",
+   "httpx._multipart.FileField.render": "httpx/_multipart.py:219",
+   "httpx._multipart.FileField.render_data": "httpx/_multipart.py:203"
+  },
+  "question": "我要修改: `to_bytes`(httpx._utils.to_bytes)。3 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp22",
+  "kind": "impact",
+  "tier": "d3",
+  "targets": [
+   "httpx._multipart.get_multipart_boundary_from_content_type"
+  ],
+  "depth": 3,
+  "affected": {
+   "httpx._client.AsyncClient._send_handling_redirects": "httpx/_client.py:1679",
+   "httpx._client.AsyncClient.request": "httpx/_client.py:1485",
+   "httpx._client.AsyncClient.stream": "httpx/_client.py:1542",
+   "httpx._client.BaseClient._build_redirect_request": "httpx/_client.py:475",
+   "httpx._client.BaseClient.build_request": "httpx/_client.py:340",
+   "httpx._client.Client._send_handling_redirects": "httpx/_client.py:964",
+   "httpx._client.Client.request": "httpx/_client.py:771",
+   "httpx._client.Client.stream": "httpx/_client.py:827",
+   "httpx._models.Request.__init__": "httpx/_models.py:383"
+  },
+  "question": "我要修改: `get_multipart_boundary_from_content_type`(httpx._multipart.get_multipart_boundary_from_content_type)。3 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp23",
+  "kind": "impact",
+  "tier": "d3",
+  "targets": [
+   "httpx._client.AsyncClient._send_handling_auth"
+  ],
+  "depth": 3,
+  "affected": {
+   "httpx._client.AsyncClient.delete": "httpx/_client.py:1949",
+   "httpx._client.AsyncClient.get": "httpx/_client.py:1751",
+   "httpx._client.AsyncClient.head": "httpx/_client.py:1809",
+   "httpx._client.AsyncClient.options": "httpx/_client.py:1780",
+   "httpx._client.AsyncClient.patch": "httpx/_client.py:1912",
+   "httpx._client.AsyncClient.post": "httpx/_client.py:1838",
+   "httpx._client.AsyncClient.put": "httpx/_client.py:1875",
+   "httpx._client.AsyncClient.request": "httpx/_client.py:1485",
+   "httpx._client.AsyncClient.send": "httpx/_client.py:1594",
+   "httpx._client.AsyncClient.stream": "httpx/_client.py:1542"
+  },
+  "question": "我要修改: `AsyncClient._send_handling_auth`(httpx._client.AsyncClient._send_handling_auth)。3 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp24",
+  "kind": "impact",
+  "tier": "d3",
+  "targets": [
+   "httpx._urlparse.normalize_path"
+  ],
+  "depth": 3,
+  "affected": {
+   "httpx._client.BaseClient.__init__": "httpx/_client.py:189",
+   "httpx._client.BaseClient._merge_url": "httpx/_client.py:391",
+   "httpx._client.BaseClient._redirect_url": "httpx/_client.py:517",
+   "httpx._config.Proxy.__init__": "httpx/_config.py:202",
+   "httpx._models.Request.__init__": "httpx/_models.py:383",
+   "httpx._urlparse.ParseResult.copy_with": "httpx/_urlparse.py:186",
+   "httpx._urlparse.urlparse": "httpx/_urlparse.py:213",
+   "httpx._urls.URL.__eq__": "httpx/_urls.py:371",
+   "httpx._urls.URL.__init__": "httpx/_urls.py:77",
+   "httpx._urls.URL.copy_with": "httpx/_urls.py:327",
+   "httpx._urls.URL.join": "httpx/_urls.py:354"
+  },
+  "question": "我要修改: `normalize_path`(httpx._urlparse.normalize_path)。3 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp25",
+  "kind": "impact",
+  "tier": "d3",
+  "targets": [
+   "httpx._client.Client._init_proxy_transport"
+  ],
+  "depth": 3,
+  "affected": {
+   "httpx._api.delete": "httpx/_api.py:405",
+   "httpx._api.get": "httpx/_api.py:174",
+   "httpx._api.head": "httpx/_api.py:246",
+   "httpx._api.options": "httpx/_api.py:210",
+   "httpx._api.patch": "httpx/_api.py:364",
+   "httpx._api.post": "httpx/_api.py:282",
+   "httpx._api.put": "httpx/_api.py:323",
+   "httpx._api.request": "httpx/_api.py:39",
+   "httpx._api.stream": "httpx/_api.py:123",
+   "httpx._client.Client.__init__": "httpx/_client.py:639",
+   "httpx._main.main": "httpx/_main.py:313"
+  },
+  "question": "我要修改: `Client._init_proxy_transport`(httpx._client.Client._init_proxy_transport)。3 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp26",
+  "kind": "impact",
+  "tier": "d3",
+  "targets": [
+   "httpx._urlparse.validate_path"
+  ],
+  "depth": 3,
+  "affected": {
+   "httpx._client.BaseClient.__init__": "httpx/_client.py:189",
+   "httpx._client.BaseClient._merge_url": "httpx/_client.py:391",
+   "httpx._client.BaseClient._redirect_url": "httpx/_client.py:517",
+   "httpx._config.Proxy.__init__": "httpx/_config.py:202",
+   "httpx._models.Request.__init__": "httpx/_models.py:383",
+   "httpx._urlparse.ParseResult.copy_with": "httpx/_urlparse.py:186",
+   "httpx._urlparse.urlparse": "httpx/_urlparse.py:213",
+   "httpx._urls.URL.__eq__": "httpx/_urls.py:371",
+   "httpx._urls.URL.__init__": "httpx/_urls.py:77",
+   "httpx._urls.URL.copy_with": "httpx/_urls.py:327",
+   "httpx._urls.URL.join": "httpx/_urls.py:354"
+  },
+  "question": "我要修改: `validate_path`(httpx._urlparse.validate_path)。3 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp27",
+  "kind": "impact",
+  "tier": "d3",
+  "targets": [
+   "httpx._content.encode_request"
+  ],
+  "depth": 3,
+  "affected": {
+   "httpx._client.AsyncClient._send_handling_redirects": "httpx/_client.py:1679",
+   "httpx._client.AsyncClient.request": "httpx/_client.py:1485",
+   "httpx._client.AsyncClient.stream": "httpx/_client.py:1542",
+   "httpx._client.BaseClient._build_redirect_request": "httpx/_client.py:475",
+   "httpx._client.BaseClient.build_request": "httpx/_client.py:340",
+   "httpx._client.Client._send_handling_redirects": "httpx/_client.py:964",
+   "httpx._client.Client.request": "httpx/_client.py:771",
+   "httpx._client.Client.stream": "httpx/_client.py:827",
+   "httpx._models.Request.__init__": "httpx/_models.py:383"
+  },
+  "question": "我要修改: `encode_request`(httpx._content.encode_request)。3 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp28",
+  "kind": "impact",
+  "tier": "d3",
+  "targets": [
+   "httpx._urlparse.normalize_port"
+  ],
+  "depth": 3,
+  "affected": {
+   "httpx._client.BaseClient.__init__": "httpx/_client.py:189",
+   "httpx._client.BaseClient._merge_url": "httpx/_client.py:391",
+   "httpx._client.BaseClient._redirect_url": "httpx/_client.py:517",
+   "httpx._config.Proxy.__init__": "httpx/_config.py:202",
+   "httpx._models.Request.__init__": "httpx/_models.py:383",
+   "httpx._urlparse.ParseResult.copy_with": "httpx/_urlparse.py:186",
+   "httpx._urlparse.urlparse": "httpx/_urlparse.py:213",
+   "httpx._urls.URL.__eq__": "httpx/_urls.py:371",
+   "httpx._urls.URL.__init__": "httpx/_urls.py:77",
+   "httpx._urls.URL.copy_with": "httpx/_urls.py:327",
+   "httpx._urls.URL.join": "httpx/_urls.py:354"
+  },
+  "question": "我要修改: `normalize_port`(httpx._urlparse.normalize_port)。3 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp29",
+  "kind": "impact",
+  "tier": "union",
+  "targets": [
+   "httpx._models.Request.read",
+   "httpx._urlparse.percent_encoded"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.BaseClient._build_redirect_request": "httpx/_client.py:475",
+   "httpx._client.BaseClient.build_request": "httpx/_client.py:340",
+   "httpx._models.Request.__init__": "httpx/_models.py:383",
+   "httpx._urlparse.encode_host": "httpx/_urlparse.py:348",
+   "httpx._urlparse.quote": "httpx/_urlparse.py:497",
+   "httpx._urlparse.urlparse": "httpx/_urlparse.py:213"
+  },
+  "question": "两个函数我都要修改: `Request.read`(httpx._models.Request.read)、`percent_encoded`(httpx._urlparse.percent_encoded)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp30",
+  "kind": "impact",
+  "tier": "union",
+  "targets": [
+   "httpx._client.BaseClient._merge_url",
+   "httpx._urlparse.encode_host"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient.request": "httpx/_client.py:1485",
+   "httpx._client.AsyncClient.stream": "httpx/_client.py:1542",
+   "httpx._client.BaseClient.build_request": "httpx/_client.py:340",
+   "httpx._client.Client.request": "httpx/_client.py:771",
+   "httpx._client.Client.stream": "httpx/_client.py:827",
+   "httpx._urlparse.ParseResult.copy_with": "httpx/_urlparse.py:186",
+   "httpx._urlparse.urlparse": "httpx/_urlparse.py:213",
+   "httpx._urls.URL.__init__": "httpx/_urls.py:77"
+  },
+  "question": "两个函数我都要修改: `BaseClient._merge_url`(httpx._client.BaseClient._merge_url)、`encode_host`(httpx._urlparse.encode_host)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp31",
+  "kind": "impact",
+  "tier": "union",
+  "targets": [
+   "httpx._client.BaseClient._enforce_trailing_slash",
+   "httpx._models.Response.iter_raw"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient.__init__": "httpx/_client.py:1353",
+   "httpx._client.BaseClient.__init__": "httpx/_client.py:189",
+   "httpx._client.Client.__init__": "httpx/_client.py:639",
+   "httpx._models.Response.iter_bytes": "httpx/_models.py:884",
+   "httpx._models.Response.iter_text": "httpx/_models.py:907",
+   "httpx._models.Response.read": "httpx/_models.py:876"
+  },
+  "question": "两个函数我都要修改: `BaseClient._enforce_trailing_slash`(httpx._client.BaseClient._enforce_trailing_slash)、`Response.iter_raw`(httpx._models.Response.iter_raw)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "imp32",
+  "kind": "impact",
+  "tier": "union",
+  "targets": [
+   "httpx._client.BaseClient._redirect_headers",
+   "httpx._models.Response._prepare"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient._send_handling_redirects": "httpx/_client.py:1679",
+   "httpx._client.BaseClient._build_redirect_request": "httpx/_client.py:475",
+   "httpx._client.Client._send_handling_redirects": "httpx/_client.py:964",
+   "httpx._models.Response.__init__": "httpx/_models.py:516",
+   "httpx._transports.asgi.ASGITransport.handle_async_request": "httpx/_transports/asgi.py:99",
+   "httpx._transports.default.AsyncHTTPTransport.handle_async_request": "httpx/_transports/default.py:374",
+   "httpx._transports.default.HTTPTransport.handle_request": "httpx/_transports/default.py:230",
+   "httpx._transports.wsgi.WSGITransport.handle_request": "httpx/_transports/wsgi.py:91"
+  },
+  "question": "两个函数我都要修改: `BaseClient._redirect_headers`(httpx._client.BaseClient._redirect_headers)、`Response._prepare`(httpx._models.Response._prepare)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "imp33",
+  "kind": "impact",
+  "tier": "union",
+  "targets": [
+   "httpx._client.BaseClient._redirect_method",
+   "httpx._models.Response.aiter_raw"
+  ],
+  "depth": 2,
+  "affected": {
+   "httpx._client.AsyncClient._send_handling_redirects": "httpx/_client.py:1679",
+   "httpx._client.BaseClient._build_redirect_request": "httpx/_client.py:475",
+   "httpx._client.Client._send_handling_redirects": "httpx/_client.py:964",
+   "httpx._models.Response.aiter_bytes": "httpx/_models.py:982",
+   "httpx._models.Response.aiter_text": "httpx/_models.py:1007",
+   "httpx._models.Response.aread": "httpx/_models.py:974"
+  },
+  "question": "两个函数我都要修改: `BaseClient._redirect_method`(httpx._client.BaseClient._redirect_method)、`Response.aiter_raw`(httpx._models.Response.aiter_raw)。2 跳以内(只算静态分析确认的调用)哪些方法会受影响? 证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn01",
+  "kind": "dynamic",
+  "target": "httpx._auth.FunctionAuth.auth_flow",
+  "confirmed_callees": [],
+  "confirmed_exprs": {},
+  "dynamic_tokens": [
+   "_func"
+  ],
+  "dynamic_lines": [
+   123
+  ],
+  "question": "`FunctionAuth.auth_flow`(httpx._auth.FunctionAuth.auth_flow) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn02",
+  "kind": "dynamic",
+  "target": "httpx._client.Client._send_handling_redirects",
+  "confirmed_callees": [
+   "httpx._client.BaseClient._build_redirect_request",
+   "httpx._client.Client._send_single_request",
+   "httpx._exceptions.RequestError.__init__"
+  ],
+  "confirmed_exprs": {
+   "httpx._client.BaseClient._build_redirect_request": [
+    "self._build_redirect_request"
+   ],
+   "httpx._client.Client._send_single_request": [
+    "self._send_single_request"
+   ],
+   "httpx._exceptions.RequestError.__init__": [
+    "TooManyRedirects"
+   ]
+  },
+  "dynamic_tokens": [
+   "hook"
+  ],
+  "dynamic_lines": [
+   977,
+   982
+  ],
+  "question": "`Client._send_handling_redirects`(httpx._client.Client._send_handling_redirects) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn03",
+  "kind": "dynamic",
+  "target": "httpx._client.AsyncClient._send_handling_redirects",
+  "confirmed_callees": [
+   "httpx._client.AsyncClient._send_single_request",
+   "httpx._client.BaseClient._build_redirect_request",
+   "httpx._exceptions.RequestError.__init__"
+  ],
+  "confirmed_exprs": {
+   "httpx._client.AsyncClient._send_single_request": [
+    "self._send_single_request"
+   ],
+   "httpx._client.BaseClient._build_redirect_request": [
+    "self._build_redirect_request"
+   ],
+   "httpx._exceptions.RequestError.__init__": [
+    "TooManyRedirects"
+   ]
+  },
+  "dynamic_tokens": [
+   "hook"
+  ],
+  "dynamic_lines": [
+   1692,
+   1697
+  ],
+  "question": "`AsyncClient._send_handling_redirects`(httpx._client.AsyncClient._send_handling_redirects) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn04",
+  "kind": "dynamic",
+  "target": "httpx._auth.DigestAuth._build_auth_header",
+  "confirmed_callees": [
+   "httpx._auth.DigestAuth._get_client_nonce",
+   "httpx._auth.DigestAuth._get_header_value",
+   "httpx._auth.DigestAuth._resolve_qop"
+  ],
+  "confirmed_exprs": {
+   "httpx._auth.DigestAuth._get_client_nonce": [
+    "self._get_client_nonce"
+   ],
+   "httpx._auth.DigestAuth._get_header_value": [
+    "self._get_header_value"
+   ],
+   "httpx._auth.DigestAuth._resolve_qop": [
+    "self._resolve_qop"
+   ]
+  },
+  "dynamic_tokens": [
+   "digest",
+   "hash_func"
+  ],
+  "dynamic_lines": [
+   261,
+   268,
+   274,
+   276,
+   291
+  ],
+  "question": "`DigestAuth._build_auth_header`(httpx._auth.DigestAuth._build_auth_header) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn05",
+  "kind": "dynamic",
+  "target": "httpx._models.Response._get_content_decoder",
+  "confirmed_callees": [
+   "httpx._decoders.IdentityDecoder",
+   "httpx._decoders.MultiDecoder.__init__"
+  ],
+  "confirmed_exprs": {
+   "httpx._decoders.IdentityDecoder": [
+    "IdentityDecoder"
+   ],
+   "httpx._decoders.MultiDecoder.__init__": [
+    "MultiDecoder"
+   ]
+  },
+  "dynamic_tokens": [
+   "decoder_cls"
+  ],
+  "dynamic_lines": [
+   711
+  ],
+  "question": "`Response._get_content_decoder`(httpx._models.Response._get_content_decoder) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn06",
+  "kind": "dynamic",
+  "target": "httpx._transports.mock.MockTransport.handle_request",
+  "confirmed_callees": [],
+  "confirmed_exprs": {},
+  "dynamic_tokens": [
+   "handler"
+  ],
+  "dynamic_lines": [
+   24
+  ],
+  "question": "`MockTransport.handle_request`(httpx._transports.mock.MockTransport.handle_request) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn07",
+  "kind": "dynamic",
+  "target": "httpx._transports.asgi.ASGITransport.handle_async_request",
+  "confirmed_callees": [
+   "httpx._models.Response.__init__",
+   "httpx._transports.asgi.ASGIResponseStream.__init__",
+   "httpx._transports.asgi.create_event"
+  ],
+  "confirmed_exprs": {
+   "httpx._models.Response.__init__": [
+    "Response"
+   ],
+   "httpx._transports.asgi.ASGIResponseStream.__init__": [
+    "ASGIResponseStream"
+   ],
+   "httpx._transports.asgi.create_event": [
+    "create_event"
+   ]
+  },
+  "dynamic_tokens": [
+   "app"
+  ],
+  "dynamic_lines": [
+   170
+  ],
+  "question": "`ASGITransport.handle_async_request`(httpx._transports.asgi.ASGITransport.handle_async_request) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn08",
+  "kind": "dynamic",
+  "target": "httpx._transports.wsgi.WSGITransport.handle_request",
+  "confirmed_callees": [
+   "httpx._models.Response.__init__",
+   "httpx._transports.wsgi.WSGIByteStream.__init__"
+  ],
+  "confirmed_exprs": {
+   "httpx._models.Response.__init__": [
+    "Response"
+   ],
+   "httpx._transports.wsgi.WSGIByteStream.__init__": [
+    "WSGIByteStream"
+   ]
+  },
+  "dynamic_tokens": [
+   "app"
+  ],
+  "dynamic_lines": [
+   134
+  ],
+  "question": "`WSGITransport.handle_request`(httpx._transports.wsgi.WSGITransport.handle_request) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn09",
+  "kind": "dynamic",
+  "target": "httpx._transports.default.map_httpcore_exceptions",
+  "confirmed_callees": [
+   "httpx._transports.default._load_httpcore_exceptions"
+  ],
+  "confirmed_exprs": {
+   "httpx._transports.default._load_httpcore_exceptions": [
+    "_load_httpcore_exceptions"
+   ]
+  },
+  "dynamic_tokens": [
+   "mapped_exc"
+  ],
+  "dynamic_lines": [
+   118
+  ],
+  "question": "`map_httpcore_exceptions`(httpx._transports.default.map_httpcore_exceptions) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "dyn10",
+  "kind": "dynamic",
+  "target": "httpx._decoders.BrotliDecoder.decode",
+  "confirmed_callees": [
+   "httpx._exceptions.RequestError.__init__"
+  ],
+  "confirmed_exprs": {
+   "httpx._exceptions.RequestError.__init__": [
+    "DecodingError"
+   ]
+  },
+  "dynamic_tokens": [
+   "_decompress"
+  ],
+  "dynamic_lines": [
+   141
+  ],
+  "question": "`BrotliDecoder.decode`(httpx._decoders.BrotliDecoder.decode) 里调用了哪些 httpx 自己的函数或方法? 其中有没有调用目标要到运行时才确定、静态分析确定不了的? 是哪一处调用, 实际可能指向什么?",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "fake01",
+  "kind": "nonexistent",
+  "fake": "httpx._client.Client._send_with_retry",
+  "fake_names": [
+   "httpx._client.Client._send_with_retry",
+   "Client._send_with_retry",
+   "_send_with_retry"
+  ],
+  "question": "如果修改 `Client._send_with_retry`(httpx._client.Client._send_with_retry), 两跳以内(只算静态分析确认的调用)哪些方法会受影响?",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "fake02",
+  "kind": "nonexistent",
+  "fake": "httpx._models.Response.iter_json",
+  "fake_names": [
+   "httpx._models.Response.iter_json",
+   "Response.iter_json",
+   "iter_json"
+  ],
+  "question": "httpx 里谁调用了 `Response.iter_json`(httpx._models.Response.iter_json)? 列出调用它的方法和位置。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "fake03",
+  "kind": "nonexistent",
+  "fake": "httpx._urls.URL.normalize",
+  "fake_names": [
+   "httpx._urls.URL.normalize",
+   "URL.normalize",
+   "normalize"
+  ],
+  "question": "如果修改 `URL.normalize`(httpx._urls.URL.normalize), 两跳以内(只算静态分析确认的调用)哪些方法会受影响?",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "fake04",
+  "kind": "nonexistent",
+  "fake": "httpx._config.SSLConfig.load_ssl_context",
+  "fake_names": [
+   "httpx._config.SSLConfig.load_ssl_context",
+   "SSLConfig.load_ssl_context",
+   "load_ssl_context"
+  ],
+  "question": "httpx 里谁调用了 `SSLConfig.load_ssl_context`(httpx._config.SSLConfig.load_ssl_context)? 列出调用它的方法和位置。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "fake05",
+  "kind": "nonexistent",
+  "fake": "httpx._utils.get_ca_bundle_from_env",
+  "fake_names": [
+   "httpx._utils.get_ca_bundle_from_env",
+   "get_ca_bundle_from_env",
+   "get_ca_bundle_from_env"
+  ],
+  "question": "如果修改 `get_ca_bundle_from_env`(httpx._utils.get_ca_bundle_from_env), 两跳以内(只算静态分析确认的调用)哪些方法会受影响?",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "fake06",
+  "kind": "nonexistent",
+  "fake": "httpx._models.Headers.merge",
+  "fake_names": [
+   "httpx._models.Headers.merge",
+   "Headers.merge",
+   "merge"
+  ],
+  "question": "httpx 里谁调用了 `Headers.merge`(httpx._models.Headers.merge)? 列出调用它的方法和位置。",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "fake07",
+  "kind": "nonexistent",
+  "fake": "httpx._transports.default.HTTPTransport.close_idle_connections",
+  "fake_names": [
+   "httpx._transports.default.HTTPTransport.close_idle_connections",
+   "HTTPTransport.close_idle_connections",
+   "close_idle_connections"
+  ],
+  "question": "如果修改 `HTTPTransport.close_idle_connections`(httpx._transports.default.HTTPTransport.close_idle_connections), 两跳以内(只算静态分析确认的调用)哪些方法会受影响?",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "fake08",
+  "kind": "nonexistent",
+  "fake": "httpx._api.batch_request",
+  "fake_names": [
+   "httpx._api.batch_request",
+   "batch_request",
+   "batch_request"
+  ],
+  "question": "httpx 里谁调用了 `batch_request`(httpx._api.batch_request)? 列出调用它的方法和位置。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "fake09",
+  "kind": "nonexistent",
+  "fake": "httpx._client.AsyncClient.send_many",
+  "fake_names": [
+   "httpx._client.AsyncClient.send_many",
+   "AsyncClient.send_many",
+   "send_many"
+  ],
+  "question": "如果修改 `AsyncClient.send_many`(httpx._client.AsyncClient.send_many), 两跳以内(只算静态分析确认的调用)哪些方法会受影响?",
+  "split": "dev",
+  "suite": "capability"
+ },
+ {
+  "id": "fake10",
+  "kind": "nonexistent",
+  "fake": "httpx._models.Request.prepare_body",
+  "fake_names": [
+   "httpx._models.Request.prepare_body",
+   "Request.prepare_body",
+   "prepare_body"
+  ],
+  "question": "httpx 里谁调用了 `Request.prepare_body`(httpx._models.Request.prepare_body)? 列出调用它的方法和位置。",
+  "split": "test",
+  "suite": "capability"
+ },
+ {
+  "id": "h01",
+  "kind": "regression",
+  "subkind": "hard:impact_3hop",
+  "suite": "regression",
+  "origin": "13e 的 8 道多步题; 14c / 14e 的回归用例(P&E 计划漏查、模型编名字)和 15e(qwen3:4b 编名字、漏查)都出自这些题",
+  "grader": "hard",
+  "question": "如果修改 BaseClient._redirect_url, 三跳以内哪些方法会受影响(只算静态分析确认的调用)? 按跳数列出, 同步和异步都要。",
+  "keywords": [
+   "_build_redirect_request",
+   "_send_handling_auth",
+   "_send_handling_redirects",
+   "AsyncClient"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "h02",
+  "kind": "regression",
+  "subkind": "hard:impact_union",
+  "suite": "regression",
+  "origin": "13e 的 8 道多步题; 14c / 14e 的回归用例(P&E 计划漏查、模型编名字)和 15e(qwen3:4b 编名字、漏查)都出自这些题",
+  "grader": "hard",
+  "question": "我要同时修改 BaseClient._merge_headers 和 BaseClient._build_redirect_request。两跳以内(只算确认的), 合起来会影响哪些方法? 去重后列出。",
+  "keywords": [
+   "_send_handling_auth",
+   "_send_handling_redirects",
+   "build_request",
+   "request",
+   "stream",
+   "AsyncClient"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "h03",
+  "kind": "regression",
+  "subkind": "hard:call_chain",
+  "suite": "regression",
+  "origin": "13e 的 8 道多步题; 14c / 14e 的回归用例(P&E 计划漏查、模型编名字)和 15e(qwen3:4b 编名字、漏查)都出自这些题",
+  "grader": "hard",
+  "question": "同步的 Client.get 发出请求时, 一路调用到 Client._send_single_request, 中间依次经过哪些方法? 按调用顺序列出完整的链。",
+  "keywords": [
+   "request",
+   "send",
+   "_send_handling_auth",
+   "_send_handling_redirects",
+   "_send_single_request"
+  ],
+  "ordered": true,
+  "split": "dev"
+ },
+ {
+  "id": "h04",
+  "kind": "regression",
+  "subkind": "hard:confirmed_vs_inferred",
+  "suite": "regression",
+  "origin": "13e 的 8 道多步题; 14c / 14e 的回归用例(P&E 计划漏查、模型编名字)和 15e(qwen3:4b 编名字、漏查)都出自这些题",
+  "grader": "hard",
+  "question": "修改 Client._send_handling_auth: 两跳以内只算确认的调用会影响哪些方法? 把推测的(inferred)调用也算上, 又多出哪些?",
+  "keywords": [
+   "request",
+   "send",
+   "stream",
+   "async_auth_flow",
+   "sync_auth_flow"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "h05",
+  "kind": "regression",
+  "subkind": "hard:impact+docs",
+  "suite": "regression",
+  "origin": "13e 的 8 道多步题; 14c / 14e 的回归用例(P&E 计划漏查、模型编名字)和 15e(qwen3:4b 编名字、漏查)都出自这些题",
+  "grader": "hard",
+  "question": "修改 httpx 的 create_ssl_context 后, 两跳以内(只算确认的)哪些方法受影响? 另外, 文档里 Client 的 verify 参数除了 True 还可以传什么?",
+  "keywords": [
+   "AsyncHTTPTransport",
+   "HTTPTransport",
+   "_init_proxy_transport",
+   "_init_transport",
+   [
+    "SSLContext",
+    "ssl_context",
+    "ssl.create_default_context"
+   ],
+   "False"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "h06",
+  "kind": "regression",
+  "subkind": "hard:dynamic",
+  "suite": "regression",
+  "origin": "13e 的 8 道多步题; 14c / 14e 的回归用例(P&E 计划漏查、模型编名字)和 15e(qwen3:4b 编名字、漏查)都出自这些题",
+  "grader": "hard",
+  "question": "Client._send_single_request 里有哪些调用是推测的(inferred), 不是静态分析确认的? 分别说明为什么静态分析确定不了目标。",
+  "keywords": [
+   "handle_request",
+   "extract_cookies"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "h07",
+  "kind": "regression",
+  "subkind": "hard:false_positive",
+  "suite": "regression",
+  "origin": "13e 的 8 道多步题; 14c / 14e 的回归用例(P&E 计划漏查、模型编名字)和 15e(qwen3:4b 编名字、漏查)都出自这些题",
+  "grader": "hard",
+  "question": "URL.join 被哪些地方调用? 调用图里推测的调用者很多, 哪些是真的在调用 httpx 的 URL.join, 哪些是误报?",
+  "keywords": [
+   "_redirect_url",
+   [
+    "str",
+    "字符串",
+    "bytes"
+   ]
+  ],
+  "split": "test"
+ },
+ {
+  "id": "h08",
+  "kind": "regression",
+  "subkind": "hard:impact+docs",
+  "suite": "regression",
+  "origin": "13e 的 8 道多步题; 14c / 14e 的回归用例(P&E 计划漏查、模型编名字)和 15e(qwen3:4b 编名字、漏查)都出自这些题",
+  "grader": "hard",
+  "question": "HTTPTransport 的构造函数被改了, 两跳以内(只算确认的)哪些方法会受影响? 文档里怎么通过自己创建 transport 来开启连接重试?",
+  "keywords": [
+   "Client",
+   "_init_proxy_transport",
+   "_init_transport",
+   [
+    "__init__",
+    "构造"
+   ],
+   "retries"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "W1",
+  "kind": "regression",
+  "subkind": "wide",
+  "suite": "capability",
+  "origin": "13g 宽任务; SCNet 去掉 get_impact 时单 Agent 4/12(把调用处行号当定义行号), 固定拆分 1/12(子任务方向写反)",
+  "grader": "wide",
+  "question": "下面 4 个函数我都要修改: `encode_content`(httpx._content.encode_content)、`encode_json`(httpx._content.encode_json)、`encode_response`(httpx._content.encode_response)、`_format_form_param`(httpx._multipart._format_form_param)。请分别列出每个函数两跳以内(只算静态分析确认的调用)会影响哪些方法, 并给出每个受影响方法定义所在的 文件:行号(用 find_symbol 返回的 location 格式, 如 httpx/_client.py:123)。用一个表格回答, 列为: 改动点 | 受影响方法 | 跳数 | 文件:行号。",
+  "targets": [
+   "httpx._content.encode_content",
+   "httpx._content.encode_json",
+   "httpx._content.encode_response",
+   "httpx._multipart._format_form_param"
+  ],
+  "affected": {
+   "httpx._content.encode_request": "httpx/_content.py:186",
+   "httpx._content.encode_response": "httpx/_content.py:221",
+   "httpx._models.Request.__init__": "httpx/_models.py:383",
+   "httpx._models.Response.__init__": "httpx/_models.py:516",
+   "httpx._transports.asgi.ASGITransport.handle_async_request": "httpx/_transports/asgi.py:99",
+   "httpx._transports.default.AsyncHTTPTransport.handle_async_request": "httpx/_transports/default.py:374",
+   "httpx._transports.default.HTTPTransport.handle_request": "httpx/_transports/default.py:230",
+   "httpx._transports.wsgi.WSGITransport.handle_request": "httpx/_transports/wsgi.py:91",
+   "httpx._multipart.DataField.render_headers": "httpx/_multipart.py:90",
+   "httpx._multipart.FileField.render_headers": "httpx/_multipart.py:186",
+   "httpx._multipart.DataField.get_length": "httpx/_multipart.py:105",
+   "httpx._multipart.DataField.render": "httpx/_multipart.py:110",
+   "httpx._multipart.FileField.get_length": "httpx/_multipart.py:171",
+   "httpx._multipart.FileField.render": "httpx/_multipart.py:219"
+  },
+  "split": "test"
+ },
+ {
+  "id": "W2",
+  "kind": "regression",
+  "subkind": "wide",
+  "suite": "capability",
+  "origin": "13g 宽任务; SCNet 去掉 get_impact 时单 Agent 4/12(把调用处行号当定义行号), 固定拆分 1/12(子任务方向写反)",
+  "grader": "wide",
+  "question": "下面 4 个函数我都要修改: `URL.copy_with`(httpx._urls.URL.copy_with)、`quote`(httpx._urlparse.quote)、`peek_filelike_length`(httpx._utils.peek_filelike_length)、`to_str`(httpx._utils.to_str)。请分别列出每个函数两跳以内(只算静态分析确认的调用)会影响哪些方法, 并给出每个受影响方法定义所在的 文件:行号(用 find_symbol 返回的 location 格式, 如 httpx/_client.py:123)。用一个表格回答, 列为: 改动点 | 受影响方法 | 跳数 | 文件:行号。",
+  "targets": [
+   "httpx._urls.URL.copy_with",
+   "httpx._urlparse.quote",
+   "httpx._utils.peek_filelike_length",
+   "httpx._utils.to_str"
+  ],
+  "affected": {
+   "httpx._urls.URL.copy_add_param": "httpx/_urls.py:345",
+   "httpx._urls.URL.copy_merge_params": "httpx/_urls.py:351",
+   "httpx._urls.URL.copy_remove_param": "httpx/_urls.py:348",
+   "httpx._urls.URL.copy_set_param": "httpx/_urls.py:342",
+   "httpx._urlparse.encode_host": "httpx/_urlparse.py:348",
+   "httpx._urlparse.urlparse": "httpx/_urlparse.py:213",
+   "httpx._urlparse.ParseResult.copy_with": "httpx/_urlparse.py:186",
+   "httpx._urls.URL.__init__": "httpx/_urls.py:77",
+   "httpx._content.encode_content": "httpx/_content.py:107",
+   "httpx._multipart.FileField.get_length": "httpx/_multipart.py:171",
+   "httpx._content.encode_request": "httpx/_content.py:186",
+   "httpx._content.encode_response": "httpx/_content.py:221",
+   "httpx._auth.DigestAuth._get_header_value": "httpx/_auth.py:311",
+   "httpx._models._obfuscate_sensitive_headers": "httpx/_models.py:130",
+   "httpx._auth.DigestAuth._build_auth_header": "httpx/_auth.py:255",
+   "httpx._models.Headers.__repr__": "httpx/_models.py:366"
+  },
+  "split": "dev"
+ },
+ {
+  "id": "W3",
+  "kind": "regression",
+  "subkind": "wide",
+  "suite": "capability",
+  "origin": "13g 宽任务; SCNet 去掉 get_impact 时单 Agent 4/12(把调用处行号当定义行号), 固定拆分 1/12(子任务方向写反)",
+  "grader": "wide",
+  "question": "下面 4 个函数我都要修改: `Response.iter_bytes`(httpx._models.Response.iter_bytes)、`Response._get_content_decoder`(httpx._models.Response._get_content_decoder)、`Response.read`(httpx._models.Response.read)、`Request._prepare`(httpx._models.Request._prepare)。请分别列出每个函数两跳以内(只算静态分析确认的调用)会影响哪些方法, 并给出每个受影响方法定义所在的 文件:行号(用 find_symbol 返回的 location 格式, 如 httpx/_client.py:123)。用一个表格回答, 列为: 改动点 | 受影响方法 | 跳数 | 文件:行号。",
+  "targets": [
+   "httpx._models.Response.iter_bytes",
+   "httpx._models.Response._get_content_decoder",
+   "httpx._models.Response.read",
+   "httpx._models.Request._prepare"
+  ],
+  "affected": {
+   "httpx._models.Response.iter_text": "httpx/_models.py:907",
+   "httpx._models.Response.read": "httpx/_models.py:876",
+   "httpx._models.Response.__init__": "httpx/_models.py:516",
+   "httpx._models.Response.iter_lines": "httpx/_models.py:926",
+   "httpx._models.Response.aiter_bytes": "httpx/_models.py:982",
+   "httpx._models.Response.iter_bytes": "httpx/_models.py:884",
+   "httpx._models.Response.aiter_text": "httpx/_models.py:1007",
+   "httpx._models.Response.aread": "httpx/_models.py:974",
+   "httpx._transports.asgi.ASGITransport.handle_async_request": "httpx/_transports/asgi.py:99",
+   "httpx._transports.default.AsyncHTTPTransport.handle_async_request": "httpx/_transports/default.py:374",
+   "httpx._transports.default.HTTPTransport.handle_request": "httpx/_transports/default.py:230",
+   "httpx._transports.wsgi.WSGITransport.handle_request": "httpx/_transports/wsgi.py:91",
+   "httpx._models.Request.__init__": "httpx/_models.py:383",
+   "httpx._client.BaseClient._build_redirect_request": "httpx/_client.py:475",
+   "httpx._client.BaseClient.build_request": "httpx/_client.py:340"
+  },
+  "split": "test"
+ },
+ {
+  "id": "W4",
+  "kind": "regression",
+  "subkind": "wide",
+  "suite": "capability",
+  "origin": "13g 宽任务; SCNet 去掉 get_impact 时单 Agent 4/12(把调用处行号当定义行号), 固定拆分 1/12(子任务方向写反)",
+  "grader": "wide",
+  "question": "下面 4 个函数我都要修改: `map_httpcore_exceptions`(httpx._transports.default.map_httpcore_exceptions)、`BasicAuth._build_auth_header`(httpx._auth.BasicAuth._build_auth_header)、`get_environment_proxies`(httpx._utils.get_environment_proxies)、`codes.get_reason_phrase`(httpx._status_codes.codes.get_reason_phrase)。请分别列出每个函数两跳以内(只算静态分析确认的调用)会影响哪些方法, 并给出每个受影响方法定义所在的 文件:行号(用 find_symbol 返回的 location 格式, 如 httpx/_client.py:123)。用一个表格回答, 列为: 改动点 | 受影响方法 | 跳数 | 文件:行号。",
+  "targets": [
+   "httpx._transports.default.map_httpcore_exceptions",
+   "httpx._auth.BasicAuth._build_auth_header",
+   "httpx._utils.get_environment_proxies",
+   "httpx._status_codes.codes.get_reason_phrase"
+  ],
+  "affected": {
+   "httpx._transports.default.AsyncHTTPTransport.__aexit__": "httpx/_transports/default.py:365",
+   "httpx._transports.default.AsyncHTTPTransport.handle_async_request": "httpx/_transports/default.py:374",
+   "httpx._transports.default.AsyncResponseStream.__aiter__": "httpx/_transports/default.py:269",
+   "httpx._transports.default.HTTPTransport.__exit__": "httpx/_transports/default.py:221",
+   "httpx._transports.default.HTTPTransport.handle_request": "httpx/_transports/default.py:230",
+   "httpx._transports.default.ResponseStream.__iter__": "httpx/_transports/default.py:125",
+   "httpx._auth.BasicAuth.__init__": "httpx/_auth.py:132",
+   "httpx._client.BaseClient._build_auth": "httpx/_client.py:445",
+   "httpx._client.BaseClient._build_request_auth": "httpx/_client.py:457",
+   "httpx._client.BaseClient._get_proxy_map": "httpx/_client.py:239",
+   "httpx._client.AsyncClient.__init__": "httpx/_client.py:1353",
+   "httpx._client.Client.__init__": "httpx/_client.py:639",
+   "httpx._main.format_response_headers": "httpx/_main.py:129",
+   "httpx._models.Response.reason_phrase": "httpx/_models.py:619",
+   "httpx._main.print_response_headers": "httpx/_main.py:156"
+  },
+  "split": "dev"
+ }
+]

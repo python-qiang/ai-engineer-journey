@@ -2743,6 +2743,9 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 裁判和交叉验证用方舟：glm-5.4（约 14 万）、deepseek-v4-pro（GA 版，约 10.6 万）、doubao-seed-2.1-pro（约 6 万）、deepseek-v4.1-flash（约 15.8 万）、deepseek-v4-flash（约 14.3 万）、glm-5.3-flash（约 16.6 万），以及 2026-12-14 新接入的 doubao-seed-2.1-turbo / 2.0-lite / 2.0-mini（各 50 万，都支持 json_schema，探测结果见 week12 notes §9.5）。方舟合计约 230 万
 - SCNet-Max 不当主裁判（不执行 json_schema，推理细节差）；它当裁判时的表现作为 16c 的一个对照
 
+**实际完成情况：** 结果见 `src/week16_evaluation/docs/notes.md`。
+- 16a（2026-12-14）：`eval_set.py` 生成 121 题（doc_qa 56、impact 33、dynamic 10、nonexistent 10、regression 12），`graders.py` 只用代码判分，`product.py` 是带证据表的产品 v1。SCNet-Max 在 dev 上 full 52/61、no_impact 20/33；impact 的失败全是"拿到名单后没有逐个查定义位置"，dynamic / nonexistent / 回归题都到顶。评分器第一版 16 次失败里 7 次是评分器判严了，逐条读原文才发现
+
 #### 本周验收标准
 
 - [ ]  构建了包含 30+ 问题的评估数据集
