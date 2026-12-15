@@ -48,6 +48,7 @@ from ..domain.diffs import (
     changed_definitions,
     parse_unified_diff,
 )
+from ..domain.pr_report import build_report, render_markdown
 from ..runtime import otel
 from ..runtime.feedback import regression_candidate
 from ..runtime.repos import (
@@ -158,6 +159,28 @@ class FeedbackOut(BaseModel):
 
 
 DIFF_SUFFIXES = (".diff", ".patch", ".txt")
+
+
+class PrReportOut(BaseModel):
+    risk: Literal["low", "medium", "high"]
+    reasons: list[str]
+    report: dict = Field(
+        description="结构化报告(domain.pr_report.Report): 改动的函数、调用者、测试、清单"
+    )
+    markdown: str = Field(description="可以直接贴进 PR 评论的 Markdown")
+
+
+def pr_report_for(index, text: str, depth: int) -> dict:
+    """Static tests only: coverage data is too big for this endpoint's body limit (the CLI / Action reads it)."""
+    report = build_report(
+        text, index.graph, depth=depth, static_tests=index.tests_reaching
+    )
+    return {
+        "risk": report.risk,
+        "reasons": report.reasons,
+        "report": report.to_dict(),
+        "markdown": render_markdown(report),
+    }
 
 
 def diff_question(changed: list, depth: int) -> str:
@@ -749,6 +772,7 @@ def create_app(
         task = await run_in_threadpool(
             tasks.submit, repo_id, diff_question(changed, depth), user.owner
         )
+        report = await run_in_threadpool(pr_report_for, index, text, depth)
         return {
             "task": TaskOut(**task).model_dump(),
             "changed": [
@@ -758,7 +782,38 @@ def create_app(
                 for d in changed
             ],
             "ignored_files": ignored,
+            "report": report,
         }
+
+    @app.post(
+        "/v1/repos/{repo_id}/pr-report",
+        responses={
+            404: {"model": Problem},
+            409: {"model": Problem},
+            422: {"model": Problem},
+        },
+    )
+    async def pr_report(
+        repo_id: str,
+        diff: Annotated[
+            UploadFile, File(description="git diff / .patch 文件, 最大 60 KB")
+        ],
+        repos: ReposDep,
+        user: UserDep,
+        depth: Annotated[int, Form(ge=1, le=3)] = 2,
+    ) -> PrReportOut:
+        """19f: 变更影响报告, 完全不用模型(不花 token): 改了哪些函数、谁调用它们、哪些测试会跑到、风险等级、评审检查清单。
+        测试来自调用图(覆盖率数据要用命令行 / GitHub Action 提供)。"""
+        name = diff.filename or ""
+        if not name.lower().endswith(DIFF_SUFFIXES):
+            raise DiffRejected(f"expected a {' / '.join(DIFF_SUFFIXES)} file")
+        raw = await diff.read(MAX_DIFF_BYTES + 1)
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as e:
+            raise DiffRejected("the diff is not UTF-8 text") from e
+        index = await run_in_threadpool(repos.index, repo_id)
+        return PrReportOut(**await run_in_threadpool(pr_report_for, index, text, depth))
 
     @app.post("/v1/tasks/{task_id}/feedback", responses={404: {"model": Problem}})
     def give_feedback(

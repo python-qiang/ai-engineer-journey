@@ -3364,6 +3364,9 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 - 19e（2026-12-15）：v2 第一次跑 test（SCNet-Max，60 题 × 3 次）：pass@1 98% [95%, 100%]、pass^3 95%；比 v1 +8 [+0, +18]，和 v2_prompt 分不开（httpx 上本来就一样）；
   deepseek-v4.1-flash-1214 在影响分析题上复核 v2 16/16、v1 15/16，v2 少 38% token。产品加了 OTel（`runtime/otel.py`，GenAI 语义约定），
   故障注入时失败的那次模型调用在 Phoenix 里是红的；发现 SIGTERM 退出前不 flush 会丢掉全部 span。核心必做的产品能力 4 条逐条给了证据。见 week19 notes §5
+- 19f（2026-12-15）：确定性的 PR 影响报告（`domain/pr_report.py` + 命令行 + 接口）。用 httpx / starlette 真实的按测试覆盖率当标准答案：
+  静态测试映射改进后（星号导入、测试代码的局部变量类型）httpx test 一半 precision 0.71 / recall 0.33，starlette 0.84 / 0.12——静态方法不能说"没有测试"。
+  变异测试 20 个函数：只跑覆盖率列出的测试抓住 20/20（失败和全量完全一样，中位数 0.9 秒 vs 全量 10.8 秒），静态列表 11/20。见 week19 notes §6
 
 #### 本周验收标准
 

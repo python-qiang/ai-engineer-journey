@@ -23,6 +23,7 @@ from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -42,6 +43,7 @@ from ..domain.callgraph import CallGraph
 from ..domain.chunking import Chunk, chunk_sections
 from ..domain.corpus import CHUNK_OVERLAP, CHUNK_SIZE, HTTPX_DIR
 from ..domain.parsing import parse_markdown
+from ..domain.testmap import with_tests
 from .service import ProductService
 
 ROOT = APP_ROOT  # relative local paths are resolved against it
@@ -196,6 +198,13 @@ class RepoIndex:
     @property
     def builtin(self) -> bool:
         return self.repo_id == BUILTIN_ID
+
+    @cached_property
+    def tests_reaching(self) -> dict[str, set[str]] | None:
+        """19f: function -> tests whose static call paths reach it (the repository's tests/ next to the package);
+        None when the repository has no tests directory. Built once per index, on first use."""
+        tm = with_tests(self.graph, self.root / "tests")
+        return tm.tests_reaching() if tm else None
 
     def stats(self) -> dict:
         labels = Counter(e.label for e in self.graph.edges)

@@ -80,6 +80,29 @@
     "title": "AskRequest",
     "type": "object"
    },
+   "Body_pr_report_v1_repos__repo_id__pr_report_post": {
+    "properties": {
+     "depth": {
+      "default": 2,
+      "maximum": 3.0,
+      "minimum": 1.0,
+      "title": "Depth",
+      "type": "integer"
+     },
+     "diff": {
+      "contentMediaType": "application/octet-stream",
+      "description": "git diff / .patch 文件, 最大 60 KB",
+      "format": "binary",
+      "title": "Diff",
+      "type": "string"
+     }
+    },
+    "required": [
+     "diff"
+    ],
+    "title": "Body_pr_report_v1_repos__repo_id__pr_report_post",
+    "type": "object"
+   },
    "Body_submit_diff_v1_repos__repo_id__diff_post": {
     "properties": {
      "depth": {
@@ -398,6 +421,45 @@
      "role"
     ],
     "title": "Me",
+    "type": "object"
+   },
+   "PrReportOut": {
+    "properties": {
+     "markdown": {
+      "description": "可以直接贴进 PR 评论的 Markdown",
+      "title": "Markdown",
+      "type": "string"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "report": {
+      "additionalProperties": true,
+      "description": "结构化报告(domain.pr_report.Report): 改动的函数、调用者、测试、清单",
+      "title": "Report",
+      "type": "object"
+     },
+     "risk": {
+      "enum": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "title": "Risk",
+      "type": "string"
+     }
+    },
+    "required": [
+     "risk",
+     "reasons",
+     "report",
+     "markdown"
+    ],
+    "title": "PrReportOut",
     "type": "object"
    },
    "Problem": {
@@ -1318,6 +1380,76 @@
      }
     },
     "summary": "Repo Map"
+   }
+  },
+  "/v1/repos/{repo_id}/pr-report": {
+   "post": {
+    "description": "19f: 变更影响报告, 完全不用模型(不花 token): 改了哪些函数、谁调用它们、哪些测试会跑到、风险等级、评审检查清单。\n测试来自调用图(覆盖率数据要用命令行 / GitHub Action 提供)。",
+    "operationId": "pr_report_v1_repos__repo_id__pr_report_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "repo_id",
+      "required": true,
+      "schema": {
+       "title": "Repo Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_pr_report_v1_repos__repo_id__pr_report_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrReportOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     }
+    },
+    "summary": "Pr Report"
    }
   },
   "/v1/repos/{repo_id}/source": {

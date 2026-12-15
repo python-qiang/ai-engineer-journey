@@ -52,8 +52,18 @@ class ClassInfo:
 
 
 class CallGraph:
-    def __init__(self, package_dir: Path):
+    def __init__(
+        self,
+        package_dir: Path,
+        extra_dirs: tuple[Path, ...] = (),
+        infer_locals: tuple[str, ...] = (),
+    ):
+        """extra_dirs (19f): more packages under the same parent, e.g. the repository's tests/ next to httpx/.
+        Their code is parsed like the package's, so a test function's calls into the package become edges.
+        infer_locals (19f): top-level packages whose local variables get a type from a constructor call."""
         self.package_dir = package_dir
+        self.extra_dirs = tuple(extra_dirs)
+        self.infer_locals = tuple(infer_locals)
         self.defs: dict[str, Definition] = {}
         self.classes: dict[str, ClassInfo] = {}
         self.module_funcs: dict[
@@ -63,6 +73,10 @@ class CallGraph:
         self.modules: set[str] = set()
         self.methods_by_name: dict[str, list[str]] = {}
         self.edges: list[Edge] = []
+        self.star_imports: dict[
+            str, list[str]
+        ] = {}  # module -> modules it star-imports
+        self.exports: dict[str, set[str]] = {}  # module -> its __all__
         self._load()
         for info in self.classes.values():
             info.bases = [
@@ -81,7 +95,9 @@ class CallGraph:
         return ".".join(parts)
 
     def _load(self):
-        files = sorted(self.package_dir.rglob("*.py"))
+        files = sorted(
+            p for d in (self.package_dir, *self.extra_dirs) for p in d.rglob("*.py")
+        )
         self.modules = {self._module_name(p) for p in files}
         for path in files:
             module = self._module_name(path)
@@ -130,12 +146,23 @@ class CallGraph:
         package = module if path.name == "__init__.py" else module.rsplit(".", 1)[0]
         table = {}
         for node in tree.body:
+            if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets
+            ):
+                try:
+                    self.exports[module] = set(ast.literal_eval(node.value))
+                except ValueError:
+                    pass
             if isinstance(node, ast.ImportFrom):
                 base = node.module or ""
                 if node.level:
                     parts = package.split(".")
                     parts = parts[: len(parts) - (node.level - 1)]
                     base = ".".join(parts + ([node.module] if node.module else []))
+                if node.names[0].name == "*":
+                    # 19f: `from ._api import *` (httpx/__init__.py) re-exports the names in _api's __all__
+                    self.star_imports.setdefault(module, []).append(base)
+                    continue
                 for a in node.names:
                     table[a.asname or a.name] = f"{base}.{a.name}"
             elif isinstance(node, ast.Import):
@@ -155,6 +182,11 @@ class CallGraph:
             module, {}
         ).get(head)
         if target is None:
+            for base in self.star_imports.get(module, ()):
+                if base in self.modules and head in self.exports.get(base, {head}):
+                    found = self.resolve(base, dotted, depth + 1)
+                    if found:
+                        return found
             return None
         full = f"{target}.{rest}" if rest else target
         return self._canonical(full, depth)
@@ -209,18 +241,51 @@ class CallGraph:
     def _collect_calls(self, d: Definition):
         hints = self._annotations(d)
         params = {a.arg for a in d.node.args.args + d.node.args.kwonlyargs}
+        local = (
+            self._local_types(d) if d.module.split(".")[0] in self.infer_locals else {}
+        )
         for node in ast.walk(d.node):
             if isinstance(node, ast.Call):
-                edge = self._classify(d, node, hints, params)
+                edge = self._classify(d, node, hints, params, local)
                 if edge:
                     self.edges.append(edge)
+
+    def _local_types(self, d: Definition) -> dict[str, str]:
+        """19f: `client = httpx.Client(...)` / `with httpx.Client() as client:` -> client is a Client, when the name
+        is bound exactly once in the function. Only for the packages in infer_locals (the tests): the package's own
+        graph stays exactly as the evaluated product uses it."""
+        bound: dict[str, list[ast.AST]] = {}
+        for node in ast.walk(d.node):
+            if isinstance(node, ast.Assign):
+                for t in node.targets:
+                    if isinstance(t, ast.Name):
+                        bound.setdefault(t.id, []).append(node.value)
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                for item in node.items:
+                    if isinstance(item.optional_vars, ast.Name):
+                        bound.setdefault(item.optional_vars.id, []).append(
+                            item.context_expr
+                        )
+            elif isinstance(
+                node, (ast.For, ast.AsyncFor, ast.AugAssign, ast.AnnAssign)
+            ):
+                target = node.target
+                if isinstance(target, ast.Name):
+                    bound.setdefault(target.id, []).append(None)
+        types = {}
+        for name, values in bound.items():
+            if len(values) == 1 and isinstance(values[0], ast.Call):
+                q = self.resolve(d.module, ast.unparse(values[0].func))
+                if q in self.classes:
+                    types[name] = q
+        return types
 
     def _edge(self, d, call, label, callees, reason):
         return Edge(
             d.qualname, label, callees, ast.unparse(call.func), call.lineno, reason
         )
 
-    def _classify(self, d, call, hints, params) -> Edge | None:
+    def _classify(self, d, call, hints, params, local=None) -> Edge | None:
         func = call.func
         if isinstance(func, ast.Name):
             q = self.resolve(d.module, func.id)
@@ -279,6 +344,16 @@ class CallGraph:
                         [self._constructor(q)],
                         "class constructor via module",
                     )
+                if local and value.id in local:
+                    q = self.lookup_method(local[value.id], attr)
+                    if q:
+                        return self._edge(
+                            d,
+                            call,
+                            CONFIRMED,
+                            [q],
+                            f"local variable bound once to {local[value.id].rsplit('.', 1)[1]}()",
+                        )
                 if value.id in hints:
                     q = self.lookup_method(hints[value.id], attr)
                     if q:

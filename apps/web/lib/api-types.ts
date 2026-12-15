@@ -238,6 +238,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/repos/{repo_id}/pr-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pr Report
+         * @description 19f: 变更影响报告, 完全不用模型(不花 token): 改了哪些函数、谁调用它们、哪些测试会跑到、风险等级、评审检查清单。
+         *     测试来自调用图(覆盖率数据要用命令行 / GitHub Action 提供)。
+         */
+        post: operations["pr_report_v1_repos__repo_id__pr_report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/repos/{repo_id}/source": {
         parameters: {
             query?: never;
@@ -457,6 +478,20 @@ export interface components {
              */
             question: string;
         };
+        /** Body_pr_report_v1_repos__repo_id__pr_report_post */
+        Body_pr_report_v1_repos__repo_id__pr_report_post: {
+            /**
+             * Depth
+             * @default 2
+             */
+            depth: number;
+            /**
+             * Diff
+             * Format: binary
+             * @description git diff / .patch 文件, 最大 60 KB
+             */
+            diff: string;
+        };
         /** Body_submit_diff_v1_repos__repo_id__diff_post */
         Body_submit_diff_v1_repos__repo_id__diff_post: {
             /**
@@ -597,6 +632,28 @@ export interface components {
             role: "user" | "admin";
             /** Username */
             username: string;
+        };
+        /** PrReportOut */
+        PrReportOut: {
+            /**
+             * Markdown
+             * @description 可以直接贴进 PR 评论的 Markdown
+             */
+            markdown: string;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Report
+             * @description 结构化报告(domain.pr_report.Report): 改动的函数、调用者、测试、清单
+             */
+            report: {
+                [key: string]: unknown;
+            };
+            /**
+             * Risk
+             * @enum {string}
+             */
+            risk: "low" | "medium" | "high";
         };
         /** Problem */
         Problem: {
@@ -1229,6 +1286,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pr_report_v1_repos__repo_id__pr_report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_pr_report_v1_repos__repo_id__pr_report_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrReportOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
