@@ -12,6 +12,8 @@ const ROUTES: [string, RegExp][] = [
   ["GET", new RegExp(`^v1/tasks/${ID}/events$`)],
   ["POST", new RegExp(`^v1/tasks/${ID}/cancel$`)],
   ["POST", new RegExp(`^v1/tasks/${ID}/decision$`)],
+  // a 60-second token for one task, only for the "direct EventSource to the backend" comparison (18b)
+  ["POST", new RegExp(`^v1/tasks/${ID}/stream-token$`)],
 ];
 const FORWARD_REQUEST = ["content-type", "last-event-id", "x-request-id"];
 const FORWARD_RESPONSE = ["content-type", "retry-after", "x-request-id", "cache-control", "location"];

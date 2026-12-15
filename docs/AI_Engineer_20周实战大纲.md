@@ -3147,6 +3147,9 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
   发现第 17 周的依赖清单漏了 `mcp`。镜像 465 MB。见 week18 notes §1
 - 18a（2026-12-15）：`apps/web/`（Next.js 16.5.1，TS 5.9.3：openapi-typescript 不支持 TS 7）。BFF 白名单 7/7 拦住、SSE 边收边转发；key 不在构建产物、HTML、浏览器 JS 里，
   对照组：客户端 import 服务端模块构建失败、`NEXT_PUBLIC_` 前缀把值写进浏览器 JS；后端改字段名前端 typecheck 报 2 处。见 week18 notes §2
+- 18b（2026-12-15）：事件类型 + SSE 解析器 + reducer + hook，vitest 9 个。真浏览器实测：按帧合并渲染次数少 15-19 倍（纯文本时都不卡）；
+  后端 kill -9 重启，fetch 流接上，EventSource 经 BFF（重连撞上 502）和直连（token 签名密钥变了 / 60 秒过期）都永久断开；6 个 SSE 后同源第 7 个页面加载不出来。
+  修了后端 `tool_start.args` 是 Python repr 的问题。见 week18 notes §3
 
 #### 本周验收标准
 

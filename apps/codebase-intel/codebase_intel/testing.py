@@ -8,7 +8,7 @@ Used by the tests and by frontend development / end-to-end tests:
 The script is picked from the question:
 - contains "评论" or "comment": find_symbol -> post_review_comment (needs a human decision) -> acknowledgement
 - otherwise: find_symbol -> get_impact -> an answer with an evidence table
-FAKE_ERROR_AT=n makes the n-th model call fail as "free quota used up" (a non-retryable 429).
+FAKE_WORDS sets the answer's length; FAKE_ERROR_AT=n makes the n-th model call fail as "free quota used up" (a non-retryable 429).
 The scripted model continues where the checkpoint is (it counts the AI turns already in the history),
 so a task resumed after a restart picks up its script instead of starting over.
 """
@@ -32,11 +32,12 @@ from .runtime.repos import system_for, tools_for
 from .runtime.service import ProductService
 
 COMMENT = "Client.send 的改动会影响 Client.request 和 Client.stream。"
-FAKE_WORDS = 120
 
 
 def fake_answer() -> str:
-    words = " ".join(f"word{n}" for n in range(FAKE_WORDS))
+    words = " ".join(
+        f"word{n}" for n in range(int(os.environ.get("FAKE_WORDS", "120")))
+    )
     return (
         f"`Client.send` 会被 `Client.request` 调用。 {words}\n\n"
         "| 结论 | 证据 | 可信程度 |\n|---|---|---|\n"

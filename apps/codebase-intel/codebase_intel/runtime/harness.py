@@ -255,12 +255,17 @@ class EventLogger(BaseCallbackHandler):
         )
 
     def on_tool_start(self, serialized, input_str, **kwargs):
+        # `inputs` is the argument dict; input_str is its Python repr ("{'name': 'x'}"), not JSON for a client
+        inputs = kwargs.get("inputs")
+        args = inputs if isinstance(inputs, dict) else str(input_str)
+        if len(json.dumps(args, ensure_ascii=False, default=str)) > 300:
+            args = json.dumps(args, ensure_ascii=False, default=str)[:300]
         self.store.log(
             self.task_id,
             "tool_start",
             run_id=str(kwargs["run_id"]),
             name=serialized.get("name"),
-            args=str(input_str)[:300],
+            args=args,
         )
 
     def on_tool_end(self, output, **kwargs):
