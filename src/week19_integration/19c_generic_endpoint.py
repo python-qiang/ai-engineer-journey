@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-APP = ROOT / "apps" / "codebase-intel"
+APP = ROOT / "apps" / "backend"
 RESULTS = ROOT / "devenv_temp" / "test_results" / "week19"
 MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 QUESTIONS = {
@@ -35,13 +35,13 @@ ENV = {
     "EMBEDDING_API_KEY": "ollama",
     "DEFAULT_EMBEDDING_MODEL": "nomic-embed-text-v2-moe",
     "RERANK_MODEL": f"openai/{MODEL}",
-    "CODEBASE_INTEL_CACHE_DIR": str(ROOT / "devenv_temp" / "cache-19c"),
+    "CHANGEWITNESS_CACHE_DIR": str(ROOT / "devenv_temp" / "cache-19c"),
 }
 
 CHILD = """
 import json, sys
-from codebase_intel.agent.product import build_product
-from codebase_intel.runtime.service import ProductService
+from changewitness.agent.product import build_product
+from changewitness.runtime.service import ProductService
 answer = ProductService(lambda: build_product(sys.argv[1], version="v2"), "v2").ask(sys.argv[2])
 print(json.dumps(answer.model_dump(), ensure_ascii=False))
 """

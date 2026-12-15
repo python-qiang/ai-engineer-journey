@@ -177,7 +177,7 @@
 - 公开仓库不放公司内网地址: 经过公司 npm 代理装包后, package-lock.json 的 resolved 会写成代理地址;
   每次 npm install 之后跑 `npm run lock:fix`, `npm test` 会检查(2026-12-15 有一次已推送, 用户决定不清历史)
 - 检查失败就不提交: ruff / 测试和 git add / commit 用 && 串起来, 不用 ; (第 18 周有两次 lint 没过就提交了, 只能补一个 commit)
-- 改了 apps/web: `npm run typecheck` 和 `npm test`; 改了后端接口: `python -m codebase_intel.openapi` 再 `npm run gen:api`
+- 改了 apps/web: `npm run typecheck` 和 `npm test`; 改了后端接口: `python -m changewitness.openapi` 再 `npm run gen:api`
 
 ## 知识复用原则
 

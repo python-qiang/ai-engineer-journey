@@ -1,7 +1,7 @@
 # 19a 登录与按用户的身份
 
-> 后端：`apps/codebase-intel/codebase_intel/api/security.py` 的 `Accounts`（用户 + 会话）、`/v1/auth/login|logout|me`、
-> `python -m codebase_intel.main add-user <用户名> [admin]`。前端：`apps/web/proxy.ts`（CSRF + 未登录跳转）、
+> 后端：`apps/backend/changewitness/api/security.py` 的 `Accounts`（用户 + 会话）、`/v1/auth/login|logout|me`、
+> `python -m changewitness.main add-user <用户名> [admin]`。前端：`apps/web/proxy.ts`（CSRF + 未登录跳转）、
 > `app/api/auth/{login,logout}`、`app/login`、`components/{LoginForm,UserBar}.tsx`、`lib/{session,backend}.ts`。
 > 测试：`tests/test_accounts.py`（pytest）、`e2e/auth.spec.ts` + `e2e/auth.setup.ts`（Playwright）。结果见 `docs/notes.md` §1。
 

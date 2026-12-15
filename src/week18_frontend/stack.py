@@ -17,7 +17,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps" / "web"
-APP = ROOT / "apps" / "codebase-intel"
+APP = ROOT / "apps" / "backend"
 RESULTS = ROOT / "devenv_temp" / "test_results" / "week18"
 API_PORT, WEB_PORT = 18117, 18100
 CHROME = Path.home() / ".cache/ms-playwright/chromium-1223/chrome-linux64/chrome"
@@ -71,7 +71,7 @@ def build_web(**env) -> None:
 
 
 class Stack:
-    """real=True: the real composition root (codebase_intel.main:app, PRODUCT_MODEL) instead of the scripted model."""
+    """real=True: the real composition root (changewitness.main:app, PRODUCT_MODEL) instead of the scripted model."""
 
     def __init__(self, name: str, auth=True, real=False, **fake_env):
         self.data = ROOT / "devenv_temp" / f"service-{name}"
@@ -96,9 +96,9 @@ class Stack:
                 "-m",
                 "uvicorn",
                 *(
-                    ["codebase_intel.main:app"]
+                    ["changewitness.main:app"]
                     if self.real
-                    else ["codebase_intel.testing:fake_app", "--factory"]
+                    else ["changewitness.testing:fake_app", "--factory"]
                 ),
                 "--host",
                 "127.0.0.1",
@@ -129,7 +129,7 @@ class Stack:
         # by submit() and handed to the browser scripts (browser() reads SESSION_COOKIES)
         if self.auth:
             subprocess.run(
-                [sys.executable, "-m", "codebase_intel.main", "add-user", USER],
+                [sys.executable, "-m", "changewitness.main", "add-user", USER],
                 cwd=APP,
                 env=self._env(),
                 input=PASSWORD + "\n",
@@ -195,8 +195,8 @@ class Stack:
 
     def stored_events(self, task_id) -> list[dict]:
         sys.path.insert(0, str(APP))
-        from codebase_intel.runtime.harness import TaskStore
-        from codebase_intel.runtime.tasks import PUBLIC_EVENTS
+        from changewitness.runtime.harness import TaskStore
+        from changewitness.runtime.tasks import PUBLIC_EVENTS
 
         store = TaskStore(self.data / "tasks.sqlite")
         events = [

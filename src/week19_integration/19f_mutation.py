@@ -22,11 +22,11 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "apps" / "codebase-intel"))
+sys.path.insert(0, str(ROOT / "apps" / "backend"))
 
-from codebase_intel.domain.callgraph import CallGraph
-from codebase_intel.domain.pr_report import pytest_ids
-from codebase_intel.domain.testmap import coverage_map, with_tests
+from changewitness.domain.callgraph import CallGraph
+from changewitness.domain.pr_report import pytest_ids
+from changewitness.domain.testmap import coverage_map, with_tests
 
 RESULTS = ROOT / "devenv_temp" / "test_results" / "week19"
 SOURCE = ROOT / "devenv_temp" / "references" / "repos" / "httpx-0.29.0"

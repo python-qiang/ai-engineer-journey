@@ -1,6 +1,6 @@
 # 19e 产品验收：当前版本的分数、可追踪、逐条给证据
 
-> 代码：`apps/codebase-intel/codebase_intel/runtime/otel.py`（任务的 OpenTelemetry span，设了 OTLP 地址才开）、`tests/test_otel.py`。
+> 代码：`apps/backend/changewitness/runtime/otel.py`（任务的 OpenTelemetry span，设了 OTLP 地址才开）、`tests/test_otel.py`。
 > 评估：`python -m evals.run --version v2 --split test --reps 3 --run`（第 16 周的评估集和评分器）。
 > 实验脚本：`19e_trace.py`（span 发到本机 Phoenix，故障注入）。结果见 `docs/notes.md` §5。
 

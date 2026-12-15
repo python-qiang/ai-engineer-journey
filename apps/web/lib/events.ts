@@ -1,7 +1,7 @@
 import type { components } from "./api-types";
 
 // The task event stream is not in the OpenAPI document (it only describes request / response bodies), so these
-// types are written by hand from codebase_intel/runtime/tasks.py PUBLIC_EVENTS and checked against a recorded run.
+// types are written by hand from changewitness/runtime/tasks.py PUBLIC_EVENTS and checked against a recorded run.
 export type EvidenceRow = components["schemas"]["EvidenceRow"];
 export type Decision = components["schemas"]["Decision"];
 

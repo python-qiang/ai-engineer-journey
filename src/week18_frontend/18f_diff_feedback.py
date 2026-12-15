@@ -19,7 +19,7 @@ import httpx
 from stack import APP, RESULTS, Stack, browser, build_web
 
 sys.path.insert(0, str(APP))
-from codebase_intel.domain.corpus import HTTPX_DIR
+from changewitness.domain.corpus import HTTPX_DIR
 
 FILES = RESULTS / "18f_files"
 
@@ -74,7 +74,7 @@ def main():
                 [
                     sys.executable,
                     "-m",
-                    "codebase_intel.main",
+                    "changewitness.main",
                     "issue-key",
                     "ops",
                     "admin",

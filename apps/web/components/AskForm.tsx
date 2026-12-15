@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 // only the unsent draft lives in the browser; tasks and answers come from the server
-const DRAFT_KEY = "codebase-intel:draft";
+const DRAFT_KEY = "changewitness:draft";
 
 import type { Problem, Repo, Task } from "@/lib/types";
 

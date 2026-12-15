@@ -36,10 +36,10 @@ ai-engineer-journey/
 │   ├── progress.md                # 进度与续做位置: 做到哪、下一步、待定事项
 │   ├── month1_rag_share.md        # 团队 Month 1 RAG 技术总结与分享材料
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
-├── apps/codebase-intel/          # 北极星产品后端(第 18 周 18-0 从各周目录抽出, 不 import 周目录): codebase_intel/(domain / agent / runtime / api), evals/(评估集、评分器、门槛), tests/(pytest), deploy/
+├── apps/backend/          # 北极星产品后端(第 18 周 18-0 从各周目录抽出, 不 import 周目录): changewitness/(domain / agent / runtime / api), evals/(评估集、评分器、门槛), tests/(pytest), deploy/
 ├── apps/web/                      # 北极星产品前端(Next.js 16 App Router + BFF, 第 18 周; 登录、CSP、Dockerfile 第 19 周)
 ├── apps/compose.yaml              # 第 19 周 19c: docker compose 一条命令起前后端(.env.example 写模型配置)
-├── deploy/                      # 第 17 周 17f 的 Dockerfile 和 requirements.txt(学习记录; 产品的在 apps/codebase-intel/deploy/)
+├── deploy/                      # 第 17 周 17f 的 Dockerfile 和 requirements.txt(学习记录; 产品的在 apps/backend/deploy/)
 ├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
 ├── tools/phoenix/                 # 本机 Phoenix trace 界面(单独的 pipenv 环境, 见其 README)
 ├── tools/provider_probe.py        # 多平台 OpenAI 兼容性探测(思考开关 / JSON / tool_choice / 流式 tool_calls 等)

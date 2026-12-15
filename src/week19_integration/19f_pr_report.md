@@ -1,6 +1,6 @@
 # 19f PR 影响报告（产品核心业务逻辑）
 
-> 代码：`apps/codebase-intel/codebase_intel/domain/pr_report.py`（报告：改动 → 调用者 → 测试 → 风险 → 清单）、`domain/testmap.py`（测试映射）、
+> 代码：`apps/backend/changewitness/domain/pr_report.py`（报告：改动 → 调用者 → 测试 → 风险 → 清单）、`domain/testmap.py`（测试映射）、
 > `domain/callgraph.py`（新增：解析 `from x import *`、测试代码里"构造函数赋值一次的局部变量"的类型）、`pr_report.py`（命令行）、
 > `export_coverage.py`（把 coverage 数据导出成报告要的格式）、`POST /v1/repos/{id}/pr-report`。测试：`tests/test_pr_report.py`。
 > 实验脚本：`19f_dump_coverage.py`、`19f_testmap_eval.py`、`19f_mutation.py`。结果见 `docs/notes.md` §6。

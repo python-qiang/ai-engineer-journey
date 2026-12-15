@@ -19,10 +19,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "apps" / "codebase-intel"))
+sys.path.insert(0, str(ROOT / "apps" / "backend"))
 
-from codebase_intel.domain.callgraph import CONFIRMED, CallGraph
-from codebase_intel.domain.testmap import LIKELY, TestMap, coverage_map
+from changewitness.domain.callgraph import CONFIRMED, CallGraph
+from changewitness.domain.testmap import LIKELY, TestMap, coverage_map
 
 RESULTS = ROOT / "devenv_temp" / "test_results" / "week19"
 REPOS = ROOT / "devenv_temp" / "references" / "repos"

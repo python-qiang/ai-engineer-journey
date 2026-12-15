@@ -1,0 +1,9 @@
+[project]
+name = "changewitness"
+version = "0.1.0"
+description = "AI codebase intelligence and change impact copilot: evidence-backed answers over a repository's docs and call graph"
+requires-python = ">=3.13"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests", "evals"]

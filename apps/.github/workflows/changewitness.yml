@@ -8,7 +8,7 @@ name: ChangeWitness
 
 on:
   pull_request:
-    paths: ["codebase-intel/**", "action.yml"]
+    paths: ["backend/**", "action.yml"]
 
 permissions:
   contents: read
@@ -26,18 +26,18 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: codebase-intel/deploy/requirements*.txt
+          cache-dependency-path: backend/deploy/requirements*.txt
       - name: Install the backend and its test tools
-        run: pip install -r codebase-intel/deploy/requirements.txt -r codebase-intel/deploy/requirements-dev.txt
+        run: pip install -r backend/deploy/requirements.txt -r backend/deploy/requirements-dev.txt
       - name: Run the tests under coverage, one context per test
-        working-directory: codebase-intel
+        working-directory: backend
         continue-on-error: true
         run: |
-          printf '[run]\nsource = codebase_intel\ndynamic_context = test_function\n' > .coveragerc-cw
+          printf '[run]\nsource = changewitness\ndynamic_context = test_function\n' > .coveragerc-cw
           python -m coverage run --rcfile=.coveragerc-cw -m pytest -q tests
       - uses: ./
         with:
-          path: codebase-intel
-          package: codebase_intel
-          coverage-data: codebase-intel/.coverage
+          path: backend
+          package: changewitness
+          coverage-data: backend/.coverage
           python: python

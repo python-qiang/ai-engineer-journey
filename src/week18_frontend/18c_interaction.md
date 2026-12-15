@@ -1,6 +1,6 @@
 # 18c 交互控制：停止、重新生成、编辑后重发、任务历史
 
-> 前端：`apps/web/components/TaskControls.tsx`、任务页的版本链接、首页的任务历史。后端（`apps/codebase-intel`）：
+> 前端：`apps/web/components/TaskControls.tsx`、任务页的版本链接、首页的任务历史。后端（`apps/backend`）：
 > `GET /v1/tasks`、提交任务时的 `parent_id`、流式作答中途的取消。实验脚本：`18c_interaction.py`。结果见 `docs/notes.md` §4。基于 18b 扩展。
 
 ## 需要掌握的

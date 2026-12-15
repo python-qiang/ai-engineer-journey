@@ -1,7 +1,7 @@
 # ChangeWitness on one machine: the API (FastAPI + agent) and the web app (Next.js BFF + UI).
 #   cp .env.example .env        # then fill in the model and its key
 #   docker compose up -d --build
-#   docker compose exec api python -m codebase_intel.main add-user alice     # asks for a password
+#   docker compose exec api python -m changewitness.main add-user alice     # asks for a password
 #   open http://127.0.0.1:3000
 # Single replica by design: tasks, sessions and rate limits live in SQLite and process memory (see the
 # architecture notes for what would have to move before running more than one).
@@ -19,7 +19,7 @@ services:
   api:
     <<: *hardened
     build:
-      context: ./codebase-intel
+      context: ./backend
       dockerfile: deploy/Dockerfile
     image: changewitness-api
     # only the model settings and keys; the paths inside the container come from the image

@@ -1,6 +1,6 @@
 # 第 19 周 产品集成与作品集打磨
 
-复审块和任务拆分在大纲第 19 周。产品代码在 `apps/codebase-intel`（后端）和 `apps/web`（前端）。
+复审块和任务拆分在大纲第 19 周。产品代码在 `apps/backend`（后端）和 `apps/web`（前端）。
 
 ## 1. 19a 登录与按用户的身份（2026-12-15）
 
@@ -368,7 +368,7 @@ httpx 副本里，test 那一半里按哈希取 20 个函数，每次在函数�
 - 输入一个 diff：改了哪些函数（沿用 18f 的旧行号映射）→ 每个函数是否公开 API、签名是否变了、确认的调用者（带跳数）、推测的调用者个数 →
   测试（有覆盖率用覆盖率，否则静态）→ 风险等级和每条理由 → 评审检查清单（小记 945920 的三个问题 + 按风险追加）→ "只跑这些测试"的 pytest 命令
 - 风险规则（全部写死、可解释）：删除了函数 / 公开 API 的签名变了 / 涉及认证、证书、会话等 → 高；改了公开 API 的实现 / 确认的调用者 ≥ 10 / 覆盖率显示没有测试执行到 → 中；其他 → 低
-- 入口：命令行 `python -m codebase_intel.pr_report --repo . --package httpx --diff - [--coverage ...]`（19g 的 Action 用它，不需要模型和 key）；
+- 入口：命令行 `python -m changewitness.pr_report --repo . --package httpx --diff - [--coverage ...]`（19g 的 Action 用它，不需要模型和 key）；
   `POST /v1/repos/{id}/pr-report`（静态测试；覆盖率文件约 9 MB，超过接口的请求体上限）；网页上传 diff 的响应里也带上了报告
 - 例：18f 用过的那行 `Client.send` 改动 → 风险中（改了公开 API 的实现），确认的调用者 9 个（`request`、`stream` 两个 1 跳，`get` / `post` 等 7 个 2 跳），
   覆盖率显示 120 个测试函数执行了改动或受影响的代码；整个报告 0.3 秒

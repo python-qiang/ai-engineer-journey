@@ -19,7 +19,7 @@ inputs:
   coverage-data:
     description: >-
       Optional coverage.py data file produced by an earlier step with `dynamic_context = test_function`
-      (e.g. codebase-intel/.coverage). With it the report lists the tests that really executed the changed code
+      (e.g. backend/.coverage). With it the report lists the tests that really executed the changed code
       and can say which changes no test runs.
     default: ""
   python:
@@ -43,7 +43,7 @@ runs:
     - id: report
       shell: bash
       env:
-        CW: ${{ github.action_path }}/codebase-intel
+        CW: ${{ github.action_path }}/backend
         PROJECT: ${{ inputs.path }}
         PACKAGE: ${{ inputs.package }}
         TESTS: ${{ inputs.tests }}
@@ -61,18 +61,18 @@ runs:
         git diff "${rel[@]}" "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/cw.diff"
         args=(--repo "$PROJECT" --package "$PACKAGE" --tests "$TESTS" --depth "$DEPTH" --diff "$RUNNER_TEMP/cw.diff")
         if [ -n "$COVERAGE_DATA" ]; then
-          "$COVERAGE_PYTHON" "$CW/codebase_intel/export_coverage.py" "$COVERAGE_DATA" "$PROJECT" "$RUNNER_TEMP/cw-coverage.json"
+          "$COVERAGE_PYTHON" "$CW/changewitness/export_coverage.py" "$COVERAGE_DATA" "$PROJECT" "$RUNNER_TEMP/cw-coverage.json"
           args+=(--coverage "$RUNNER_TEMP/cw-coverage.json")
         fi
-        PYTHONPATH="$CW" python3 -m codebase_intel.pr_report "${args[@]}" > "$RUNNER_TEMP/cw-report.md"
-        risk=$(PYTHONPATH="$CW" python3 -m codebase_intel.pr_report "${args[@]}" --json | python3 -c "import json, sys; print(json.load(sys.stdin)['risk'])")
+        PYTHONPATH="$CW" python3 -m changewitness.pr_report "${args[@]}" > "$RUNNER_TEMP/cw-report.md"
+        risk=$(PYTHONPATH="$CW" python3 -m changewitness.pr_report "${args[@]}" --json | python3 -c "import json, sys; print(json.load(sys.stdin)['risk'])")
         echo "risk=$risk" >> "$GITHUB_OUTPUT"
     - if: inputs.comment == 'true'
       shell: bash
       env:
         GITHUB_TOKEN: ${{ github.token }}
-        PYTHONPATH: ${{ github.action_path }}/codebase-intel
-      run: python3 -m codebase_intel.github_comment "$RUNNER_TEMP/cw-report.md"
+        PYTHONPATH: ${{ github.action_path }}/backend
+      run: python3 -m changewitness.github_comment "$RUNNER_TEMP/cw-report.md"
     - if: inputs.comment != 'true'
       shell: bash
       run: cat "$RUNNER_TEMP/cw-report.md" >> "$GITHUB_STEP_SUMMARY"

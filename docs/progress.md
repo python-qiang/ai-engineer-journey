@@ -7,7 +7,7 @@
 
 **Week 19（产品集成与作品集打磨）进行中：19a-19f 完成（2026-12-15），19g GitHub Action 代码完成，等推送权限**
 
-- 19g（2026-12-15）：`apps/action.yml`（composite，只用 runner 自带的 python3，不装任何包）、`codebase_intel/github_comment.py`（同一条评论更新、写 job summary、fork 的只读 token 只警告）、
+- 19g（2026-12-15）：`apps/action.yml`（composite，只用 runner 自带的 python3，不装任何包）、`changewitness/github_comment.py`（同一条评论更新、写 job summary、fork 的只读 token 只警告）、
   `apps/.github/workflows/changewitness.yml`（自己的 PR 上跑：测试 + 按测试的 coverage → 报告）、README / LICENSE（MIT）/ .gitignore。
   产品快照在 `devenv_temp/changewitness/`（已 `git init` 并做了首次提交 `2acc092`，没有 .env / node_modules / 内网地址）。
   **阻塞**：推到 https://github.com/python-qiang/changewitness 返回 403——本机存的 GitHub token 没有这个新仓库的权限，要用户给 token 加上这个仓库（或换一个有权限的 token）。
@@ -24,7 +24,7 @@
 
 - 19c（2026-12-15）：`apps/compose.yaml` + 前端镜像 + 通用模型配置（`openai/`、`EMBEDDING_BASE_URL`、`RERANK_MODEL`）。
   本机起：`cd apps && cp .env.example .env`（本机测试用的 `apps/.env` 已写好百炼 deepseek-v4.1-flash-1214，gitignored，推 changewitness 前确认不带上）
-  → `docker compose up -d --build`（公司网络加 `NPM_REGISTRY="$npm_config_registry"`）→ `docker compose exec api python -m codebase_intel.main add-user <用户>`。
+  → `docker compose up -d --build`（公司网络加 `NPM_REGISTRY="$npm_config_registry"`）→ `docker compose exec api python -m changewitness.main add-user <用户>`。
   compose 栈和三个数据卷还在（`changewitness_*`）。e2e 改成跑 standalone 服务器。见 week19 notes §3
 
 - 19b（2026-12-15）：CSP（每页 nonce）+ 安全响应头；默认渲染配置下攻击者收到的请求 2 / 3 → 0（浏览器按 img-src 拦下）；修了登出重定向到 localhost。
@@ -32,7 +32,7 @@
 
 - 19a（2026-12-15）：网页登录（后端 `Accounts`：scrypt + 每个用户自己的会话；BFF 只把会话 token 放进 httpOnly cookie，不再持有 key）、
   `proxy.ts`（Origin 检查 + 未登录跳转）、会话按用户限流（一次 60、每分钟 300：一次页面浏览约 5 次后端调用）。修了"停止被拒后按钮卡死"。
-  pytest 86、Playwright 12。本机起前端现在要先 `python -m codebase_intel.main add-user <用户>` 再登录。见 week19 notes §1
+  pytest 86、Playwright 12。本机起前端现在要先 `python -m changewitness.main add-user <用户>` 再登录。见 week19 notes §1
 - 模型（2026-12-15）：百炼新上 `deepseek-v4.1-flash-1214`，100 万免费额度（用完即停 ON，2027-03-15 到期），探测各项正常（week12 notes §9.5），本周交叉验证的主力
 
 - 复审（2026-12-15）：复审块和任务拆分在大纲第 19 周（原 19a-19g；同日按用户要求加了 PR 影响报告和 GitHub Action，变成 19a-19i）。产品在第 17-18 周已经拼好，本周补上线形态缺的东西（登录、CSP、前端镜像 + compose、性能基线、
@@ -42,7 +42,7 @@
 **Week 18（前端 UX）全部完成（2026-12-15）：18-0、18a-18g**
 
 - 18g（2026-12-15）：前端回归 `cd apps/web && npm run build && E2E_CHROME=~/.cache/ms-playwright/chromium-1223/chrome-linux64/chrome direnv exec ../.. npm run e2e`；
-  后端 `cd apps/codebase-intel && python -m pytest -q`（76 个）。第 19 周要做：登录 + 按用户的 key、CSP、`git subtree split` 拆独立仓库。周总结 week18 notes §9
+  后端 `cd apps/backend && python -m pytest -q`（76 个）。第 19 周要做：登录 + 按用户的 key、CSP、`git subtree split` 拆独立仓库。周总结 week18 notes §9
 
 - 18f（2026-12-15）：**待第 19 周解决**：BFF 共用一个 key，后端按 key 限流等于全体用户共用一个桶（页面已能降级）。见 week18 notes §7
 
@@ -54,21 +54,21 @@
 
 - 18b（2026-12-15）：前端单测 `cd apps/web && npm test`；浏览器实验用 `src/week18_frontend/stack.py`（固定端口 18117 / 18100，Chromium 用本机缓存的 1223）。见 week18 notes §3
 
-- 18a（2026-12-15）：`apps/web/`（`npm ci`，源地址来自 `.env.dev` 的 `npm_config_registry`）。本机起：后端假模型服务 + `BACKEND_URL` / `CODEBASE_INTEL_API_KEY` 环境变量 + `npm run build && npm start`；
-  后端改了接口要 `python -m codebase_intel.openapi` 再 `npm run gen:api`。BFF 没有登录，只监听 127.0.0.1。见 week18 notes §2
+- 18a（2026-12-15）：`apps/web/`（`npm ci`，源地址来自 `.env.dev` 的 `npm_config_registry`）。本机起：后端假模型服务 + `BACKEND_URL` / `CHANGEWITNESS_API_KEY` 环境变量 + `npm run build && npm start`；
+  后端改了接口要 `python -m changewitness.openapi` 再 `npm run gen:api`。BFF 没有登录，只监听 127.0.0.1。见 week18 notes §2
 
-- 18-0（2026-12-15）：产品后端在 `apps/codebase-intel/`（不 import 周目录）。测试 `cd apps/codebase-intel && python -m pytest -q`（45 个，约 4 分钟，不调用模型）；
-  假模型服务 `SERVICE_AUTH=off uvicorn codebase_intel.testing:fake_app --factory`（在 apps/codebase-intel 下，PYTHONPATH=.）。
-  `.env.dev` 新增 `CODEBASE_INTEL_CACHE_DIR` / `CODEBASE_INTEL_REPOS_DIR` 指回学习仓库的缓存和 httpx 克隆。对比证据 `src/week18_frontend/18_0_extract_product.py`，见 week18 notes §1。
+- 18-0（2026-12-15）：产品后端在 `apps/backend/`（不 import 周目录）。测试 `cd apps/backend && python -m pytest -q`（45 个，约 4 分钟，不调用模型）；
+  假模型服务 `SERVICE_AUTH=off uvicorn changewitness.testing:fake_app --factory`（在 apps/backend 下，PYTHONPATH=.）。
+  `.env.dev` 新增 `CHANGEWITNESS_CACHE_DIR` / `CHANGEWITNESS_REPOS_DIR` 指回学习仓库的缓存和 httpx 克隆。对比证据 `src/week18_frontend/18_0_extract_product.py`，见 week18 notes §1。
   第 17 周的 `deploy/requirements.txt` 漏了 `mcp`（17g 之后没重新生成），用户同意后已重新生成并验证镜像能 import
-- 前端要用、后端还没有的接口（18a-18f 里补在 `apps/codebase-intel`）：任务列表（18c 已加）、源码片段（18d 已加）、反馈和 diff 提交（18f 已加）
+- 前端要用、后端还没有的接口（18a-18f 里补在 `apps/backend`）：任务列表（18c 已加）、源码片段（18d 已加）、反馈和 diff 提交（18f 已加）
 
 - 复审（2026-12-15）：复审块和任务拆分（18-0、18a-18g）在大纲第 18 周。前端依赖从公司 Artifactory 的 `npm-remote`（npmjs 代理）装，写在 `apps/web/.npmrc`；
   BFF 持有 key；不用 Vercel AI SDK 的 useChat；§5 改成 diff 上传，图片 / 语音见 cross_week_deferrals D4。任务说明是 `src/week18_frontend/18x_*.md`
 
 **Week 17（FastAPI 后端）全部完成（2026-12-15）：17a-17g**
 
-- **产品代码整理（2026-12-15 用户确认）**：第 18 周开工前先做 18-0，把北极星产品从各周目录**复制**（不是移动）到 `apps/codebase-intel/`（独立的包 `codebase_intel`：domain / agent / runtime / api、tests、deploy），第 18 周的前端放 `apps/web/`。
+- **产品代码整理（2026-12-15 用户确认）**：第 18 周开工前先做 18-0，把北极星产品从各周目录**复制**（不是移动）到 `apps/backend/`（独立的包 `changewitness`：domain / agent / runtime / api、tests、deploy），第 18 周的前端放 `apps/web/`。
   周目录保持原样（学习记录、旧实验要能复现）；依赖单向：产品不 import 周目录。抽出后用第 17 周的检查（改成 pytest）和第 16 周的评估门槛确认行为不变。
   第 19 周（产品集成与作品集打磨）再用 `git subtree split` 拆到独立仓库，保留这个目录的历史
 

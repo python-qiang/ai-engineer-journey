@@ -23,7 +23,7 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
-APP = ROOT / "apps" / "codebase-intel"
+APP = ROOT / "apps" / "backend"
 RESULTS = ROOT / "devenv_temp" / "test_results" / "week19"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "src" / "week18_frontend"))
@@ -176,7 +176,7 @@ def load(workers: int = 4, counts=(1, 4, 8, 16)) -> None:
         users = [f"u{i}" for i in range(16)]
         for u in users:
             subprocess.run(
-                [sys.executable, "-m", "codebase_intel.main", "add-user", u],
+                [sys.executable, "-m", "changewitness.main", "add-user", u],
                 cwd=STACK_APP,
                 env=s._env(),
                 input="load-test password\n",

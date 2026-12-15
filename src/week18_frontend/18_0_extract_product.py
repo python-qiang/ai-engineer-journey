@@ -1,9 +1,9 @@
 """
-18-0 产品代码抽取: 把北极星产品从各周目录复制到 apps/codebase-intel/, 再证明行为没变
+18-0 产品代码抽取: 把北极星产品从各周目录复制到 apps/backend/, 再证明行为没变
 
 任务说明见 18_0_extract_product.md。这个脚本是"行为没变"的证据, 不调用任何模型(只读缓存):
 
-    cd src && PYTHONPATH=.:../apps/codebase-intel python week18_frontend/18_0_extract_product.py [part]
+    cd src && PYTHONPATH=.:../apps/backend python week18_frontend/18_0_extract_product.py [part]
 
     export   第 16 周的评估记录(SCNet-Max, v1 / v2_prompt / v2)压缩成产品的 evals/results/ 格式(只留评分要的字段)
     prompts  每个版本的 system prompt、工具名 / 描述 / 参数 schema 和学习仓库逐字相同(内置 httpx 和另一个仓库)
@@ -35,10 +35,10 @@ w12_ct = importlib.import_module("week12_agent_mcp.codebase_tools")
 w06_callgraph = importlib.import_module("framework.callgraph")
 
 # product
-from codebase_intel.agent import code_tools as p_ct
-from codebase_intel.agent import product as p_product
-from codebase_intel.domain.callgraph import CallGraph as PCallGraph
-from codebase_intel.runtime import repos as p_repos
+from changewitness.agent import code_tools as p_ct
+from changewitness.agent import product as p_product
+from changewitness.domain.callgraph import CallGraph as PCallGraph
+from changewitness.runtime import repos as p_repos
 from evals import graders as p_graders
 from evals import run as p_run
 

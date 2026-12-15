@@ -1,7 +1,7 @@
-# 18-0 产品代码抽取：从各周目录复制到 `apps/codebase-intel/`
+# 18-0 产品代码抽取：从各周目录复制到 `apps/backend/`
 
 > 第 18 周开工前的整理任务。前端（18a 起）调用的是抽出来的产品后端，不再是 `src/week17_backend/service/`。
-> 证据脚本：`18_0_extract_product.py`；产品说明：`apps/codebase-intel/README.md`；结果见 `docs/notes.md` §1。
+> 证据脚本：`18_0_extract_product.py`；产品说明：`apps/backend/README.md`；结果见 `docs/notes.md` §1。
 
 ## 为什么要做
 
@@ -34,7 +34,7 @@
 ## 练习
 
 1. 列出产品后端 import 链上的全部本项目模块，标出哪些是实验脚本、产品从里面拿了什么
-2. 按四层复制到 `apps/codebase-intel/codebase_intel/`，改 import，删掉产品不走的分支；确认 `import codebase_intel.main` 之后
+2. 按四层复制到 `apps/backend/changewitness/`，改 import，删掉产品不走的分支；确认 `import changewitness.main` 之后
    `sys.modules` 里没有任何 `framework` / `week*` 模块
 3. 写对比脚本，五项逐字相同：prompt 和工具 schema、工具返回、评分器输出（第 16 周全部记录）、评估门槛数字、评估集文件
 4. 把第 16 周的评估记录压缩成产品格式（只留评分要的字段）放进 `evals/results/`，让独立仓库里的 CI 门槛也能跑
@@ -52,6 +52,6 @@
 
 1. 为什么是"复制"而不是"移动"？如果产品反过来 import 周目录，会出什么问题？
 2. 证明"行为没变"时，为什么评分器的输出也要对比？只对比工具返回和 prompt 够不够？
-3. `.env.dev` 里的 `CODEBASE_INTEL_CACHE_DIR` 指回学习仓库的 `.cache`，作用是什么？在 Docker 里为什么不能直接用 `--env-file .env.dev`？
+3. `.env.dev` 里的 `CHANGEWITNESS_CACHE_DIR` 指回学习仓库的 `.cache`，作用是什么？在 Docker 里为什么不能直接用 `--env-file .env.dev`？
 4. 第 17 周的 `deploy/requirements.txt` 漏了什么包？为什么当时没发现？
 5. 产品的 CI 门槛检查 v2，第 16 周的门槛检查 v2_prompt——这是改了门槛吗？

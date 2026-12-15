@@ -50,7 +50,7 @@ upload a diff, approve or reject side effects, give 👍/👎 feedback.
 ```bash
 cp .env.example .env              # pick a model: any OpenAI-compatible endpoint (or a local Ollama)
 docker compose up -d --build
-docker compose exec api python -m codebase_intel.main add-user alice
+docker compose exec api python -m changewitness.main add-user alice
 open http://127.0.0.1:3000
 ```
 
@@ -67,7 +67,7 @@ open http://127.0.0.1:3000
 
 | Path | What |
 |---|---|
-| `codebase-intel/` | backend: `domain/` (call graph, diff mapping, PR report), `agent/`, `runtime/` (tasks, harness, OTel), `api/`; `evals/`; `tests/` |
+| `backend/` | backend: `domain/` (call graph, diff mapping, PR report), `agent/`, `runtime/` (tasks, harness, OTel), `api/`; `evals/`; `tests/` |
 | `web/` | Next.js app: BFF, login, CSP, task timeline, evidence report |
 | `action.yml` | the GitHub Action |
 | `compose.yaml`, `.env.example` | single-machine deployment |

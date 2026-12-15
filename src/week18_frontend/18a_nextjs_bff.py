@@ -3,7 +3,7 @@
 
     cd src && python week18_frontend/18a_nextjs_bff.py [key|bff|contract|all]
 
-后端用 apps/codebase-intel 的假模型服务(auth 打开, 签发一个 key), 前端用 `next build` + `next start`(生产形态)。
+后端用 apps/backend 的假模型服务(auth 打开, 签发一个 key), 前端用 `next build` + `next start`(生产形态)。
     key       key 只在 Next 的服务端进程里: 构建产物、页面 HTML、浏览器能下载的 JS 里都没有; 对照组演示两种泄露方式
               (客户端组件 import 服务端模块 -> 构建失败; 用 NEXT_PUBLIC_ 前缀 -> 值被写进浏览器 JS)
     bff       BFF 只转发白名单里的路由; 请求体上限; SSE 经过 BFF 是边收边转发(不是攒完再发), Last-Event-ID 也转发
@@ -25,7 +25,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps" / "web"
-APP = ROOT / "apps" / "codebase-intel"
+APP = ROOT / "apps" / "backend"
 RESULTS = ROOT / "devenv_temp" / "test_results" / "week18"
 DATA = ROOT / "devenv_temp" / "service-18a"
 
@@ -69,7 +69,7 @@ class Stack:
         env = {**os.environ, "PYTHONPATH": str(APP), "SERVICE_DATA_DIR": str(DATA)}
         self.key = (
             subprocess.run(
-                [sys.executable, "-m", "codebase_intel.main", "issue-key", "web"],
+                [sys.executable, "-m", "changewitness.main", "issue-key", "web"],
                 cwd=APP,
                 env=env,
                 capture_output=True,
@@ -87,7 +87,7 @@ class Stack:
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "codebase_intel.testing:fake_app",
+                "changewitness.testing:fake_app",
                 "--factory",
                 "--host",
                 "127.0.0.1",
@@ -108,7 +108,7 @@ class Stack:
                 **os.environ,
                 "NEXT_TELEMETRY_DISABLED": "1",
                 "BACKEND_URL": self.api,
-                "CODEBASE_INTEL_API_KEY": self.key,
+                "CHANGEWITNESS_API_KEY": self.key,
             },
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,

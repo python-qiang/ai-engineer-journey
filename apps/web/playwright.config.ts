@@ -3,12 +3,12 @@ import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 // End-to-end tests against real processes: the scripted-model backend (uvicorn) and the production Next.js server.
-// Run under direnv from apps/web (it needs the CODEBASE_INTEL_* paths): npm run build && npm run e2e
+// Run under direnv from apps/web (it needs the CHANGEWITNESS_* paths): npm run build && npm run e2e
 // 19a: the backend runs with authentication on; one test user is created before it starts, and the `setup` project
 // signs in once (the backend allows 5 logins per user in a burst) and saves the cookie for the product tests.
 const API = 18217;
 const WEB = 18200;
-const APP = path.resolve(__dirname, "../codebase-intel");
+const APP = path.resolve(__dirname, "../backend");
 const PYTHON = process.env.E2E_PYTHON ?? path.resolve(__dirname, "../../.venv/bin/python");
 const DATA = path.resolve(__dirname, ".e2e-data");
 export const E2E_USER = "e2e";
@@ -35,8 +35,8 @@ export default defineConfig({
       // a fresh data directory per run, so the task list starts empty
       command: [
         `${PYTHON} -c "import shutil; shutil.rmtree('${DATA}', ignore_errors=True)"`,
-        `echo '${E2E_PASSWORD}' | ${PYTHON} -m codebase_intel.main add-user ${E2E_USER}`,
-        `${PYTHON} -m uvicorn codebase_intel.testing:fake_app --factory --host 127.0.0.1 --port ${API}${process.env.E2E_ACCESS_LOG ? ` > ${process.env.E2E_ACCESS_LOG}` : ""}`,
+        `echo '${E2E_PASSWORD}' | ${PYTHON} -m changewitness.main add-user ${E2E_USER}`,
+        `${PYTHON} -m uvicorn changewitness.testing:fake_app --factory --host 127.0.0.1 --port ${API}${process.env.E2E_ACCESS_LOG ? ` > ${process.env.E2E_ACCESS_LOG}` : ""}`,
       ].join(" && "),
       cwd: APP,
       url: `http://127.0.0.1:${API}/health`,

@@ -19,7 +19,7 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
-APP = ROOT / "apps" / "codebase-intel"
+APP = ROOT / "apps" / "backend"
 RESULTS = ROOT / "devenv_temp" / "test_results" / "week19"
 PHOENIX = "http://127.0.0.1:6006"
 PROJECT = "changewitness-19e"
@@ -126,12 +126,12 @@ def main():
     for name, target, env in (
         (
             "fault",
-            ["codebase_intel.testing:fake_app", "--factory"],
+            ["changewitness.testing:fake_app", "--factory"],
             {"FAKE_ERROR_AT": "2", "FAKE_MODEL_DELAY": "0.2"},
         ),
         (
             "real",
-            ["codebase_intel.main:app"],
+            ["changewitness.main:app"],
             {"PRODUCT_MODEL": "deepseek-v4.1-flash-1214"},
         ),
     ):

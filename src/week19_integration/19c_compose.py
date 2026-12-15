@@ -109,7 +109,7 @@ def add_user():
         "api",
         "python",
         "-m",
-        "codebase_intel.main",
+        "changewitness.main",
         "add-user",
         USER,
         stdin=PASSWORD + "\n",
@@ -225,9 +225,9 @@ def crash() -> dict:
             "api",
             "python",
             "-c",
-            "import json, sys; from codebase_intel.runtime.harness import TaskStore; "
+            "import json, sys; from changewitness.runtime.harness import TaskStore; "
             "from pathlib import Path; "
-            "from codebase_intel.runtime.tasks import PUBLIC_EVENTS; "
+            "from changewitness.runtime.tasks import PUBLIC_EVENTS; "
             "s = TaskStore(Path('/app/.data/tasks.sqlite')); "
             f"print(json.dumps([e['id'] for e in s.events_after({task!r}, limit=None) if e['type'] in PUBLIC_EVENTS]))",
         )

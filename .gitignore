@@ -20,6 +20,6 @@ sessions/
 .cache/
 src/week11_multimodal/data/report/report.pdf
 
-# codebase-intel product: cloned repositories and service state (regenerable)
-apps/codebase-intel/.repos/
-apps/codebase-intel/.data/
+# ChangeWitness product: cloned repositories and service state (regenerable)
+apps/backend/.repos/
+apps/backend/.data/

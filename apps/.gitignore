@@ -6,7 +6,7 @@ __pycache__/
 .pytest_cache/
 .coverage
 .coveragerc-cw
-# service state and caches (defaults under codebase-intel/)
+# service state and caches (defaults under backend/)
 .data*/
 .cache/
 .repos/

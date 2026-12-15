@@ -1,12 +1,12 @@
 # 第 18 周笔记：前端 UX 与状态管理
 
 > 复审块和任务拆分在大纲第 18 周。每个任务一个说明文件 `src/week18_frontend/18x_*.md`，前端代码在 `apps/web/`，
-> 产品后端在 `apps/codebase-intel/`（18-0 抽出来的）。
+> 产品后端在 `apps/backend/`（18-0 抽出来的）。
 
 ## 1. 18-0 产品代码抽取
 
-**做了什么**：产品后端从 7 个周目录复制到 `apps/codebase-intel/`（包 `codebase_intel`，四层：domain / agent / runtime / api），
-周目录一行没改。`import codebase_intel.main` 之后 `sys.modules` 里没有任何 `framework` / `week*` 模块。
+**做了什么**：产品后端从 7 个周目录复制到 `apps/backend/`（包 `changewitness`，四层：domain / agent / runtime / api），
+周目录一行没改。`import changewitness.main` 之后 `sys.modules` 里没有任何 `framework` / `week*` 模块。
 
 | 部分 | 行数 | 内容 |
 |---|---|---|
@@ -41,9 +41,9 @@ MCP 5、评估门槛 3。门槛测试占了约 100 秒（纯 Python 的 bootstra
 
 **有意改动的地方**（和第 17 周的服务比）：
 - `main.app` 第一次访问时才创建（模块级 `__getattr__`），import main 不再打开真实数据目录；`build_app` 可以传入假模型的 agent 构建函数
-- `codebase_intel/testing.py`：整个服务跑在脚本化的假模型上，按问题选剧本（带"评论"走审批、否则走影响分析），
+- `changewitness/testing.py`：整个服务跑在脚本化的假模型上，按问题选剧本（带"评论"走审批、否则走影响分析），
   会按 checkpoint 里已有的 AI 消息数接着演，所以 kill -9 恢复的任务能接着做。pytest 和接下来的前端开发都用它
-- 本机目录导入的白名单：从写死的 `<仓库>/src` 改成 `CODEBASE_INTEL_REPOS_DIR` + 环境变量 `SERVICE_ALLOWED_ROOTS`
+- 本机目录导入的白名单：从写死的 `<仓库>/src` 改成 `CHANGEWITNESS_REPOS_DIR` + 环境变量 `SERVICE_ALLOWED_ROOTS`
 - 产品的 CI 门槛检查上线版本 v2（第 17 周起默认 v2）；第 16 周的门槛（v2_prompt）原样不动
 - 评估记录压缩后进仓库（`evals/results/`，2.5 MB，只留回答、工具调用次数和 token），独立仓库里的门槛也能跑；完整轨迹仍在 `devenv_temp/`
 
@@ -70,7 +70,7 @@ pymupdf、python-docx、openpyxl、bs4、jieba、rank-bm25、onnxruntime 等（9
 
 **做了什么**：`apps/web/`，Next.js 16.5.1 + React 19.3.1 + TypeScript 5.9.3（TS 7.0.2 装不上：openapi-typescript 7.13.0 要求 `typescript@^5`），
 手写配置（不用 create-next-app），依赖从公司的 npmjs 代理装，`ignore-scripts`，遥测关闭。首页（Server Component）列仓库，
-提问表单（Client Component）提交任务；`app/api/[...path]/route.ts` 是 BFF。后端加了 `python -m codebase_intel.openapi`（写 `openapi.json`）
+提问表单（Client Component）提交任务；`app/api/[...path]/route.ts` 是 BFF。后端加了 `python -m changewitness.openapi`（写 `openapi.json`）
 和一个检查它是否最新的 pytest。实验都在生产构建（`next build` + `next start`）上做，后端是假模型服务（auth 打开）。
 
 **key 在哪里**（Part A）：
@@ -377,7 +377,7 @@ pytest 覆盖 7 种情况。前端 `EvidenceReport`（可信程度用图标 + �
 
 | 任务 | 一句话结论 |
 |---|---|
-| 18-0 产品抽取 | 产品后端搬到 `apps/codebase-intel/`，不 import 周目录；prompt、工具、评分器、门槛数字和学习仓库逐字相同；第 17 周的检查变成 pytest |
+| 18-0 产品抽取 | 产品后端搬到 `apps/backend/`，不 import 周目录；prompt、工具、评分器、门槛数字和学习仓库逐字相同；第 17 周的检查变成 pytest |
 | 18a 骨架 + BFF | key 只在 Next 服务端；`NEXT_PUBLIC_` 前缀会把值写进浏览器 JS，`server-only` 让误用在构建时失败；后端改字段前端编译就报错 |
 | 18b 事件流 | 后端重启时只有手写的 fetch 流能接上，EventSource 碰到一次非 200（502、token 过期）就永久关闭；6 个 SSE 后同源第 7 个页面打不开 |
 | 18c 交互控制 | 关页面不等于停止；最后一步流式作答时按停止原来没用，改成在 token 回调里抛异常；历史以服务端为准 |

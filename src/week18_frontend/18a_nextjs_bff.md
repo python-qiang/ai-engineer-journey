@@ -1,7 +1,7 @@
 # 18a Next.js 骨架 + BFF + 类型契约
 
 > 前端代码：`apps/web/`。实验脚本：`18a_nextjs_bff.py`（不调用模型）。结果见 `docs/notes.md` §2。
-> 基于 18-0 抽出的产品后端（`apps/codebase-intel`）和它的假模型服务 `codebase_intel.testing:fake_app`。
+> 基于 18-0 抽出的产品后端（`apps/backend`）和它的假模型服务 `changewitness.testing:fake_app`。
 
 ## 需要掌握的
 
