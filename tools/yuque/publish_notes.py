@@ -168,6 +168,17 @@ def week_notes() -> list[tuple[str, str]]:
                 ),
             ),
         ),
+        (
+            "第 19 周 产品集成与作品集(登录 / CSP / compose 部署 / 性能与成本 / 产品验收与 OTel / PR 影响报告 / GitHub Action / CI / 独立仓库)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week19_integration/docs/notes.md").read_text(
+                    encoding="utf-8"
+                ),
+            ),
+        ),
     ]
 
 
@@ -390,6 +401,11 @@ THEORY_DOCS = [
     (
         "问: AI Agent 的前端和普通 Web 前端有什么不一样?",
         "theory_agent_frontend.md",
+        "10 全栈交付与部署(待补充)",
+    ),
+    (
+        "问: 一个 AI 产品, 怎么让人敢信它的结论? 哪些部分不该交给模型?",
+        "theory_trustworthy_product.md",
         "10 全栈交付与部署(待补充)",
     ),
 ]

@@ -5,6 +5,8 @@
 
 [English](README.md) · [架构决策](docs/architecture.md) · [评估](docs/evaluation.md) · [安全](SECURITY.md)
 
+![登录、提问"改了 Client.send 会影响什么"、看 Agent 每一步、读核对过的证据、点开源码、上传 diff](docs/demo.gif)
+
 ## 为什么做这个
 
 编码 Agent 也能回答"改这里会坏什么"，答案通常看起来对，但要核对得自己翻十几个文件。ChangeWitness 围绕"能核对"来设计：

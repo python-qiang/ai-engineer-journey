@@ -3371,6 +3371,11 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
   composite Action（只用标准库，不装依赖）+ 评论 upsert。PR #1 验收：评论 1 条，覆盖率列出执行了改动代码的测试；再推一次，同一条评论被更新。
   发现嵌套的路由函数被算到 `create_app` 头上，受影响列表偏宽。见 week19 notes §7
 - 19h（2026-12-15）：changewitness 的 `ci.yml`：backend（ruff、pytest 100 含契约和评估门槛、只用标准库跑报告）/ web（typecheck、vitest、构建、Playwright 13）/ images（构建 + 镜像检查），第一次运行全部通过。见 week19 notes §8
+- 19i（2026-12-15）：changewitness 的中英文 README、`docs/architecture.md`（11 条决策）、`docs/evaluation.md`、SECURITY / CONTRIBUTING；Demo 用 Playwright 在 compose 上走真实流程拼成 GIF
+  （Playwright 录屏要的 ffmpeg 版本对不上，没从外网下载）。周总结 week19 notes §10，语雀已发布周笔记和理论文档《问: 一个 AI 产品, 怎么让人敢信它的结论? …》
+
+**实际完成情况（2026-12-15）：** 9 个任务（19a-19i），结果见 `src/week19_integration/docs/notes.md`。和复审块的出入：用户要求加了 19f PR 影响报告和 19g GitHub Action（原 19f / 19g 顺延为 19h / 19i）；
+独立仓库叫 changewitness，包改名 `changewitness`、后端目录 `apps/backend`；Demo 是 GIF 不是视频；云部署、Redis、自动 Patch → PR 没做。
 
 #### 本周验收标准
 
@@ -3379,8 +3384,8 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 - [x]  上面的产品能力验收全部通过
 - [x]  Docker 一键部署方案可用（docker-compose 本地可复现）（19c）
 - [x]  有基本性能数据（TTFT、单次任务延迟与成本）（19d）
-- [ ]  README 和架构文档完整
-- [ ]  Demo 视频录制完成
+- [x]  README 和架构文档完整（changewitness：README 中英文、docs/architecture.md、evaluation、SECURITY、CONTRIBUTING）
+- [x]  Demo 视频录制完成（GIF：docs/demo.gif，脚本 19i_demo.py 可重录）
 
 **可选增强（有余力再做）：**
 

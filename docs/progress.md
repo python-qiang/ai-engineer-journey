@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 19（产品集成与作品集打磨）进行中：19a-19h 完成（2026-12-15），下一个是 19i 作品集（截图、Demo 视频、周总结）**
+**Week 19（产品集成与作品集打磨）全部完成（2026-12-15）：19a-19i；下一个是 Week 20 简历与面试准备（开课前先复审大纲第 20 周）**
+
+- 19i（2026-12-15）：changewitness 文档 + Demo GIF（`19i_demo.py`，要先起 compose）。截图要中文字体：已把 DroidSansFallback 放进 `~/.local/share/fonts`。周总结 week19 notes §10
 
 - 19h（2026-12-15）：changewitness CI 全绿（backend 3.7 分钟、web 1.5 分钟、images 0.9 分钟）。产品同步脚本 `devenv_temp/cw_sync.sh "<提交说明>"`。见 week19 notes §8
 

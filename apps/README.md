@@ -10,6 +10,10 @@ When the evidence is missing it says *needs verification* instead of guessing.
 
 [中文说明](README.zh-CN.md) · [Architecture decisions](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Security](SECURITY.md)
 
+![Sign in, ask what changing Client.send affects, watch the agent's steps, read the verified evidence, open the source, upload a diff](docs/demo.gif)
+
+<sub>Recorded with a real model (DeepSeek V4.1 Flash) on the compose deployment; the UI is in Chinese.</sub>
+
 ## Why
 
 Coding agents can already answer "what does changing this break?". The answer usually *looks* right; checking it
@@ -50,7 +54,9 @@ jobs:
 The comment shows the changed functions (public API or not, signature changed or not), confirmed callers with hop
 counts, inferred callers, the tests, a risk level with its reasons, a review checklist and a `pytest` command that
 runs only the relevant tests. Later pushes update the same comment. Pull requests from forks get a read-only token;
-the report then goes to the job summary.
+the report then goes to the job summary. A live example: [pull request #1](https://github.com/python-qiang/changewitness/pull/1).
+
+<img src="docs/images/pr-comment.png" alt="The impact report comment on a pull request" width="640">
 
 **How good is the test list?** In a mutation experiment on httpx — 20 functions, a `raise` injected into each — running
 only the tests listed from coverage caught **20/20** bugs with exactly the same failures as the full suite, in a median
@@ -73,6 +79,8 @@ each `file:line` linked to the source. Upload a diff for an impact analysis, app
 Claude Code, Kiro and other agents.
 
 You bring the model: the deployment holds the key on the server; browser users never see or choose one.
+
+<img src="docs/images/evidence-report.png" alt="An answer with its evidence table; every file:line is checked on the server" width="640">
 
 ## Numbers
 
