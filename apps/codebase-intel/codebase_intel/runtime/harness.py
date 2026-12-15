@@ -277,6 +277,8 @@ class EventLogger(BaseCallbackHandler):
             tool_calls=[c["name"] for c in getattr(msg, "tool_calls", [])],
             input_tokens=usage.get("input_tokens", 0),
             output_tokens=usage.get("output_tokens", 0),
+            # 19d: provider-side prompt cache hits are billed at about 2% of the input price on Bailian
+            cached_tokens=(usage.get("input_token_details") or {}).get("cache_read", 0),
         )
 
     def on_llm_error(self, error, **kwargs):

@@ -3358,6 +3358,9 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
   模型改成配置：通用 `openai/` 平台 + `EMBEDDING_BASE_URL` + `RERANK_MODEL`，只用本机 Ollama 也答对了影响分析题。
   compose 里真实模型任务通过；任务中途 kill -9 uvicorn 5/5 恢复、0 丢 0 重；`down` 再 `up` 数据都在。
   发现 compose 传空字符串让 `??` 失效（容器里所有登录 403）、停止测试在机器忙时不稳。见 week19 notes §3
+- 19d（2026-12-15）：dev 20 道题经 compose 跑真实模型：deepseek-v4.1-flash-1214 18/20、SCNet-Max 18/20；95% 以上时间在模型调用；第一个状态事件约 35 毫秒，
+  影响分析约 9 秒、文档问答约 27 秒；不算缓存每任务约 ¥0.037（百炼前缀缓存实测覆盖 80-99% 输入，真实更低）。
+  假模型压测：默认 4 个后台线程吞吐停在每分钟约 51 个任务，加到 16 个约 162 个。虚拟滚动、Redis、PostgreSQL 按数据都不做。见 week19 notes §4
 
 #### 本周验收标准
 

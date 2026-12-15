@@ -10,7 +10,7 @@ export type ActionRequest = { id: string; name: string; args: Record<string, unk
 type Payloads = {
   status: { to: string };
   model_start: { node: string };
-  model_end: { node: string; tool_calls: string[]; input_tokens: number; output_tokens: number };
+  model_end: { node: string; tool_calls: string[]; input_tokens: number; output_tokens: number; cached_tokens?: number };
   tool_start: { name: string; args: Record<string, unknown> | string };
   step: {
     node: string;

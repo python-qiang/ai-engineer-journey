@@ -5,7 +5,10 @@
 
 ## 当前位置
 
-**Week 19（产品集成与作品集打磨）进行中：19a-19c 完成（2026-12-15），下一个是 19d 性能与成本基线**
+**Week 19（产品集成与作品集打磨）进行中：19a-19d 完成（2026-12-15），下一个是 19e 产品验收（v2 test 分数 + 交叉验证、产品内 OTel）**
+
+- 19d（2026-12-15）：性能与成本基线（`19d_perf.py real|load|page`）。deepseek-v4.1-flash-1214 本周已用约 60 万（余额显示有延迟，还是 100 万），19e 前先估算。
+  `model_end` 事件新增 `cached_tokens`。见 week19 notes §4
 
 - 19c（2026-12-15）：`apps/compose.yaml` + 前端镜像 + 通用模型配置（`openai/`、`EMBEDDING_BASE_URL`、`RERANK_MODEL`）。
   本机起：`cd apps && cp .env.example .env`（本机测试用的 `apps/.env` 已写好百炼 deepseek-v4.1-flash-1214，gitignored，推 changewitness 前确认不带上）
