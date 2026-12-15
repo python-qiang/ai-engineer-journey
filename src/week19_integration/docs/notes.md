@@ -528,3 +528,11 @@ httpx 副本里，test 那一半里按哈希取 20 个函数，每次在函数�
 | PR #1 的 diff 重新出报告 | `parse_unified_diff` 的确认调用者变成 `create_app.submit_diff`、`build_report`、`pr_report_for`、`pr_report.main`；`create_app`、`main.build_app` 不再出现 |
 
 文档里的数字（README、architecture、evaluation、语雀理论文档）已按重测的结果更新。
+
+### 7.8 提交者身份改正（2026-12-15）
+
+changewitness 最早的提交用的是机器上全局的公司身份（clone 里没设本地身份）。改成和学习仓库一样的 `python-qiang`，全部提交重写作者后由用户强制推送
+（`git push --force*` 在教练的权限里是禁止的）。产品的 clone 现在和学习仓库同级（`../changewitness`），本地身份 `python-qiang`。
+推送后：GitHub 上 main 5 个、PR 分支 7 个提交的作者和提交者都是 `python-qiang`；main 的 CI 通过；PR #1 的报告重新生成（还是 1 条评论）：
+`parse_unified_diff` 的确认调用者是 `create_app.submit_diff`、`build_report`、`pr_report_for`、`pr_report.main`，不再有 `create_app`；
+覆盖率列出的相关测试从 51 个降到 13 个（不再把所有建了 app 的测试算进来）。
