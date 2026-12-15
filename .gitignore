@@ -1,5 +1,7 @@
 .envrc
 .env.dev
+# 19c: the compose .env (model keys)
+.env
 .venv/
 .direnv/
 __pycache__/

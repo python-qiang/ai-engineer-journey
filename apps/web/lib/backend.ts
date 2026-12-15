@@ -8,7 +8,7 @@ import { SESSION_COOKIE } from "./session";
 // 19a: the BFF holds no key of its own. Each request carries the signed-in user's session token from the httpOnly
 // cookie, so the backend authenticates, rate-limits and bills every user separately (week 18 shared one key).
 // `server-only` makes any client component that imports this module fail the build.
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8017";
+const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:8017";
 
 export async function backendFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);

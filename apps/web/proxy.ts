@@ -14,8 +14,9 @@ const PUBLIC = ["/login", "/api/auth/login"];
 
 // The site's own origin. request.nextUrl.origin is not it: `next start -H 127.0.0.1` reports localhost (seen in 19a,
 // every same-site POST was refused). Behind a reverse proxy that rewrites Host, set APP_ORIGIN explicitly.
+// `||`, not `??`: compose passes an unset ${APP_ORIGIN:-} as "" (19c: every login was refused in the container)
 function ownOrigin(request: NextRequest): string {
-  return process.env.APP_ORIGIN ?? `${request.nextUrl.protocol}//${request.headers.get("host")}`;
+  return process.env.APP_ORIGIN || `${request.nextUrl.protocol}//${request.headers.get("host")}`;
 }
 
 export function contentSecurityPolicy(nonce: string, https: boolean): string {

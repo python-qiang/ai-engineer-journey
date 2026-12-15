@@ -55,7 +55,7 @@ test("ask, stream, read the report, follow evidence to the source", async ({ pag
 });
 
 test("stop ends the task as cancelled", async ({ page }) => {
-  await ask(page, "改了 Client.send 会影响什么?");
+  await ask(page, "[slow] 改了 Client.send 会影响什么?");
   await page.getByRole("button", { name: "停止" }).click();
   await ended(page);
   await expect(page.locator(".task")).toHaveAttribute("data-status", "cancelled");
@@ -125,7 +125,7 @@ test("diff upload and feedback", async ({ page }) => {
 test("keyboard only: submit a question and reach the stop button", async ({ page }) => {
   await page.goto("/");
   await page.locator("#question").focus();
-  await page.keyboard.type("改了 Client.send 会影响什么?");
+  await page.keyboard.type("[slow] 改了 Client.send 会影响什么?");
   await page.keyboard.press("Control+Enter");
   await page.waitForURL(/\/tasks\//);
   for (let i = 0; i < 10; i++) {
@@ -133,4 +133,8 @@ test("keyboard only: submit a question and reach the stop button", async ({ page
     if ((await page.evaluate(() => document.activeElement?.textContent)) === "停止") break;
   }
   await expect(page.locator(":focus")).toHaveText("停止");
+  // and press it: a slow task left running would count against the user's running-task limit in later tests
+  await page.keyboard.press("Enter");
+  await ended(page);
+  await expect(page.locator(".task")).toHaveAttribute("data-status", "cancelled");
 });

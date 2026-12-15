@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 
 import { sessionCookie } from "@/lib/session";
 
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8017";
+const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:8017";
 
 // Login goes to the backend, which checks the password and issues a session for this user only. The token is put
 // into the httpOnly cookie and never returned to the page.

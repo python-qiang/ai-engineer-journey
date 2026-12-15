@@ -52,11 +52,14 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `npx next start -H 127.0.0.1 -p ${WEB}`,
+      // 19c: the standalone server the Docker image runs (next start warns it does not match output: standalone)
+      command: "npm run start:standalone",
       url: `http://127.0.0.1:${WEB}/login`,
       // Secure cookies work here: Chrome treats http://127.0.0.1 and localhost as secure origins (checked in 19a).
       // Over plain http on any other host name the browser should drop it (not tested); SESSION_COOKIE_SECURE=0 there
       env: {
+        HOSTNAME: "127.0.0.1",
+        PORT: String(WEB),
         BACKEND_URL: `http://127.0.0.1:${API}`,
         NEXT_TELEMETRY_DISABLED: "1",
         ...(process.env.SESSION_COOKIE_SECURE ? { SESSION_COOKIE_SECURE: process.env.SESSION_COOKIE_SECURE } : {}),

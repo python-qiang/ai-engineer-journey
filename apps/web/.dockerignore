@@ -1,0 +1,8 @@
+# the build installs its own node_modules and makes its own .next; local test output stays out
+node_modules
+.next
+test-results
+playwright-report
+.e2e-data
+*.tsbuildinfo
+.env*

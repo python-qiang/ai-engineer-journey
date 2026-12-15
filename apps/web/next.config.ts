@@ -7,6 +7,8 @@ const config: NextConfig = {
   turbopack: { root: path.resolve(__dirname) },
   outputFileTracingRoot: path.resolve(__dirname),
   poweredByHeader: false,
+  // 19c: a self-contained server (server.js + only the node_modules it uses) for the Docker image
+  output: "standalone",
   // the BFF streams SSE through; compression would buffer it
   compress: false,
   // 19b: headers that do not change per request (the CSP needs a nonce per page, so it is set in proxy.ts).

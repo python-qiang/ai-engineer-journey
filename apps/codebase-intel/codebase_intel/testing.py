@@ -120,7 +120,9 @@ class ScriptedStreamingModel(ScriptedModel):
         )
         done = sum(1 for m in messages if isinstance(m, AIMessage))
         self.messages = iter(script_for(question)[done:])
-        time.sleep(self.model_delay)
+        # "[slow]" in the question: 10x the delay, so a test can press stop while the task is surely still running
+        # (19c: on a loaded machine the normal-speed task sometimes finished before the click)
+        time.sleep(self.model_delay * (10 if "[slow]" in question else 1))
         return super()._generate(messages, *args, **kwargs)
 
     def _stream(self, messages, *args, **kwargs):

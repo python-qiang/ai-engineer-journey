@@ -3354,6 +3354,10 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 - 19b（2026-12-15）：`proxy.ts` 每个页面一个 nonce 的 CSP（`img-src 'self'`、`frame-ancestors 'none'`、`form-action 'self'` 等）+ next.config 的安全响应头。
   用 18d 攻击表复测：两个库的默认配置照样把 `<img>` 放进页面，但攻击者收到的请求从 2 / 3 次变成 0，全部是浏览器按 img-src 拦下的。
   加 CSP 后发现登出的重定向去了 localhost（`form-action` 拦下），改成相对地址。e2e 13 个、所有流程 0 个 CSP 违规。见 week19 notes §2
+- 19c（2026-12-15）：前端镜像（standalone，290 MB）+ `apps/compose.yaml`（只发布前端端口、命名卷、只读根文件系统、健康检查）+ `.env.example`；
+  模型改成配置：通用 `openai/` 平台 + `EMBEDDING_BASE_URL` + `RERANK_MODEL`，只用本机 Ollama 也答对了影响分析题。
+  compose 里真实模型任务通过；任务中途 kill -9 uvicorn 5/5 恢复、0 丢 0 重；`down` 再 `up` 数据都在。
+  发现 compose 传空字符串让 `??` 失效（容器里所有登录 403）、停止测试在机器忙时不稳。见 week19 notes §3
 
 #### 本周验收标准
 

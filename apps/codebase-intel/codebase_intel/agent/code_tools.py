@@ -8,6 +8,7 @@ code_tools.py - the code-base tools the agent calls (one business function each;
 An unknown symbol raises BusinessError (told to the model, never retried) with the closest candidate names.
 """
 
+import os
 import threading
 from functools import cache, partial
 from typing import Any
@@ -22,8 +23,13 @@ from .errors import BusinessError
 from .rerank import is_cached, listwise_rerank
 
 SEARCH_DEPTH = 10
-# rankings already cached under an earlier model are reused; new queries go to the last model
-DOCS_RERANKER = ["ark/doubao-seed-2.1-lite", "scnet/SCNet-Max"]
+# rankings already cached under an earlier model are reused; new queries go to the last model.
+# RERANK_MODEL (19c) replaces the list with one model, e.g. "openai/gpt-4.1-mini" on another platform
+DOCS_RERANKER = (
+    [os.environ["RERANK_MODEL"]]
+    if os.environ.get("RERANK_MODEL")
+    else ["ark/doubao-seed-2.1-lite", "scnet/SCNet-Max"]
+)
 MAX_SOURCE_LINES = 60
 MAX_LIST = 15
 _lock = threading.Lock()

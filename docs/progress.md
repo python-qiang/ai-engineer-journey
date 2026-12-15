@@ -5,7 +5,12 @@
 
 ## 当前位置
 
-**Week 19（产品集成与作品集打磨）进行中：19a、19b 完成（2026-12-15），下一个是 19c 部署（前端镜像 + compose + 通用 OpenAI 兼容的模型配置）**
+**Week 19（产品集成与作品集打磨）进行中：19a-19c 完成（2026-12-15），下一个是 19d 性能与成本基线**
+
+- 19c（2026-12-15）：`apps/compose.yaml` + 前端镜像 + 通用模型配置（`openai/`、`EMBEDDING_BASE_URL`、`RERANK_MODEL`）。
+  本机起：`cd apps && cp .env.example .env`（本机测试用的 `apps/.env` 已写好百炼 deepseek-v4.1-flash-1214，gitignored，推 changewitness 前确认不带上）
+  → `docker compose up -d --build`（公司网络加 `NPM_REGISTRY="$npm_config_registry"`）→ `docker compose exec api python -m codebase_intel.main add-user <用户>`。
+  compose 栈和三个数据卷还在（`changewitness_*`）。e2e 改成跑 standalone 服务器。见 week19 notes §3
 
 - 19b（2026-12-15）：CSP（每页 nonce）+ 安全响应头；默认渲染配置下攻击者收到的请求 2 / 3 → 0（浏览器按 img-src 拦下）；修了登出重定向到 localhost。
   `stack.py` 已改成先登录（cookie 传给浏览器脚本）。见 week19 notes §2

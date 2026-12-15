@@ -110,3 +110,64 @@ e2e 13 个全部通过，所有流程 0 个 CSP 违规（包括源码页的代�
 2. 攻击者能看到页面源码，固定的 nonce 等于没有；每次请求一个新的随机值，注入的内容来不及知道。静态页面在构建时就生成好了，没有"这次请求"，也就没法带上这次的 nonce
 3. 登出后的重定向地址是 localhost（`request.url` 报错了主机），`form-action 'self'` 管提交后的重定向，浏览器拒绝跟过去。19a 没有 CSP，浏览器照样跟过去，测试又只看路径不看主机
 4. 用户点击的外链（导航不受 `img-src`、`connect-src` 管）；把机密写进回答让用户自己复制出去；CSS 之类的通道已被 `style-src` 和渲染配置挡住
+
+## 3. 19c 部署：前端镜像 + docker compose + 通用的模型配置（2026-12-15）
+
+开工前已同步语雀小记: 0 篇新的。
+
+### 3.1 部署和模型的定位（2026-12-15 和用户确认）
+
+- 自托管，docker compose 单机一条命令起来；不上 k8s：任务、会话、限流桶在 SQLite 和进程内存里，只能单副本
+- 产品不提供模型服务；部署的人在服务端配模型和 key，网页用户不选模型、不填 key（在网页里收别人的 key，服务端就要加密保存别人的密钥）
+- 开源后别人要能用：原来只认百炼 / 方舟 / SCNet 和本机 Ollama，embedding 只认百炼。现在加了通用的 `openai/<模型名>`
+  （`OPENAI_BASE_URL` + `OPENAI_API_KEY`，思考开关不猜，`OPENAI_EXTRA_BODY` 自己加），embedding 用 `EMBEDDING_BASE_URL`，重排用 `RERANK_MODEL`；
+  原来的平台保留成预设，行为和缓存都不变（不设这些变量时走原来的路径）
+
+### 3.2 做了什么
+
+- `apps/web/Dockerfile`：两阶段，`node:22-slim`（按 digest 固定），`output: "standalone"`，最终镜像只有 `server.js` + 用到的 12 个包 + 静态文件，`node` 用户运行，健康检查访问 `/login`。
+  npm 镜像源是构建参数，只在构建阶段用：`docker history` 和镜像文件里都没有公司地址
+- `apps/compose.yaml`：api + web 两个服务；只发布前端端口（默认 127.0.0.1:3000），后端只在内部网络；三个命名卷（数据、仓库、缓存）；
+  两个服务都是只读根文件系统、`cap_drop: ALL`、`no-new-privileges`、`init`、`restart: unless-stopped`；web 等 api 健康后才启动
+- `apps/.env.example`：每个变量的用途、四个平台的预设写法；`.env` 加进了 `.gitignore`
+- e2e 和 `stack.py` 改成跑 standalone 服务器（镜像里跑的就是它；`next start` 在 standalone 配置下会警告"does not work"）
+
+### 3.3 结果
+
+| 检查 | 结果 |
+|---|---|
+| 镜像大小 | api 465 MB，web 290 MB（基础镜像 227 MB） |
+| 只用本机 Ollama、三个云平台的 key 全部清空（`openai/qwen3:4b-instruct-2507`、nomic embedding） | 影响分析题答对：`Client.request`（771 行）、`Client.stream`（827 行），3 次模型调用，4,958 prompt token，CPU 上 1,060 秒 |
+| compose 里真实模型（百炼 deepseek-v4.1-flash-1214）：加用户 → 经 BFF 登录 → 影响分析任务 | succeeded，11.5 秒，160 个事件；真浏览器登录后首页 0 个 CSP 违规，cookie 是 Secure + HttpOnly（http://127.0.0.1 上照常可用） |
+| 任务中途在容器里 kill -9 uvicorn，5 次 | 5/5：容器按 restart 策略拉起（约 7.8 秒到健康），任务从 checkpoint 接着跑完（事件里有 `resume`）；客户端用 Last-Event-ID 重连，和服务端存的公开事件比 0 丢 0 重 |
+| `docker compose kill -s KILL api` | 不会被拉起（Exited 137），手动停止不算崩溃 |
+| `docker compose down` 再 `up` | 11 个任务一个不少，httpx 仓库仍是 ready |
+| pytest / Playwright | 88 / 13 通过；停止相关的测试在机器忙时重复 5 遍全过 |
+
+### 3.4 发现
+
+1. **容器里所有登录都是 403。** compose 写的是 `APP_ORIGIN: ${APP_ORIGIN:-}`，没设置时传进去的是空字符串；`proxy.ts` 用的 `process.env.APP_ORIGIN ?? ...`
+   只在 undefined 时取后面的值，于是"本站来源"变成了空字符串，任何 Origin 都对不上。本机 `next start` 没有这个变量，所以测不出来。
+   改成 `||`，`BACKEND_URL` 的两处同样改了
+2. **e2e 的"停止"测试在机器忙的时候不稳。** 后台跑着 Ollama（CPU 600%+）时，假模型的任务在点击停止之前就跑完了，测到的是 succeeded。
+   给假模型加了"问题里带 `[slow]` 就慢 10 倍"，停止相关的测试用它；接着又暴露出键盘测试留下了一个没停的慢任务，占着"每人同时 2 个任务"的名额，
+   后面的测试提交时被 429，页面不跳转。键盘测试最后用回车按下停止并确认 cancelled。改完后在 Ollama 满载时重复 5 遍 16/16 通过
+3. **本机 Ollama 默认只听 127.0.0.1**，容器通过 `host.docker.internal` 访问不到；所以"只用 Ollama"那组是在宿主机上直接跑的，
+   compose 里用 Ollama 要让它听 0.0.0.0（写进了 `.env.example`），没有实测
+
+### 3.5 局限
+
+- 没有 https：Secure cookie 在 http://127.0.0.1 上能用，换成局域网地址要么前面加 https 反向代理、要么 `SESSION_COOKIE_SECURE=0`（不推荐）
+- 新部署第一次用内置的 httpx 仓库，要克隆它并给全部文档算 embedding；这次验收为了不重复花额度，把本机已有的向量拷进了缓存卷
+- 只实测了百炼和本机 Ollama 两种配置；OpenAI 官方接口的写法在 `.env.example` 里只是示例
+- 健康检查每 10 秒一次，访问日志里会有一行 `/health`
+
+### 3.6 检查题参考答案
+
+1. 模型服务要钱也要担责（滥用、内容）；在网页里收用户的 key，服务端就要加密保存别人的密钥，泄露的责任在我们。自托管 + 部署的人自己配 key 是开源工具的常见做法
+2. 任务状态和事件在本机 SQLite，会话和限流桶在 SQLite / 进程内存，后台任务在进程内的线程池里跑。多副本时请求落到另一台就看不到任务、限流各算各的；
+   要先把任务和事件搬到共享数据库（PostgreSQL），限流和会话搬到 Redis 一类的共享存储，后台任务改成独立的 worker
+3. 在容器里 kill -9 uvicorn（tini 的子进程），容器因进程退出而退出，restart 策略按"崩溃"处理把它拉起来。`docker kill` 被当成手动停止，`unless-stopped` 不会拉起
+4. compose 传进来的 `APP_ORIGIN` 是空字符串，`??` 不把空字符串当成"没有"，本站来源变成空串；本机没有这个变量，走的是 undefined 分支
+5. 每个平台的思考开关写法不同（`enable_thinking`、`thinking.type`、`think`、`reasoning_effort`），猜错了有的平台报 400、有的静默忽略；
+   通用平台默认什么都不发，让知道自己平台的人用 `OPENAI_EXTRA_BODY` 写上

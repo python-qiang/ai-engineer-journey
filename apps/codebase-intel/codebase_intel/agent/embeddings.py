@@ -3,6 +3,8 @@ embeddings.py - text embeddings with a per-model SQLite cache
 
 Most models use the OpenAI-compatible /embeddings endpoint; the free qwen3-vl-embedding is only served by
 DashScope's native multimodal-embedding endpoint, embed() switches automatically.
+19c: EMBEDDING_BASE_URL (+ EMBEDDING_API_KEY) points at any other OpenAI-compatible /embeddings endpoint
+(OpenAI, a local Ollama at http://localhost:11434/v1, ...); without it the endpoint is Bailian (API_HOST + BEIJING_API_KEY).
 Cached vectors are reused, so reruns cost nothing and stay stable (cloud vectors vary slightly between calls).
 """
 
@@ -29,9 +31,15 @@ def _host() -> str:
 
 
 def _headers() -> dict:
-    key = os.environ.get("BEIJING_API_KEY")
+    key = os.environ.get(
+        "EMBEDDING_API_KEY"
+        if os.environ.get("EMBEDDING_BASE_URL")
+        else "BEIJING_API_KEY"
+    )
     if not key:
-        raise RuntimeError("BEIJING_API_KEY is not set")
+        raise RuntimeError(
+            "no embedding API key (EMBEDDING_API_KEY or BEIJING_API_KEY)"
+        )
     return {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
 
@@ -42,7 +50,11 @@ def is_multimodal_embedding(model: str) -> bool:
 
 def embed(texts: list[str], model: str = EMBEDDING_MODEL) -> list[list[float]]:
     """One request, one vector per text in input order. Raises RuntimeError on a non-200 response."""
-    if is_multimodal_embedding(model):
+    other = os.environ.get("EMBEDDING_BASE_URL")
+    if other:
+        url = other.rstrip("/") + "/embeddings"
+        payload = {"model": model, "input": texts}
+    elif is_multimodal_embedding(model):
         url = f"{_host()}/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding"
         payload = {"model": model, "input": {"contents": [{"text": t} for t in texts]}}
     else:

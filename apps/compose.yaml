@@ -1,0 +1,64 @@
+# ChangeWitness on one machine: the API (FastAPI + agent) and the web app (Next.js BFF + UI).
+#   cp .env.example .env        # then fill in the model and its key
+#   docker compose up -d --build
+#   docker compose exec api python -m codebase_intel.main add-user alice     # asks for a password
+#   open http://127.0.0.1:3000
+# Single replica by design: tasks, sessions and rate limits live in SQLite and process memory (see the
+# architecture notes for what would have to move before running more than one).
+name: changewitness
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *hardened
+    build:
+      context: ./codebase-intel
+      dockerfile: deploy/Dockerfile
+    image: changewitness-api
+    # only the model settings and keys; the paths inside the container come from the image
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SERVICE_CORS_ORIGINS: ""
+    volumes:
+      - data:/app/.data
+      - repos:/app/.repos
+      - cache:/app/.cache
+    # not published: only the web container reaches it (the browser never talks to the API directly)
+    expose: ["8017"]
+    # lets PRODUCT_MODEL reach a model server on the host (Ollama: start it with OLLAMA_HOST=0.0.0.0)
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    stop_grace_period: 30s
+
+  web:
+    <<: *hardened
+    build:
+      context: ./web
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    image: changewitness-web
+    environment:
+      BACKEND_URL: http://api:8017
+      # the session cookie is https-only by default; browsers also accept it on http://127.0.0.1 and localhost.
+      # Serving plain http under another host name needs 0 here (better: put https in front)
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-1}
+      # behind a reverse proxy that rewrites Host, the public origin for the CSRF check, e.g. https://cw.example.com
+      APP_ORIGIN: ${APP_ORIGIN:-}
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  data:
+  repos:
+  cache:

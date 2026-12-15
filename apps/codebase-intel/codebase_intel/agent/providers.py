@@ -10,8 +10,12 @@ week 12 provider probe).
            Model ids must carry a version suffix (kimi-k3-1-pro-261024); the bare name returns 404.
 - scnet:   SCNet. Only SCNet-Max has a free quota; there is NO auto-stop, usage beyond the quota is charged
            to the cash balance. MODEL_ALLOWLIST makes every other SCNet model fail before a request is sent.
+- openai:  any other OpenAI-compatible endpoint (19c): OPENAI_BASE_URL + OPENAI_API_KEY, model "openai/<name>".
+           OpenAI itself, DeepSeek's own API, a local Ollama (http://localhost:11434/v1), vLLM, ... No thinking
+           switch is sent (each server spells it differently); OPENAI_EXTRA_BODY (JSON) adds one if needed.
 """
 
+import json
 import os
 from dataclasses import dataclass, field
 
@@ -79,6 +83,12 @@ PROVIDERS = {
         auto_stop=False,
         allowlist=frozenset({"SCNet-Max"}),
     ),
+    "openai": Provider(
+        "openai",
+        os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
+        "OPENAI_API_KEY",
+        auto_stop=False,
+    ),
 }
 
 
@@ -94,6 +104,8 @@ def split(model: str) -> tuple[Provider, str]:
 
 def thinking_body(provider: Provider, thinking: bool) -> dict:
     """The thinking switch in each platform's own dialect ."""
+    if provider.name == "openai":
+        return json.loads(os.environ.get("OPENAI_EXTRA_BODY") or "{}")
     if provider.name == "ark":
         return {"thinking": {"type": "enabled" if thinking else "disabled"}}
     return {"enable_thinking": thinking}

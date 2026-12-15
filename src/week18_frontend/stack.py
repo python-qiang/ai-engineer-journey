@@ -142,11 +142,14 @@ class Stack:
         # the Next.js server log (server component errors land here); one file per stack name
         self.next_log = open(RESULTS / f"next-{self.data.name}.log", "w")
         self.next = subprocess.Popen(
-            ["npx", "next", "start", "-H", "127.0.0.1", "-p", str(WEB_PORT)],
+            ["npm", "run", "start:standalone"],
             cwd=WEB,
             env={
                 **os.environ,
                 "NEXT_TELEMETRY_DISABLED": "1",
+                # 19c: the standalone server the Docker image runs
+                "HOSTNAME": "127.0.0.1",
+                "PORT": str(WEB_PORT),
                 "BACKEND_URL": self.api,
                 # Python's cookie jar sends a Secure cookie only over https; the browser accepts it on 127.0.0.1
                 "SESSION_COOKIE_SECURE": "0",

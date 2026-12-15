@@ -39,6 +39,16 @@ SERVICE_AUTH=off uvicorn codebase_intel.testing:fake_app --factory --port 8017
 Paths: `CODEBASE_INTEL_CACHE_DIR` (embeddings, rankings), `CODEBASE_INTEL_REPOS_DIR` (cloned repositories),
 `SERVICE_DATA_DIR` (keys, tasks, checkpoints); defaults are `.cache/`, `.repos/`, `.data/` here.
 
+Models (19c) are configuration only; see `../.env.example` for the full list:
+
+| Variable | Meaning |
+|---|---|
+| `PRODUCT_MODEL` | `openai/<name>` for any OpenAI-compatible server (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, optional `OPENAI_EXTRA_BODY`); presets `ark/...`, `scnet/...`, a bare Bailian name, or `name:tag` for a local Ollama |
+| `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `DEFAULT_EMBEDDING_MODEL` | docs search vectors; without a base URL, Bailian (`API_HOST`, `BEIJING_API_KEY`) |
+| `RERANK_MODEL` | the LLM that reranks docs search candidates |
+
+To run both services with Docker, see `../compose.yaml`.
+
 ## Test and evaluate
 
 ```bash

@@ -37,7 +37,8 @@ ai-engineer-journey/
 │   ├── month1_rag_share.md        # 团队 Month 1 RAG 技术总结与分享材料
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
 ├── apps/codebase-intel/          # 北极星产品后端(第 18 周 18-0 从各周目录抽出, 不 import 周目录): codebase_intel/(domain / agent / runtime / api), evals/(评估集、评分器、门槛), tests/(pytest), deploy/
-├── apps/web/                      # 北极星产品前端(Next.js 16 App Router + BFF, 第 18 周)
+├── apps/web/                      # 北极星产品前端(Next.js 16 App Router + BFF, 第 18 周; 登录、CSP、Dockerfile 第 19 周)
+├── apps/compose.yaml              # 第 19 周 19c: docker compose 一条命令起前后端(.env.example 写模型配置)
 ├── deploy/                      # 第 17 周 17f 的 Dockerfile 和 requirements.txt(学习记录; 产品的在 apps/codebase-intel/deploy/)
 ├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
 ├── tools/phoenix/                 # 本机 Phoenix trace 界面(单独的 pipenv 环境, 见其 README)
@@ -65,7 +66,7 @@ ai-engineer-journey/
 │   ├── week16_evaluation/         # 自动化评估: 产品评估集(eval_set.py, data/product_eval.json 121 题) + 确定性评分器(graders.py) + 被测产品 v1(product.py)(16a) / 统计: 重复运行、bootstrap、配对比较、pass^k(16b, framework/eval_stats.py) / LLM 裁判校准(16c) / Ragas(16d) / 轨迹与注入安全评估(16e) / 审核 Agent 评估(16f) / eval.py 一键评估 + test_eval_gate.py 回归门槛 + GEPA(16g)
 │   ├── week17_backend/            # 产品后端: service/(core 领域 + 应用、api HTTP 适配、main 组装根), FastAPI 基础与事件循环阻塞(17a) / 仓库导入与索引(17b, service/repos.py + repo_eval.py) / 长任务 + SSE(17c, service/tasks.py) / WebSocket 与人工审批(17d, service/actions.py) / 鉴权限流与越权测试(17e, service/security.py) / 恢复、优雅关闭、压测与 Docker(17f, deploy/) / MCP 接口(17g, service/mcp_surface.py)
 │   ├── week18_frontend/           # 前端: 18x_*.md 任务说明 + 实验脚本(stack.py 起真进程, Playwright 量), 产品抽取与行为对比(18-0)
-│   ├── week19_integration/        # 产品集成: 19x_*.md 任务说明 + 实验脚本, 登录与按用户身份(19a) / CSP 与安全响应头(19b)
+│   ├── week19_integration/        # 产品集成: 19x_*.md 任务说明 + 实验脚本, 登录与按用户身份(19a) / CSP 与安全响应头(19b) / compose 部署与通用模型配置(19c)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
