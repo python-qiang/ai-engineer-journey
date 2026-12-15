@@ -3335,8 +3335,17 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 | 19c | 部署：前端镜像 + docker-compose 一条命令起来；dev / prod 配置；compose 里的 kill -9 和重启测试 |
 | 19d | 性能与成本基线：真实模型的首事件 / 首 token / 总时长 / token / 成本；假模型并发压测；量完再决定要不要优化 |
 | 19e | 产品验收：v2 在 test 上的分数 + 交叉验证；OTel 接进产品，故障注入证明能定位到步骤；核心必做验收逐条给证据 |
-| 19f | CI：GitHub Actions 跑全部不花钱的检查 |
-| 19g | 作品集：产品 README + 截图、架构文档（ADR）、Demo 视频、独立仓库；周总结 |
+| 19f | **PR 影响报告（产品核心业务逻辑）**：改动 → 受影响的方法（确认 / 推测 / 无法解析）→ **哪些测试会跑到这些方法、哪些受影响的方法没有任何测试**
+  → 按改动内容分风险等级（公开 API、删代码、鉴权等，小记 945920）→ 给评审人的检查清单。确定性的部分不用模型；
+  测试映射用真实的覆盖率数据当 ground truth（标准答案：在 httpx / starlette 上按测试跑一遍 coverage，记下每个测试执行到的函数），量静态调用图的 precision（精确率）/ recall（召回率） |
+| 19g | **GitHub Action**：在 GitHub 的 runner 里直接跑 changewitness（仓库就是 checkout 出来的代码，模型 key 放仓库 secret，不需要我们部署服务），
+  PR 上发一条带证据的影响报告评论，再次推送时更新同一条、不刷屏；在 changewitness 仓库上开真实 PR 验收 |
+| 19h | CI：GitHub Actions 跑全部不花钱的检查 |
+| 19i | 作品集：产品 README（开头放"用我们的工具 vs 只给文档 vs 不给工具"的对比数字）+ 截图、架构文档（ADR）、Demo 视频、changewitness 首次提交（MIT）；周总结 |
+
+**19f / 19g 为什么加（2026-12-15 用户要求"要有自己的产品业务逻辑和亮点，不做只能看的玩具"）：** GitHub 上同类项目（ImpactScope 两个）都从 PR 进入；
+编码 Agent（Claude Code、Cursor）也能回答"改这里影响什么"。本产品的差异是**能核对**：结论附可核对的证据、调用关系分三类、
+测试映射有覆盖率数据当标准答案、全部有评估数字。PR 是用户真正需要这个结论的地方，所以入口放在 PR 上，网页是查看详情和审批的地方。
 
 **进展（随任务更新）：**
 - 19a（2026-12-15）：后端 `Accounts`（scrypt 密码、每个用户自己的会话 token）+ `/v1/auth/*`；BFF 只把 token 放进 httpOnly cookie、不再持有 key；

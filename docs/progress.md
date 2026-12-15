@@ -12,7 +12,7 @@
   pytest 86、Playwright 12。本机起前端现在要先 `python -m codebase_intel.main add-user <用户>` 再登录；第 18 周的 `stack.py` 还按旧 key 写，19d 用时再改。见 week19 notes §1
 - 模型（2026-12-15）：百炼新上 `deepseek-v4.1-flash-1214`，100 万免费额度（用完即停 ON，2027-03-15 到期），探测各项正常（week12 notes §9.5），本周交叉验证的主力
 
-- 复审（2026-12-15）：复审块和任务拆分（19a-19g）在大纲第 19 周。产品在第 17-18 周已经拼好，本周补上线形态缺的东西（登录、CSP、前端镜像 + compose、性能基线、
+- 复审（2026-12-15）：复审块和任务拆分在大纲第 19 周（原 19a-19g；同日按用户要求加了 PR 影响报告和 GitHub Action，变成 19a-19i）。产品在第 17-18 周已经拼好，本周补上线形态缺的东西（登录、CSP、前端镜像 + compose、性能基线、
   v2 的 test 分数、产品内 OTel、CI）和作品集（README、ADR 架构文档、Demo 视频、独立仓库）。
   **要用户决定的**：19c 拉 `node:22-slim` 镜像；19g 建独立 GitHub 仓库、选 LICENSE（建议新仓库从全新提交开始，不带 `84407bf` 的内网地址）
 
@@ -214,9 +214,10 @@
   不提供 LLM 服务：部署的人在服务端环境变量里配模型和自己的 API key，网页用户不选模型、不填 key。
   19c 把模型和 embedding 的接入改成通用的 OpenAI 兼容配置（base_url + key + 模型名），保留百炼 / 方舟 / SCNet / Ollama 的预设
 - **19c**：同意从 Docker Hub 拉 `node:22-slim`
-- **19g**：独立的新仓库 **changewitness**（https://github.com/python-qiang/changewitness ，用户已建好空仓库，2026-12-15），开源，MIT，从一次全新的提交开始。
+- **独立仓库**：新仓库 **changewitness**（https://github.com/python-qiang/changewitness ，用户已建好空仓库，2026-12-15），开源，MIT，从一次全新的提交开始。
   GitHub 上 `impactscope` 有 12 个同名仓库（其中 2 个做变更影响分析），`changewitness` 0 个（只查了 GitHub 仓库名）。
-  19b-19f 仍在本仓库 `apps/` 里做，19g 再推首次提交
+  19b-19f 仍在本仓库 `apps/` 里做；19g 的 GitHub Action 要在 changewitness 上开真实 PR，所以 19g 开工时推首次提交。
+  之后产品只在 changewitness 里开发，本仓库的 `apps/` 留作第 18-19 周实验用的快照（README 写明产品在哪）——教练的倾向，用户未反对前按此执行
 - **commit message 不再带 `GEN: HIGH`（2026-12-15 用户要求）**：学习仓库和新仓库都适用，覆盖 ai-coach.json 核心规则第 10 条
 
 - **kimi-k3.1-pro 的思考开关（2026-12-09 用户同意；2026-12-10 按"质量第一"收紧）**：做"强模型对照"时开思考，`reasoning_effort` 设 low/high 控成本
