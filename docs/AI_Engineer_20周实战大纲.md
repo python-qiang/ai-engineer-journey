@@ -3367,6 +3367,9 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 - 19f（2026-12-15）：确定性的 PR 影响报告（`domain/pr_report.py` + 命令行 + 接口）。用 httpx / starlette 真实的按测试覆盖率当标准答案：
   静态测试映射改进后（星号导入、测试代码的局部变量类型）httpx test 一半 precision 0.71 / recall 0.33，starlette 0.84 / 0.12——静态方法不能说"没有测试"。
   变异测试 20 个函数：只跑覆盖率列出的测试抓住 20/20（失败和全量完全一样，中位数 0.9 秒 vs 全量 10.8 秒），静态列表 11/20。见 week19 notes §6
+- 19g（2026-12-15）：独立仓库 https://github.com/python-qiang/changewitness （全新提交、MIT、中英文 README、架构 / 评估 / 安全文档；包改名 `changewitness`，后端目录 `apps/backend`）。
+  composite Action（只用标准库，不装依赖）+ 评论 upsert。PR #1 验收：评论 1 条，覆盖率列出执行了改动代码的测试；再推一次，同一条评论被更新。
+  发现嵌套的路由函数被算到 `create_app` 头上，受影响列表偏宽。见 week19 notes §7
 
 #### 本周验收标准
 

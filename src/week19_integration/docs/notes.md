@@ -390,3 +390,55 @@ httpx 副本里，test 那一半里按哈希取 20 个函数，每次在函数�
 4. 产品的影响分析（`get_impact` 等工具）用的是包本身的调用图，它的结果被 19e 的评估分数和 CI 门槛卡着。把新推断限制在测试代码上，包的调用边一条没变，
    评估结果也就不受影响；要推广到包本身，得重跑评估
 5. 报告要能复核、能重跑、能在 CI 里不花钱地每次都跑；模型可能编、每次不一样、要额度。模型在这里做解释：回答"这个调用者为什么受影响""该怎么测"，用的证据就是报告里的这些列表
+
+## 7. 19g GitHub Action 与独立仓库（2026-12-15）
+
+开工前已同步语雀小记: 0 篇新的。
+
+### 7.1 独立仓库
+
+- https://github.com/python-qiang/changewitness ：从学习仓库 `apps/` 复制出来的一次全新提交（不带学习仓库的历史，所以没有 `84407bf` 里的内网地址），MIT。
+  推之前扫过：没有 .env、node_modules、公司地址、本机路径
+- 按用户要求改名：Python 包 `codebase_intel` → `changewitness`，目录 `apps/codebase-intel` → `apps/backend`，环境变量 `CODEBASE_INTEL_*` → `CHANGEWITNESS_*`。
+  改完 pytest 100、vitest 17、Playwright 13 都通过，compose 重建后真实模型任务通过
+- 文档：README（英文 + 中文）、`docs/architecture.md`（11 条决策，每条带数据和"什么时候要改"）、`docs/evaluation.md`、`SECURITY.md`、`CONTRIBUTING.md`；仓库的 description 和 topics 用 API 设好了
+- 推送一开始 403：token 的权限修改要过一阵才生效，之后就好了
+- 机器上公司统一装的 commit-msg hook 会检查 GEN 标签（`/etc/git-setup/git-hooks/commit-msg.d/commit-msg_genai`），按用户要求删除了；公司的 hook 仓库更新时可能会恢复
+
+### 7.2 Action
+
+- `action.yml`（composite）：`git diff origin/<base>...HEAD` → 有 `coverage-data` 就用 `export_coverage.py` 导出 → `python3 -m changewitness.pr_report` 生成报告 → 输出 `risk` →
+  `github_comment.py` 发或更新评论。报告部分只用标准库，runner 上什么都不装
+- `github_comment.py`：先写 job summary；按隐藏标记找已有评论，有就 PATCH、没有才 POST；403 / 404（fork 的只读 token）只打警告、退出码 0；超过 6 万字截断
+- changewitness 自己的 workflow：只在 `backend/**` 或 `action.yml` 变了时跑；装依赖 → `coverage run`（`dynamic_context = test_function`，`continue-on-error`）→ 调用本仓库的 action。
+  第三方 action 按 SHA 固定（checkout v7.0.1、setup-python v7.1.0，用 `git ls-remote` 查的）
+
+### 7.3 验收：PR #1
+
+| 步骤 | 结果 |
+|---|---|
+| 开 PR（`parse_unified_diff` 里一行等价改写） | workflow 约 3 分钟跑完，全部步骤 success |
+| 评论 | github-actions[bot] 发了 1 条：风险中（改了公开 API 的实现）；确认的调用者 5 个；覆盖率显示 11 个测试函数执行了 `parse_unified_diff`，加上受影响的方法共 51 个；附"只跑这些测试"的 pytest 命令 |
+| 再推一个提交（`short()` 里一行等价改写） | 第二次 run success；**还是 1 条评论**，被更新成两个改动的函数（新增的 `short`：调用者 3 个、2 个测试） |
+
+### 7.4 发现
+
+1. **嵌套函数算到外层函数头上**：FastAPI 的路由函数都定义在 `create_app()` 里，调用图只认顶层函数和方法，所以路由里的调用都记成 `create_app` 的调用。
+   结果是任何被接口用到的函数都会把 `create_app`、`build_app` 列为受影响，再把所有建了 app 的测试算进来（PR #1：直接跑到 `parse_unified_diff` 的 11 个，加上受影响的共 51 个）。
+   列表没有错（这些测试确实执行了 create_app），但不够精确；要把嵌套函数当成单独的定义才能改善，改了会影响包的调用图和评估结果，本周不改
+2. **"公开 API"是按命名判断的**：`changewitness.domain.diffs.parse_unified_diff` 没有下划线，就算公开 API，风险被标成中。对库来说合理，对应用代码偏严；
+   以后可以让仓库自己声明哪些模块算公开
+
+### 7.5 没测的
+
+- fork 来的 PR（需要另一个账号）：只在假接口的单元测试里测过 403 的处理
+- 别的仓库使用这个 action（只在 changewitness 自己身上用过）
+
+### 7.6 检查题参考答案
+
+1. 三个点比的是"合并基点到 PR 最新提交"，只包含这个 PR 自己的改动；两个点比的是两个分支的当前状态，目标分支上别人新合进去的改动也会算进来
+2. 标记这条评论是本 action 发的，下次推送时找到它更新，而不是每次新发一条；HTML 注释在 GitHub 上不显示
+3. `pull_request_target` 在目标仓库的上下文里运行、带写权限的 token，如果再 checkout fork 的代码并执行，fork 的作者就能拿到写权限。用 `pull_request`，fork 拿到只读 token：
+   评论发不出去，报告写在 job summary 里，job 不失败
+4. tag 是可以被重新指向别的提交的，被攻破的 action 仓库可以把 `v7` 指到恶意代码；commit SHA 不能改
+5. 报告的用途是告诉评审人"改了什么、影响谁、该跑哪些测试"，测试红了更需要它；测试的成败由 CI 自己的检查负责
