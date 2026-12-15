@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 17（FastAPI 后端）进行中：17a、17b 完成（2026-12-14），下一个是 17c 任务 + SSE**
+**Week 17（FastAPI 后端）进行中：17a-17c 完成（2026-12-14），下一个是 17d WebSocket**
+
+- 17c（2026-12-14）：`service/tasks.py`（TaskService：后台跑 AgentRuntime、SSE 读事件日志）；harness 加了 `events_after`、`stream_tokens`、`wal`。断线重连 0 丢 0 重；修了 token 流式下取消被判成 succeeded 的 bug；WAL 把单次写入从 8.6 ms 降到 0.1 ms，10 个并发任务 26.5 秒 → 8.0 秒；SCNet 端到端 2 题约 1.6 万 token。见 week17 notes §3
 
 - 17b（2026-12-14）：`service/repos.py`（来源校验、RepoStore、RepoService）、`repo_eval.py`（通用影响分析题和评分器）；codebase_tools 的代码工具加了 graph 参数。攻击表 19/19；starlette 索引约 200 秒（几乎全是文档向量化）；通用评分器在 httpx 历史回答上和第 16 周一致 98/99；SCNet v2_prompt 31/40、v2 impact 32/32，**产品默认版本改成 v2**。SCNet 约 35 万 token、doubao-seed-2.0-mini 约 4.6 万。见 week17 notes §2
 

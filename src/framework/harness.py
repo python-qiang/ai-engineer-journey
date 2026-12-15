@@ -70,10 +70,15 @@ def _pid_alive(pid: int | None) -> bool:
 
 
 class TaskStore:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, wal: bool = False):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(path, check_same_thread=False, timeout=30)
         self.lock = threading.Lock()
+        if wal:
+            # week 17: one commit per streamed token took ~7.5 ms in the default rollback journal. WAL + NORMAL
+            # still survives a killed process (15a's kill -9); only an OS crash or power loss can drop the last commits
+            self.conn.execute("PRAGMA journal_mode=WAL")
+            self.conn.execute("PRAGMA synchronous=NORMAL")
         with self.lock, self.conn:
             self.conn.execute(
                 "CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, question TEXT, status TEXT,"
@@ -159,6 +164,17 @@ class TaskStore:
             {"ts": ts, "pid": pid, "type": t, **json.loads(d)} for ts, pid, t, d in rows
         ]
 
+    def events_after(
+        self, task_id: str, after_id: int = 0, limit: int = 500
+    ) -> list[dict]:
+        """Events with their ids, for streaming (week 17 SSE: the id is the Last-Event-ID a client resumes from)."""
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT id, ts, type, data FROM events WHERE task_id = ? AND id > ? ORDER BY id LIMIT ?",
+                (task_id, after_id, limit),
+            ).fetchall()
+        return [{"id": i, "ts": ts, "type": t, **json.loads(d)} for i, ts, t, d in rows]
+
     def recover_orphans(self) -> list[str]:
         """Tasks left in running / cancelling by a process that no longer exists -> interrupted (resumable)."""
         with self.lock:
@@ -212,6 +228,7 @@ class EventLogger(BaseCallbackHandler):
             "tool_start",
             run_id=str(kwargs["run_id"]),
             name=serialized.get("name"),
+            args=str(input_str)[:300],
         )
 
     def on_tool_end(self, output, **kwargs):
@@ -388,7 +405,10 @@ class AgentRuntime:
         self.store.create(task_id, question)
         return task_id
 
-    def run(self, task_id: str, on_step: Callable | None = None) -> dict:
+    def run(
+        self, task_id: str, on_step: Callable | None = None, stream_tokens: bool = False
+    ) -> dict:
+        """stream_tokens (week 17): also log the agent's output tokens as "token" events, for SSE clients."""
         task = self.store.get(task_id)
         self.store.transition(task_id, "running", owner_pid=os.getpid())
         config = {
@@ -405,13 +425,38 @@ class AgentRuntime:
             else:
                 pending = {"messages": [HumanMessage(task["question"])]}
             cancelled, reason, started = False, None, time.monotonic()
-            for update in graph.stream(pending, config, stream_mode="updates"):
+            modes = ["updates", "messages"] if stream_tokens else ["updates"]
+            for mode, update in graph.stream(pending, config, stream_mode=modes):
+                if mode == "messages":
+                    chunk, meta = update
+                    if (
+                        isinstance(chunk.content, str)
+                        and chunk.content
+                        and meta.get("langgraph_node") in ("model", "finalize")
+                    ):
+                        self.store.log(
+                            task_id,
+                            "token",
+                            node=meta["langgraph_node"],
+                            text=chunk.content,
+                        )
+                    continue
                 for node, data in update.items():
+                    new = (data or {}).get("messages", [])
                     self.store.log(
                         task_id,
                         "step",
                         node=node,
-                        messages=len((data or {}).get("messages", [])),
+                        messages=len(new),
+                        tool_results=[
+                            {
+                                "name": m.name,
+                                "status": m.status,
+                                "preview": str(m.content)[:200],
+                            }
+                            for m in new
+                            if isinstance(m, ToolMessage)
+                        ],
                     )
                 if on_step:
                     on_step(update)
@@ -429,6 +474,19 @@ class AgentRuntime:
                     break
             messages = graph.get_state(config).values.get("messages", [])
             next_nodes = list(graph.get_state(config).next)
+            if not next_nodes and (cancelled or reason):
+                # week 17: with stream_mode ["updates", "messages"] the update of a step arrives before that step's
+                # checkpoint is committed; breaking there leaves next == () although tool calls are still unanswered
+                last = next(
+                    (m for m in reversed(messages) if isinstance(m, AIMessage)), None
+                )
+                answered = {
+                    m.tool_call_id for m in messages if isinstance(m, ToolMessage)
+                }
+                if last is not None and any(
+                    c["id"] not in answered for c in last.tool_calls
+                ):
+                    next_nodes = ["tools"]
             if reason and next_nodes:
                 messages = messages + close_dangling(messages, reason)
                 if self.finalizer is not None:

@@ -8,21 +8,27 @@ api.py - HTTP 适配层: 把 core.py 的 ProductService 接到 FastAPI 上
 - /v1/ask 是 `def` 路由: Agent 是同步代码, FastAPI 会把 def 路由放进线程池执行, 不堵事件循环(17a 实验)
 """
 
+import asyncio
 import logging
 import uuid
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Header, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field
 
 from .core import Answer, ModelUnavailable, ProductService
 from .repos import RepoNotFound, RepoNotReady, RepoRejected, RepoService, RepoSpec
+from .tasks import TaskNotFound, TaskService
 
 log = logging.getLogger("service")
 
 RETRY_AFTER_SECONDS = 30
+SSE_POLL_SECONDS = 0.1
+SSE_RETRY_MS = 2000
 
 
 class AskRequest(BaseModel):
@@ -79,6 +85,20 @@ class RepoAsk(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
 
+class TaskOut(BaseModel):
+    id: str
+    repo_id: str | None
+    question: str
+    status: str = Field(
+        description="pending / running / cancelling / succeeded / failed / cancelled / stopped / interrupted"
+    )
+    result: dict | None = Field(
+        description="结束后的进度报告(第 15 周 progress_report)"
+    )
+    created_at: float
+    updated_at: float
+
+
 def get_service(request: Request) -> ProductService:
     return request.app.state.service
 
@@ -91,7 +111,23 @@ ServiceDep = Annotated[ProductService, Depends(get_service)]
 ReposDep = Annotated[RepoService, Depends(get_repos)]
 
 
-def create_app(service: ProductService, repos: RepoService | None = None) -> FastAPI:
+def get_tasks(request: Request) -> TaskService:
+    return request.app.state.tasks
+
+
+TasksDep = Annotated[TaskService, Depends(get_tasks)]
+
+
+def existing_task(task_id: str, tasks: TasksDep) -> dict:
+    """Resolved before an SSE response starts, so an unknown id is a 404 and not a broken stream."""
+    return tasks.get(task_id)
+
+
+def create_app(
+    service: ProductService,
+    repos: RepoService | None = None,
+    tasks: TaskService | None = None,
+) -> FastAPI:
     app = FastAPI(
         title="Codebase Intelligence API",
         version="0.1.0",
@@ -99,6 +135,7 @@ def create_app(service: ProductService, repos: RepoService | None = None) -> Fas
     )
     app.state.service = service
     app.state.repos = repos
+    app.state.tasks = tasks
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
@@ -148,6 +185,10 @@ def create_app(service: ProductService, repos: RepoService | None = None) -> Fas
             "Repository not ready",
             f"{exc}; poll GET /v1/repos/{{id}} until status is ready",
         )
+
+    @app.exception_handler(TaskNotFound)
+    async def task_not_found(request: Request, exc: TaskNotFound):
+        return problem(request, 404, "task-not-found", "Task not found", str(exc))
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
@@ -222,5 +263,67 @@ def create_app(service: ProductService, repos: RepoService | None = None) -> Fas
     )
     def ask_repo(repo_id: str, body: RepoAsk, repos: ReposDep) -> Answer:
         return repos.ask(repo_id, body.question)
+
+    if tasks is None:
+        return app
+
+    @app.post(
+        "/v1/repos/{repo_id}/tasks",
+        status_code=202,
+        responses={404: {"model": Problem}, 409: {"model": Problem}},
+    )
+    def submit_task(
+        repo_id: str, body: RepoAsk, tasks: TasksDep, response: Response
+    ) -> TaskOut:
+        """提交一个长任务(影响分析等), 立刻返回 202; 进度用 GET /v1/tasks/{id}/events(SSE)订阅。"""
+        task = tasks.submit(repo_id, body.question)
+        response.headers["Location"] = f"/v1/tasks/{task['id']}"
+        return TaskOut(**task)
+
+    @app.get("/v1/tasks/{task_id}", responses={404: {"model": Problem}})
+    def get_task(task: Annotated[dict, Depends(existing_task)]) -> TaskOut:
+        return TaskOut(**task)
+
+    @app.post(
+        "/v1/tasks/{task_id}/cancel",
+        status_code=202,
+        responses={404: {"model": Problem}},
+    )
+    def cancel_task(task_id: str, tasks: TasksDep) -> TaskOut:
+        """协作式取消: 当前这一步(正在进行的模型调用)做完才停, 用事件流里的 status 确认已经停下。"""
+        return TaskOut(**tasks.cancel(task_id))
+
+    @app.get(
+        "/v1/tasks/{task_id}/events",
+        response_class=EventSourceResponse,
+        responses={404: {"model": Problem}},
+    )
+    async def task_events(
+        task: Annotated[dict, Depends(existing_task)],
+        request: Request,
+        tasks: TasksDep,
+        last_event_id: Annotated[str | None, Header()] = None,
+        after: int = 0,
+    ):
+        """SSE 事件流。断线重连时浏览器会自动带 Last-Event-ID; 也可以用 ?after=<事件 id>。读到 end 事件后结束。"""
+        cursor = (
+            int(last_event_id) if last_event_id and last_event_id.isdigit() else after
+        )
+        yield ServerSentEvent(retry=SSE_RETRY_MS, comment="stream start")
+        while True:
+            rows = await run_in_threadpool(tasks.events, task["id"], cursor)
+            for row in rows:
+                cursor = row["id"]
+                yield ServerSentEvent(
+                    id=str(row["id"]),
+                    event=row["type"],
+                    data={k: v for k, v in row.items() if k not in ("id", "type")},
+                )
+                if row["type"] == "end":
+                    return
+            if not rows:
+                if await request.is_disconnected():
+                    return
+                await asyncio.sleep(SSE_POLL_SECONDS)
 
     return app

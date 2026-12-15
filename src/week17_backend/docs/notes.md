@@ -155,3 +155,93 @@ v2_prompt 的 9 次失败逐条看过，都不是评分器误判，是同一个�
 3. 202 表示"请求已接受，但处理还没完成"；200 表示已经处理完，201 表示资源已经创建好。客户端拿到 202 后读 Location 头，轮询 `GET /v1/repos/{id}`，直到 status 是 ready 或 failed（第 18 周的前端用它画进度条）
 4. 状态（ready、统计）存在 SQLite 里，重启后不会丢；内存里的索引只是缓存，第一次用到时重建。调用图是 AST 解析，几秒以内；文档向量走 embedding 缓存。会变慢或花钱的情况：embedding 缓存被删、换了 embedding 模型（缓存按模型分文件）、或者仓库很大
 5. 说明在 httpx 上两个评分器的判断几乎一样，通用评分器没有明显判严或判宽。说明不了：在 starlette 这类新仓库上会不会有 httpx 上没出现过的写法导致误判，所以 Part D 的失败仍要逐条读原文
+
+## 3. 17c 长任务 + SSE
+
+### 3.1 做了什么
+
+- `service/tasks.py` 的 `TaskService`：`POST /v1/repos/{id}/tasks` 立刻返回 202；任务在线程池里由第 15 周的 `AgentRuntime` 执行；`GET /v1/tasks/{id}/events` 是 SSE，从事件日志里读"某个 id 之后"的事件并推送；`POST /v1/tasks/{id}/cancel` 是协作式取消
+- 第 15 周的 `framework/harness.py` 加了三处（都是新增参数或字段，第 15 周的行为不变，15a offline 重跑结果相同）：
+  - `TaskStore.events_after(task_id, after_id)`：带 id 读事件，SSE 用 id 当 Last-Event-ID
+  - `AgentRuntime.run(..., stream_tokens=True)`：同时用 `stream_mode=["updates", "messages"]`，把模型输出的每个片段记成 token 事件；tool_start 事件带参数，step 事件带工具结果的前 200 字
+  - `TaskStore(path, wal=True)`：见 3.5
+- 对客户端只推送公开事件。运行时内部的 error 事件（异常的 repr）不推，改推分类后的 failure（`error_type` 和 17a 的 problem type 一致）。每个任务的最后一个事件永远是 end，SSE 读到它才结束
+
+### 3.2 Part A：事件流长什么样（假模型：3 次模型调用各 0.5 秒，回答约 280 个片段、每个 20 ms）
+
+一个任务 301 个事件：status 3、model_start / model_end 各 3、step 5、tool_start 2、token 283、result 1、end 1。
+
+| 事件 | 到达时间（从提交算） |
+|---|---|
+| 第一个事件 | 0.2 秒 |
+| 第一个工具调用 | 0.8 秒 |
+| 第一个 token | 2.0 秒 |
+| 结果 / end | 7.8 秒 |
+
+事件 id 严格递增；token 拼起来和 result 里的回答逐字相同；result 里的证据表已解析成结构。curl -N 抓到的原始线格式：
+
+```
+: stream start
+retry: 2000
+
+event: status
+data: {"ts": 1797299874.43, "to": "pending"}
+id: 304
+
+event: model_end
+data: {"ts": 1797299874.99, "node": "model", "tool_calls": ["find_symbol"], "input_tokens": 0, "output_tokens": 0}
+id: 307
+```
+
+### 3.3 Part B：断线重连
+
+读到第 30 个事件（id 32）时断开，等 2 秒（任务状态仍是 running，继续在跑），带 `Last-Event-ID: 32` 重连，从 id 33 开始收到剩下的 271 个事件。和从头重放的完整日志对比：**重复 0、缺失 0、多出 0**。任务结束后再从头重放，301 个事件都还在；用 `?after=` 参数也能从任意位置开始读。
+
+### 3.4 Part C：出错和取消
+
+| 情况 | 客户端收到的 |
+|---|---|
+| 第 2 次模型调用时额度用完 | status failed → failure `{"error_type": "model-quota-exhausted", ...}` → end `{"status": "failed"}`；没有推送原始 error 事件，异常原文（"usage limit ..."）没有出现在流里 |
+| 未知任务 id | 404 `application/problem+json`，`task-not-found`（在开始推流之前就返回） |
+| 中途取消（模型调用 1.5 秒，第 2 秒取消） | cancel 接口立刻返回 cancelling；1.15 秒后收到 status cancelled（等正在进行的模型调用结束）；进度报告里有 1 个计划了但没执行的工具调用；任务结束后再取消，状态不变 |
+
+**取消这里发现了第 15 周运行时的一个 bug**：第一次跑，取消后的最终状态是 succeeded，而不是 cancelled。原因是加了 `"messages"` 流模式之后，一步的 updates 事件会在这一步的 checkpoint 提交**之前**送出来；在这里 break，`get_state().next` 是空的（看起来像已经结束），实际上还有没回答的 tool call。只用 `"updates"` 时没有这个问题（同一个测试 cancelled、next 是 tools）。修法：next 为空但最后一条 AI 消息还有没回答的 tool call 时，按"没做完"处理。断点恢复会不会受影响，17f 测重启续跑时再验证。
+
+### 3.5 Part D：延迟和开销
+
+| | 默认日志模式 | WAL + synchronous=NORMAL |
+|---|---|---|
+| 单次写入事件 | 8.6 ms | 0.11 ms |
+| 1 个任务总耗时（理想值 7.2 秒） | 7.73 秒 | 7.52 秒 |
+| 10 个任务同时跑的总耗时 | **26.5 秒** | **8.0 秒** |
+| 送达延迟 p50 / p95 / max（1 个流） | 57 / 101 / 113 ms | 52 / 97 / 103 ms |
+| 送达延迟 p50 / p95 / max（10 个流） | 40 / 86 / 956 ms | 54 / 101 / 623 ms |
+
+- SQLite 默认每次提交都要等数据真正写到磁盘（约 8.6 ms）。每个 token 一次提交，一个任务几百次；所有写入又共用 TaskStore 的一把锁，10 个任务同时跑就排队，总耗时变成 3.3 倍
+- WAL 模式下写入快 80 倍，10 个任务的总耗时接近理想值。代价是 synchronous=NORMAL：进程被杀不会丢数据（第 15 周 kill -9 的场景照样安全），但操作系统崩溃或断电可能丢掉最后几次提交。服务（`main.py`）用 WAL；第 15 周的实验保持默认
+- 送达延迟 p50 约 50 ms、p95 约 100 ms，正好是轮询间隔 0.1 秒决定的（平均等半个间隔）。10 个流时偶尔有几百毫秒的尖峰。要降到几毫秒：单进程可以在写事件时通知等待的 SSE 协程（asyncio.Event）；多进程或多实例时写入和读取不在同一个进程，需要 Redis pub/sub、PostgreSQL LISTEN/NOTIFY 这类跨进程通知（本周不做）
+
+### 3.6 Part E：真实模型（SCNet-Max，v2，starlette）
+
+| 题 | 第一个事件 | 第一个 token | 第一个工具 | 结果 | 工具 | token（prompt / completion） | 证据表 |
+|---|---|---|---|---|---|---|---|
+| 2 跳影响分析（compile_path） | 0.05 秒 | 2.2 秒 | 2.6 秒 | 7.0 秒 | find_symbol、get_impact | 3.4K / 0.6K | 9 行 |
+| 文档题（GZipMiddleware 默认值） | 0.05 秒 | 5.6 秒 | 5.8 秒 | 16.3 秒 | find_symbol、search_docs、read_source | 6.0K / 0.6K | 6 行，答对 500 |
+
+SCNet 在调工具之前会先写一两句说明，所以第一个 token 比第一个工具早。和 17a 的同步接口比：同步接口要等 12-24 秒才拿到第一个字节；任务接口 0.05 秒就有状态，2-6 秒能看到 Agent 在做什么。总耗时差不多，差别在等待时看不看得到进度、断线后能不能接着看。
+
+### 3.7 结论
+
+- **执行和连接分开，事件日志当唯一的真相来源**：断线重连 0 丢 0 重，任务结束后还能完整重放。强结论，来自机制
+- **流式推送时，每个事件一次同步提交太贵**：WAL 把写入从 8.6 ms 降到 0.1 ms，10 个并发任务从 26.5 秒降到 8.0 秒。强结论（实测，差距很大）
+- **加 token 流式之后，"在 updates 事件处 break"拿到的状态可能还没提交**：第 15 周的取消判断因此出错，已修。中等：现象稳定复现，原因是根据现象推断的，没有读 LangGraph 源码确认
+- **只推分类后的错误，end 事件收尾**：前端只需要处理一种结束信号和三种错误类型
+- 轮询间隔决定送达延迟（p50 ≈ 半个间隔）。产品现在 0.1 秒够用，要更低延迟再换通知机制
+
+### 3.8 检查题参考答案
+
+1. Agent 和那个 HTTP 请求绑在一起：浏览器一刷新，连接断开，服务端的生成器被关闭，Agent 跑到一半就停了（或者变成没人看的孤儿），已经花的 token 白花；刷新后的新连接看不到之前的进度，只能重新提交
+2. Last-Event-ID 是客户端收到的最后一个事件的 id（浏览器的 EventSource 会自动记住并在重连时放进请求头）。这个事件客户端已经收到了，所以从"大于"它的开始发；用"大于等于"会把它重复发一次
+3. 任务状态变成 succeeded 是运行时写的，result 事件是 TaskService 在运行时返回之后才写的，两者之间有先后。只看状态就关连接，可能刚好错过 result。end 事件保证是最后一个，读到它说明之前的都已经送到
+4. 推送的是 failure 事件（`error_type: model-quota-exhausted`、一句说明）和 end。异常原文可能带模型平台的报错细节、内部路径或参数，前端也没法根据一段英文原文决定怎么处理；分类后的类型可以直接对应到界面上的提示和"能不能重试"
+5. 主要由轮询间隔决定（每 0.1 秒查一次，平均等 50 ms），并发高时还有锁和 SQLite 的排队。单进程：写事件时 set 一个 asyncio.Event（注意写入在线程里，要用 `loop.call_soon_threadsafe`），SSE 协程等它而不是 sleep；多进程 / 多实例：写入方发布到 Redis pub/sub 或 PostgreSQL NOTIFY，每个 SSE 连接订阅自己任务的频道，日志仍然用来做断线重放

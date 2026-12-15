@@ -9,6 +9,7 @@ main.py - 组装根(composition root): 唯一知道"用哪个模型、哪个产�
 import os
 from pathlib import Path
 
+from framework.harness import TaskStore
 from framework.lc import chat_model
 from week13_langgraph.react_graph import build_react_graph
 from week16_evaluation.product import MAX_MODEL_CALLS, build_product
@@ -16,6 +17,7 @@ from week16_evaluation.product import MAX_MODEL_CALLS, build_product
 from .api import create_app
 from .core import ProductService
 from .repos import RepoIndex, RepoService, RepoStore, system_for, tools_for
+from .tasks import TaskService
 
 MODEL = os.environ.get("PRODUCT_MODEL", "scnet/SCNet-Max")
 VERSION = os.environ.get("PRODUCT_VERSION", "v2")
@@ -34,17 +36,29 @@ def real_service(model: str = MODEL, version: str = VERSION) -> ProductService:
 
 
 def repo_agent(model: str = MODEL, version: str = VERSION):
-    def build(index: RepoIndex):
+    def build(index: RepoIndex, checkpointer=None):
         return build_react_graph(
             chat_model(model, thinking=False),
             tools_for(index, version),
             system_prompt=system_for(index, version),
             max_model_calls=MAX_MODEL_CALLS,
+            checkpointer=checkpointer,
         )
 
     return build
 
 
-app = create_app(
-    real_service(), RepoService(RepoStore(DATA_DIR / "repos.sqlite"), repo_agent())
-)
+def build_app(model: str = MODEL, version: str = VERSION, data_dir: Path = DATA_DIR):
+    repos = RepoService(
+        RepoStore(data_dir / "repos.sqlite"), repo_agent(model, version)
+    )
+    tasks = TaskService(
+        TaskStore(data_dir / "tasks.sqlite", wal=True),
+        data_dir / "checkpoints.sqlite",
+        repos,
+        repo_agent(model, version),
+    )
+    return create_app(real_service(model, version), repos, tasks)
+
+
+app = build_app()
