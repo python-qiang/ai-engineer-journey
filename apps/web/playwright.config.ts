@@ -1,0 +1,47 @@
+import path from "node:path";
+
+import { defineConfig } from "@playwright/test";
+
+// End-to-end tests against real processes: the scripted-model backend (uvicorn) and the production Next.js server.
+// Run under direnv from apps/web (it needs the CODEBASE_INTEL_* paths): npm run build && npm run e2e
+const API = 18217;
+const WEB = 18200;
+const APP = path.resolve(__dirname, "../codebase-intel");
+const PYTHON = process.env.E2E_PYTHON ?? path.resolve(__dirname, "../../.venv/bin/python");
+const DATA = path.resolve(__dirname, ".e2e-data");
+
+export default defineConfig({
+  testDir: "e2e",
+  testMatch: "*.spec.ts",
+  timeout: 60_000,
+  workers: 1,
+  reporter: [["list"]],
+  use: {
+    baseURL: `http://127.0.0.1:${WEB}`,
+    // the cached Chromium (Playwright's own download is not fetched from the internet here)
+    launchOptions: process.env.E2E_CHROME ? { executablePath: process.env.E2E_CHROME } : {},
+  },
+  webServer: [
+    {
+      // a fresh data directory per run, so the task list starts empty
+      command: `${PYTHON} -c "import shutil; shutil.rmtree('${DATA}', ignore_errors=True)" && ${PYTHON} -m uvicorn codebase_intel.testing:fake_app --factory --host 127.0.0.1 --port ${API}`,
+      cwd: APP,
+      url: `http://127.0.0.1:${API}/health`,
+      env: {
+        PYTHONPATH: APP,
+        SERVICE_AUTH: "off",
+        SERVICE_DATA_DIR: DATA,
+        FAKE_MODEL_DELAY: "0.3",
+        FAKE_TOKEN_DELAY: "0.01",
+        SERVICE_WORKERS: "8",
+      },
+      reuseExistingServer: false,
+    },
+    {
+      command: `npx next start -H 127.0.0.1 -p ${WEB}`,
+      url: `http://127.0.0.1:${WEB}/`,
+      env: { BACKEND_URL: `http://127.0.0.1:${API}`, NEXT_TELEMETRY_DISABLED: "1" },
+      reuseExistingServer: false,
+    },
+  ],
+});

@@ -1,0 +1,106 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+// The whole product through the browser on the scripted backend. Each test is one user flow; the axe checks run
+// on the states a user actually sees (home, a finished task with its report, an approval, a source page).
+
+const ended = (page: Page) => page.locator('.task[data-ended="true"]').waitFor({ timeout: 30_000 });
+
+async function ask(page: Page, question: string) {
+  await page.goto("/");
+  await page.locator("#question").fill(question);
+  await page.getByRole("button", { name: /提交/ }).click();
+  await page.waitForURL(/\/tasks\//);
+}
+
+async function noViolations(page: Page, label: string) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const summary = violations.map((v) => `${v.id} (${v.nodes.length}): ${v.help}`);
+  expect(summary, label).toEqual([]);
+}
+
+test("home page lists the built-in repository and is accessible", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("httpx 0.29.0").first()).toBeVisible();
+  await noViolations(page, "home");
+});
+
+test("ask, stream, read the report, follow evidence to the source", async ({ page }) => {
+  await ask(page, "改了 Client.send 会影响什么?");
+  await expect(page.locator(".timeline li").first()).toBeVisible();
+  await ended(page);
+  await expect(page.locator(".task")).toHaveAttribute("data-status", "succeeded");
+  await expect(page.locator(".report tbody tr")).toHaveCount(1);
+  await expect(page.locator(".answer")).not.toContainText("可信程度");
+  await noViolations(page, "finished task");
+  await page.locator(".report a.citation").first().click();
+  await expect(page.locator(".source .target")).toBeVisible();
+  await noViolations(page, "source page");
+});
+
+test("stop ends the task as cancelled", async ({ page }) => {
+  await ask(page, "改了 Client.send 会影响什么?");
+  await page.getByRole("button", { name: "停止" }).click();
+  await ended(page);
+  await expect(page.locator(".task")).toHaveAttribute("data-status", "cancelled");
+});
+
+test("regenerate links the two versions", async ({ page }) => {
+  await ask(page, "改了 Client.send 会影响什么?");
+  await ended(page);
+  const first = page.url();
+  await page.getByRole("button", { name: "重新生成" }).click();
+  await page.waitForURL((u) => u.href !== first);
+  await expect(page.getByRole("navigation", { name: "版本" })).toContainText("上一版");
+});
+
+test("approval card: edit the comment, then approve", async ({ page }) => {
+  await ask(page, "分析 Client.send 的影响, 然后发一条评论");
+  const card = page.getByRole("region", { name: "需要你批准" });
+  await expect(card).toBeVisible();
+  await noViolations(page, "approval");
+  await page.getByLabel("评论内容(可以修改)").fill("[已人工修改] 只影响 Client.request");
+  await page.getByRole("button", { name: "按修改后的内容批准" }).click();
+  await ended(page);
+  await expect(page.locator(".task")).toHaveAttribute("data-status", "succeeded");
+  await expect(card).toHaveCount(0);
+});
+
+test("diff upload and feedback", async ({ page }) => {
+  await page.goto("/");
+  const diff = [
+    "--- a/httpx/_client.py",
+    "+++ b/httpx/_client.py",
+    "@@ -885,1 +885,1 @@",
+    "-        if self._state == ClientState.CLOSED:",
+    "+        if self._state is ClientState.CLOSED:",
+    "",
+  ].join("\n");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "change.patch",
+    mimeType: "text/x-diff",
+    buffer: Buffer.from(diff),
+  });
+  await page.waitForURL(/\/tasks\//);
+  await expect(page.locator(".question")).toContainText("Client.send");
+  await ended(page);
+  await page.getByRole("button", { name: /没用/ }).click();
+  await page.getByLabel("哪里不对").fill("漏了 AsyncClient.send");
+  await page.getByRole("button", { name: "提交", exact: true }).click();
+  await expect(page.locator(".feedback [role=status]")).toContainText("已记录");
+  await page.reload();
+  await expect(page.locator('.feedback button[aria-pressed="true"]')).toContainText("没用");
+});
+
+test("keyboard only: submit a question and reach the stop button", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#question").focus();
+  await page.keyboard.type("改了 Client.send 会影响什么?");
+  await page.keyboard.press("Control+Enter");
+  await page.waitForURL(/\/tasks\//);
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.press("Tab");
+    if ((await page.evaluate(() => document.activeElement?.textContent)) === "停止") break;
+  }
+  await expect(page.locator(":focus")).toHaveText("停止");
+});

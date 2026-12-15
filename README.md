@@ -64,7 +64,7 @@ ai-engineer-journey/
 │   ├── week15_harness/            # Agent Harness: Runtime 骨架(15a, framework/harness.py: 状态机、事件日志、kill -9 恢复、取消、幂等键) / 预算与死循环检测(15b) / 隔离执行(15c, framework/sandbox.py: 进程级 vs Docker、攻击测试表) / 护栏(15d, framework/guards.py: 注入检测、密钥脱敏) / 自纠错(15e) / 容错与降级(15f, framework/resilience.py)
 │   ├── week16_evaluation/         # 自动化评估: 产品评估集(eval_set.py, data/product_eval.json 121 题) + 确定性评分器(graders.py) + 被测产品 v1(product.py)(16a) / 统计: 重复运行、bootstrap、配对比较、pass^k(16b, framework/eval_stats.py) / LLM 裁判校准(16c) / Ragas(16d) / 轨迹与注入安全评估(16e) / 审核 Agent 评估(16f) / eval.py 一键评估 + test_eval_gate.py 回归门槛 + GEPA(16g)
 │   ├── week17_backend/            # 产品后端: service/(core 领域 + 应用、api HTTP 适配、main 组装根), FastAPI 基础与事件循环阻塞(17a) / 仓库导入与索引(17b, service/repos.py + repo_eval.py) / 长任务 + SSE(17c, service/tasks.py) / WebSocket 与人工审批(17d, service/actions.py) / 鉴权限流与越权测试(17e, service/security.py) / 恢复、优雅关闭、压测与 Docker(17f, deploy/) / MCP 接口(17g, service/mcp_surface.py)
-│   ├── week18_frontend/           # 前端: 18x_*.md 任务说明 + 实验脚本; 产品抽取与行为对比(18-0)
+│   ├── week18_frontend/           # 前端: 18x_*.md 任务说明 + 实验脚本(stack.py 起真进程, Playwright 量), 产品抽取与行为对比(18-0)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境
@@ -137,4 +137,4 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 15: Agent Harness (15a Runtime 骨架, 15b 预算与死循环, 15c 隔离执行, 15d 护栏, 15e 自纠错, 15f 容错与降级)
 - [x] Week 16: 自动化评估 (16a 产品评估集与评分器, 16b 统计, 16c LLM 裁判校准, 16d Ragas, 16e Agent 与安全评估, 16f 审核 Agent 评估, 16g 评估驱动迭代与 GEPA)
 - [x] Week 17: FastAPI 产品后端 (17a 分层与事件循环, 17b 仓库导入与索引, 17c 长任务 + SSE, 17d WebSocket 与审批, 17e 鉴权限流与越权, 17f 恢复、关闭、压测与 Docker, 17g MCP 接口)
-- [ ] Week 18: 前端 UX (18-0 产品代码抽取 ✅, 18a Next.js + BFF + 类型契约 ✅, 18b 事件流渲染 ✅, 18c 交互控制 ✅, 18d 安全渲染 ✅, 18e 报告视图与审批 ✅, 18f diff 上传与反馈 ✅, 18g 进行中)
+- [x] Week 18: 前端与产品抽取 (18-0 产品代码抽取到 apps/, 18a Next.js + BFF + 类型契约, 18b 事件流渲染, 18c 停止与版本, 18d 安全渲染, 18e 证据报告与审批, 18f diff 上传与反馈, 18g 端到端验收)

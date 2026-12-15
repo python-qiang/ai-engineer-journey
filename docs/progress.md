@@ -5,7 +5,10 @@
 
 ## 当前位置
 
-**Week 18（前端 UX）进行中：18-0、18a-18f 完成（2026-12-15），下一个是 18g 端到端验收**
+**Week 18（前端 UX）全部完成（2026-12-15）：18-0、18a-18g；下一个是 Week 19 产品集成与作品集打磨（开课前先复审大纲第 19 周）**
+
+- 18g（2026-12-15）：前端回归 `cd apps/web && npm run build && E2E_CHROME=~/.cache/ms-playwright/chromium-1223/chrome-linux64/chrome direnv exec ../.. npm run e2e`；
+  后端 `cd apps/codebase-intel && python -m pytest -q`（76 个）。第 19 周要做：登录 + 按用户的 key、CSP、`git subtree split` 拆独立仓库。周总结 week18 notes §9
 
 - 18f（2026-12-15）：**待第 19 周解决**：BFF 共用一个 key，后端按 key 限流等于全体用户共用一个桶（页面已能降级）。见 week18 notes §7
 

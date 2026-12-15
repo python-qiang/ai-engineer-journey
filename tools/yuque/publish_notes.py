@@ -157,6 +157,17 @@ def week_notes() -> list[tuple[str, str]]:
                 (REPO / "src/week17_backend/docs/notes.md").read_text(encoding="utf-8"),
             ),
         ),
+        (
+            "第 18 周 前端与产品抽取(产品代码抽取 / Next.js + BFF / 事件流 / 停止与版本 / 安全渲染 / 证据报告与审批 / diff 与反馈 / 端到端)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week18_frontend/docs/notes.md").read_text(
+                    encoding="utf-8"
+                ),
+            ),
+        ),
     ]
 
 
@@ -374,6 +385,11 @@ THEORY_DOCS = [
     (
         "问: 把 Agent 做成服务, 和普通 Web 后端有什么不一样?",
         "theory_agent_service.md",
+        "10 全栈交付与部署(待补充)",
+    ),
+    (
+        "问: AI Agent 的前端和普通 Web 前端有什么不一样?",
+        "theory_agent_frontend.md",
         "10 全栈交付与部署(待补充)",
     ),
 ]

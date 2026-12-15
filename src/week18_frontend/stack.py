@@ -68,9 +68,12 @@ def build_web(**env) -> None:
 
 
 class Stack:
-    def __init__(self, name: str, auth=True, **fake_env):
+    """real=True: the real composition root (codebase_intel.main:app, PRODUCT_MODEL) instead of the scripted model."""
+
+    def __init__(self, name: str, auth=True, real=False, **fake_env):
         self.data = ROOT / "devenv_temp" / f"service-{name}"
         self.auth = auth
+        self.real = real
         self.fake_env = {k: str(v) for k, v in fake_env.items()}
         self.api = f"http://127.0.0.1:{API_PORT}"
         self.web = f"http://127.0.0.1:{WEB_PORT}"
@@ -89,8 +92,11 @@ class Stack:
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "codebase_intel.testing:fake_app",
-                "--factory",
+                *(
+                    ["codebase_intel.main:app"]
+                    if self.real
+                    else ["codebase_intel.testing:fake_app", "--factory"]
+                ),
                 "--host",
                 "127.0.0.1",
                 "--port",

@@ -3158,14 +3158,19 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
   发现同一帧连点两次批准会发两次请求（state 防重复不够，后端 409 兜住了），提问和重新生成同样的写法会建两个任务，都改成 ref。见 week18 notes §6
 - 18f（2026-12-15）：diff 上传（服务端按旧行号确定性地找出改动的方法，再提交影响分析）、前后端两遍校验；👍👎 反馈 + admin 导出回归用例候选（expected 留空要人补）。
   发现 BFF 共用一个 key，几十秒内就撞上后端按 key 的限流，任务页整页报错；页面改成可降级，按用户限流留第 19 周。见 week18 notes §7
+- 18g（2026-12-15）：`e2e/product.spec.ts` 7 个流程 + axe 4 个状态 0 违规；真实模型经 UI：SCNet-Max 和 glm-5.3-flash 都走通提问（imp11 评分器判对）/ diff / 审批三条流程。周总结 week18 notes §9；
+  语雀已发布周笔记和理论文档《问: AI Agent 的前端和普通 Web 前端有什么不一样?》
+
+**实际完成情况（2026-12-15）：** 8 个任务（18-0、18a-18g），结果见 `src/week18_frontend/docs/notes.md`。和复审块的出入：§5 多模态改成 diff 上传（D4）；
+多出来的后端改动（任务列表、parent_id、源码接口、证据核对、diff、反馈、流式中途取消）都在 `apps/codebase-intel`；BFF 共用 key 的限流问题和 CSP 留到第 19 周。
 
 #### 本周验收标准
 
-- [ ]  完整的聊天 UI，支持流式渲染
+- [x]  完整的聊天 UI，支持流式渲染（任务界面：时间线 + 流式回答 + 证据报告）
 - [x]  实现了 Stop、Regenerate、Edit 等交互控制
 - [x]  Markdown + 代码高亮渲染正常
 - [x]  支持文件/图片上传（改为 diff / patch 文件上传，图片见 D4）
-- [ ]  前后端联调通过，完整对话流程跑通
+- [x]  前后端联调通过，完整对话流程跑通（Playwright 回归 7 个流程 + 真实模型 2 个）
 
 ---
 
