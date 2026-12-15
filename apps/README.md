@@ -1,5 +1,8 @@
 # ChangeWitness
 
+[![CI](https://github.com/python-qiang/changewitness/actions/workflows/ci.yml/badge.svg)](https://github.com/python-qiang/changewitness/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Change impact analysis you can check.** Ask what a change to a Python code base affects — or open a pull request —
 and ChangeWitness answers with the changed functions, their callers, the tests that run them and a risk level.
 Every claim carries evidence (`file:line` or a doc section) that the server verifies, and a confidence level.

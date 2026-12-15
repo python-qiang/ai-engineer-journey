@@ -1,3 +1,4 @@
 # Test tools for CI (the runtime image does not need them)
 pytest==9.2.0
 coverage==7.16.1
+ruff==0.16.0

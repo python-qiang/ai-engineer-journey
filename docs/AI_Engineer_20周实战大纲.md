@@ -3370,6 +3370,7 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 - 19g（2026-12-15）：独立仓库 https://github.com/python-qiang/changewitness （全新提交、MIT、中英文 README、架构 / 评估 / 安全文档；包改名 `changewitness`，后端目录 `apps/backend`）。
   composite Action（只用标准库，不装依赖）+ 评论 upsert。PR #1 验收：评论 1 条，覆盖率列出执行了改动代码的测试；再推一次，同一条评论被更新。
   发现嵌套的路由函数被算到 `create_app` 头上，受影响列表偏宽。见 week19 notes §7
+- 19h（2026-12-15）：changewitness 的 `ci.yml`：backend（ruff、pytest 100 含契约和评估门槛、只用标准库跑报告）/ web（typecheck、vitest、构建、Playwright 13）/ images（构建 + 镜像检查），第一次运行全部通过。见 week19 notes §8
 
 #### 本周验收标准
 
@@ -3384,7 +3385,7 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 **可选增强（有余力再做）：**
 
 - [ ]  部署到云平台，可公网访问
-- [ ]  Redis 缓存、完整 GitHub Actions CI/CD
+- [ ]  Redis 缓存、完整 GitHub Actions CI/CD（CI 已做，19h；Redis 按 19d 的数据不做；不做自动部署）
 - [ ]  生成 Patch → 隔离环境跑测试 → 人工审批后生成 PR
 
 ---

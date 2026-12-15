@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 19（产品集成与作品集打磨）进行中：19a-19g 完成（2026-12-15），下一个是 19h CI**
+**Week 19（产品集成与作品集打磨）进行中：19a-19h 完成（2026-12-15），下一个是 19i 作品集（截图、Demo 视频、周总结）**
+
+- 19h（2026-12-15）：changewitness CI 全绿（backend 3.7 分钟、web 1.5 分钟、images 0.9 分钟）。产品同步脚本 `devenv_temp/cw_sync.sh "<提交说明>"`。见 week19 notes §8
 
 - 19g（2026-12-15）：changewitness 仓库已推（description / topics 已设）；PR #1（`demo/impact-report`）上 Action 评论正常、再推一次更新同一条。见 week19 notes §7。
   用户已给 token 满权限，GitHub 上的操作（开 PR、设置仓库）教练直接用 API 做（`git credential fill` 取 token，不打印）。

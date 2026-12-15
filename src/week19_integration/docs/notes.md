@@ -442,3 +442,27 @@ httpx 副本里，test 那一半里按哈希取 20 个函数，每次在函数�
    评论发不出去，报告写在 job summary 里，job 不失败
 4. tag 是可以被重新指向别的提交的，被攻破的 action 仓库可以把 `v7` 指到恶意代码；commit SHA 不能改
 5. 报告的用途是告诉评审人"改了什么、影响谁、该跑哪些测试"，测试红了更需要它；测试的成败由 CI 自己的检查负责
+
+## 8. 19h CI（2026-12-15）
+
+开工前已同步语雀小记: 0 篇新的。
+
+- `ci.yml` 三个 job，推到 main 和 PR 时跑，第一次运行全部通过：
+
+| job | 内容 | 用时 |
+|---|---|---|
+| backend | `ruff format --check` + `ruff check`；pytest 100 个（含 OpenAPI 契约是否最新、评估门槛读存好的运行记录、首次运行会克隆 httpx）；用 runner 自带的 `/usr/bin/python3`（3.12，清空环境变量）跑一次报告命令，证明报告不依赖任何第三方包 | 3.7 分钟（测试 192 秒） |
+| web | `npm ci` → typecheck → vitest + lockfile 检查 → 生产构建 → 装 Chromium → Playwright 13 个（真的 uvicorn 进程 + standalone 服务器 + axe） | 1.5 分钟 |
+| images | `docker compose build` 两个镜像；后端镜像里没有 `.env`、没有 pytest，前端镜像不是 root | 0.9 分钟 |
+
+- 不进 CI 的：真实模型的评估（要 key、花钱、有随机性）。评估门槛检查的是"已有的运行记录用当前评分器重新评分后还过不过线"，评分器改坏了会在这里被发现
+- 第三方 action 都按 commit SHA 固定（checkout、setup-python、setup-node、upload-artifact，用 `git ls-remote` 查到的最新版本）
+- 学习仓库的 `apps/.github/` 不在仓库根目录，所以这些 workflow 只在 changewitness 里生效
+- 同步方式：产品在学习仓库 `apps/` 里改，`devenv_temp/cw_sync.sh "<提交说明>"` 把 `apps/` 复制到 changewitness 的 clone、扫内网字符串、提交并推送（脚本里有本机路径，所以放在 devenv_temp 不入库）
+
+### 8.1 检查题参考答案
+
+1. 真实模型的评估要 API key（放进 CI 就要把密钥交给 CI）、每次花钱，而且结果有随机性，偶尔红一次不说明代码有问题。CI 里的门槛读的是仓库里存好的运行记录：
+   检查当前的评分器和数据对这些记录的评分是否还过线，所以改坏评分器、改坏评估集都会被拦下；"产品本身变好还是变坏"仍要人决定何时重跑模型
+2. Action 的卖点是"不装任何东西"，这依赖于报告相关的代码只 import 标准库。哪天有人在 domain/ 里加了一个第三方 import，普通测试照样通过（测试环境里装了），只有在干净的 Python 上跑才会发现
+3. CI 的日志就是"命令和结果"：哪个提交、跑了哪些检查、每一步的输出，任何人都能点开看，不依赖提交的人或 AI 自己说"测过了"
