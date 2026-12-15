@@ -42,6 +42,7 @@ uvicorn = "==0.56.0"
 playwright = "==1.65.3"
 mcp-server-git = "==2026.8.18"
 pytest = "==9.2.0"
+coverage = "==7.16.1"
 
 [requires]
 python_version = "3.13"

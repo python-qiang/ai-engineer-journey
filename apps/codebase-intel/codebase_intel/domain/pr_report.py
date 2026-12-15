@@ -58,6 +58,7 @@ class Report:
     risk: str  # low / medium / high
     reasons: list[str]
     checklist: list[str]
+    tests_dir: str = "tests"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -99,6 +100,7 @@ def build_report(
     depth: int = 2,
     coverage: dict[str, set[str]] | None = None,
     static_tests: dict[str, set[str]] | None = None,
+    tests_dir: str = "tests",
 ) -> Report:
     """coverage: function -> tests that executed it (from the project's CI); static_tests: function -> tests that
     reach it in the call graph (testmap.TestMap.tests_reaching). Coverage wins when both are given."""
@@ -200,6 +202,7 @@ def build_report(
         risk=risk,
         reasons=reasons,
         checklist=checklist,
+        tests_dir=tests_dir,
     )
 
 
@@ -211,12 +214,15 @@ def short(qualname: str) -> str:
     return ".".join(qualname.split(".")[-2:])
 
 
-def pytest_ids(tests: list[str]) -> list[str]:
+def pytest_ids(tests: list[str], tests_dir: str = "tests") -> list[str]:
     """tests.client.test_auth.test_sync_auth -> tests/client/test_auth.py::test_sync_auth; a method in a test class
-    becomes ...py::TestX::test_y. The module is the first part named test_*."""
+    becomes ...py::TestX::test_y. The module is the first part named test_*. When the tests directory is not a
+    package, coverage names a test test_auth.test_x (no "tests." in front): the directory is put back."""
     out = []
     for t in tests:
         parts = t.split(".")
+        if parts[0] != tests_dir:
+            parts = [tests_dir, *parts]
         module = next(
             (i for i, p in enumerate(parts) if p.startswith("test_")), len(parts) - 2
         )
@@ -297,7 +303,7 @@ def render_markdown(r: Report, *, max_list: int = 15) -> str:
             "<details><summary>只跑这些测试</summary>",
             "",
             "```bash",
-            "python -m pytest " + " ".join(pytest_ids(r.tests)),
+            "python -m pytest " + " ".join(pytest_ids(r.tests, r.tests_dir)),
             "```",
             "</details>",
         ]

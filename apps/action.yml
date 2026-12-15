@@ -1,0 +1,78 @@
+name: ChangeWitness impact report
+description: >-
+  Comments a change impact report on a pull request: which functions changed, who calls them (confirmed vs
+  inferred), which tests run them, risk and a review checklist. Deterministic, no model, no API key, nothing to install.
+branding:
+  icon: git-pull-request
+  color: blue
+
+inputs:
+  package:
+    description: The Python package directory, relative to `path` (e.g. httpx)
+    required: true
+  path:
+    description: The project root inside the repository (where the package and tests directories are)
+    default: "."
+  tests:
+    description: The tests directory, relative to `path` (used for static test paths when there is no coverage data)
+    default: tests
+  coverage-data:
+    description: >-
+      Optional coverage.py data file produced by an earlier step with `dynamic_context = test_function`
+      (e.g. codebase-intel/.coverage). With it the report lists the tests that really executed the changed code
+      and can say which changes no test runs.
+    default: ""
+  python:
+    description: Python used to read coverage-data (needs the `coverage` package, e.g. the project's test environment)
+    default: python3
+  depth:
+    description: How many call hops of callers to follow
+    default: "2"
+  comment:
+    description: Post / update a comment on the pull request ("false" = job summary only)
+    default: "true"
+
+outputs:
+  risk:
+    description: none / low / medium / high
+    value: ${{ steps.report.outputs.risk }}
+
+runs:
+  using: composite
+  steps:
+    - id: report
+      shell: bash
+      env:
+        CW: ${{ github.action_path }}/codebase-intel
+        PROJECT: ${{ inputs.path }}
+        PACKAGE: ${{ inputs.package }}
+        TESTS: ${{ inputs.tests }}
+        COVERAGE_DATA: ${{ inputs.coverage-data }}
+        COVERAGE_PYTHON: ${{ inputs.python }}
+        DEPTH: ${{ inputs.depth }}
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        set -euo pipefail
+        if [ -z "$BASE_REF" ]; then echo "::error::ChangeWitness runs on pull_request events"; exit 1; fi
+        # the merge base with the target branch; needs `fetch-depth: 0` on actions/checkout
+        git fetch --no-tags --quiet origin "$BASE_REF"
+        # paths in the diff relative to the project root, like the call graph's
+        if [ "$PROJECT" = "." ]; then rel=(); else rel=(--relative="${PROJECT#./}"); fi
+        git diff "${rel[@]}" "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/cw.diff"
+        args=(--repo "$PROJECT" --package "$PACKAGE" --tests "$TESTS" --depth "$DEPTH" --diff "$RUNNER_TEMP/cw.diff")
+        if [ -n "$COVERAGE_DATA" ]; then
+          "$COVERAGE_PYTHON" "$CW/codebase_intel/export_coverage.py" "$COVERAGE_DATA" "$PROJECT" "$RUNNER_TEMP/cw-coverage.json"
+          args+=(--coverage "$RUNNER_TEMP/cw-coverage.json")
+        fi
+        PYTHONPATH="$CW" python3 -m codebase_intel.pr_report "${args[@]}" > "$RUNNER_TEMP/cw-report.md"
+        risk=$(PYTHONPATH="$CW" python3 -m codebase_intel.pr_report "${args[@]}" --json | python3 -c "import json, sys; print(json.load(sys.stdin)['risk'])")
+        echo "risk=$risk" >> "$GITHUB_OUTPUT"
+    - if: inputs.comment == 'true'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        PYTHONPATH: ${{ github.action_path }}/codebase-intel
+      run: python3 -m codebase_intel.github_comment "$RUNNER_TEMP/cw-report.md"
+    - if: inputs.comment != 'true'
+      shell: bash
+      run: cat "$RUNNER_TEMP/cw-report.md" >> "$GITHUB_STEP_SUMMARY"

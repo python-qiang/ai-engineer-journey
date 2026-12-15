@@ -1,0 +1,43 @@
+# Dogfooding: ChangeWitness reports on its own pull requests.
+# The backend's tests run under coverage with one context per test, so the report lists the tests that really
+# executed the changed code (and says which changes no test runs). A failing test does not stop the report.
+#
+# Not pull_request_target: that would run with a write token on code from a fork. With pull_request a fork's
+# job gets a read-only token, so the report goes to the job summary instead of a comment.
+name: ChangeWitness
+
+on:
+  pull_request:
+    paths: ["codebase-intel/**", "action.yml"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: codebase-intel/deploy/requirements*.txt
+      - name: Install the backend and its test tools
+        run: pip install -r codebase-intel/deploy/requirements.txt -r codebase-intel/deploy/requirements-dev.txt
+      - name: Run the tests under coverage, one context per test
+        working-directory: codebase-intel
+        continue-on-error: true
+        run: |
+          printf '[run]\nsource = codebase_intel\ndynamic_context = test_function\n' > .coveragerc-cw
+          python -m coverage run --rcfile=.coveragerc-cw -m pytest -q tests
+      - uses: ./
+        with:
+          path: codebase-intel
+          package: codebase_intel
+          coverage-data: codebase-intel/.coverage
+          python: python

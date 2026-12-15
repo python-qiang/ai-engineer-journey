@@ -1,0 +1,21 @@
+# secrets: model keys for docker compose
+.env
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+.coveragerc-cw
+# service state and caches (defaults under codebase-intel/)
+.data*/
+.cache/
+.repos/
+# web
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+playwright-report/
+.e2e-data/
+.env.local
