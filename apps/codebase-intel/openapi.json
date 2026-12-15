@@ -355,6 +355,51 @@
     "title": "LocalSource",
     "type": "object"
    },
+   "LoginIn": {
+    "additionalProperties": false,
+    "properties": {
+     "password": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Password",
+      "type": "string"
+     },
+     "username": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username",
+     "password"
+    ],
+    "title": "LoginIn",
+    "type": "object"
+   },
+   "Me": {
+    "properties": {
+     "role": {
+      "enum": [
+       "user",
+       "admin"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username",
+     "role"
+    ],
+    "title": "Me",
+    "type": "object"
+   },
    "Problem": {
     "properties": {
      "detail": {
@@ -505,6 +550,29 @@
      "package"
     ],
     "title": "RepoSpec",
+    "type": "object"
+   },
+   "SessionOut": {
+    "properties": {
+     "expires_at": {
+      "title": "Expires At",
+      "type": "number"
+     },
+     "token": {
+      "description": "会话 token(cis_...): 放进 Authorization: Bearer; BFF 把它存进 httpOnly cookie",
+      "title": "Token",
+      "type": "string"
+     },
+     "user": {
+      "$ref": "#/components/schemas/Me"
+     }
+    },
+    "required": [
+     "token",
+     "expires_at",
+     "user"
+    ],
+    "title": "SessionOut",
     "type": "object"
    },
    "SourceSnippet": {
@@ -803,6 +871,95 @@
      }
     },
     "summary": "Ask"
+   }
+  },
+  "/v1/auth/login": {
+   "post": {
+    "description": "19a: 用户名密码换一个会话 token(8 小时)。用户不存在和密码错误返回同一句话。",
+    "operationId": "login_v1_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Login"
+   }
+  },
+  "/v1/auth/logout": {
+   "post": {
+    "description": "结束当前会话(之后同一个 token 一律 401)。用 API Key 调用时什么也不做。",
+    "operationId": "logout_v1_auth_logout_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Logout"
+   }
+  },
+  "/v1/auth/me": {
+   "get": {
+    "operationId": "me_v1_auth_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Me"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Me"
    }
   },
   "/v1/feedback/export": {

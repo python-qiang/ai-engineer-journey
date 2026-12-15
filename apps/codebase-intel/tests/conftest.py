@@ -18,6 +18,7 @@ import httpx
 import pytest
 from codebase_intel.api.http import create_app
 from codebase_intel.api.security import (
+    Accounts,
     KeyStore,
     RateLimiter,
     Security,
@@ -53,6 +54,8 @@ class Env:
         cors=("http://localhost:3000",),
         workers=8,
         max_queue=64,
+        session_ttl=3600,
+        login_burst=5,
     ):
         self.dir = data
         self.comments = CommentStore(data / "comments.sqlite")
@@ -65,6 +68,8 @@ class Env:
                 streams=StreamTokens(secrets.token_bytes(32), ttl=ttl),
                 daily_tokens=daily_tokens,
                 max_running=max_running,
+                accounts=Accounts(data / "accounts.sqlite", session_ttl=session_ttl),
+                login_limiter=RateLimiter(per_minute=10, burst=login_burst),
             )
             if auth
             else None

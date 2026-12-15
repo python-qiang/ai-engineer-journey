@@ -29,7 +29,12 @@ export default function TaskControls({
     setBusy("stop");
     setError(null);
     const r = await fetch(`/api/v1/tasks/${task.id}/cancel`, { method: "POST" });
-    if (!r.ok) setError(`停止失败: HTTP ${r.status}`);
+    if (!r.ok) {
+      // 19a: a refused cancel (429, a restart) left the button stuck on "正在停止..." with no way to try again
+      setError(`停止失败: HTTP ${r.status}, 可以再试一次`);
+      inFlight.current = false;
+      setBusy(null);
+    }
     // the button stays busy until the event stream reports cancelled (the step in flight finishes first)
   }
 

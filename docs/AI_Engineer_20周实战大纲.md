@@ -3324,6 +3324,7 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 
 **额度：** SCNet-Max 约 6238 万（主力）。方舟强模型只剩 glm-5.4 约 9.6 万、deepseek-v4-pro GA 约 10.6 万、kimi 约 5.2 万，
 够 v2 在 test 上做一次小规模交叉验证，不够全量。`doubao-seed-2-0-code`、`doubao-seed-2-0-pro`、`deepseek-v4-pro`（预览版）的 50 万额度对应的模型都已下线（Shutdown）。
+2026-12-15 新增百炼 `deepseek-v4.1-flash-1214` 100 万（探测各项正常），交叉验证的主力改用它（中档、和 SCNet 不同系列），方舟强模型留给关键结论。
 
 **任务拆分：**
 
@@ -3336,6 +3337,11 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 | 19e | 产品验收：v2 在 test 上的分数 + 交叉验证；OTel 接进产品，故障注入证明能定位到步骤；核心必做验收逐条给证据 |
 | 19f | CI：GitHub Actions 跑全部不花钱的检查 |
 | 19g | 作品集：产品 README + 截图、架构文档（ADR）、Demo 视频、独立仓库；周总结 |
+
+**进展（随任务更新）：**
+- 19a（2026-12-15）：后端 `Accounts`（scrypt 密码、每个用户自己的会话 token）+ `/v1/auth/*`；BFF 只把 token 放进 httpOnly cookie、不再持有 key；
+  `proxy.ts` 查 Origin 和登录状态。发现 `request.nextUrl.origin` 报的是 localhost（同站 POST 全被拒）、一次页面浏览约 5 次后端调用（API 客户端的桶只够 4 次快速浏览，会话另设桶）、
+  停止被 429 拒后按钮卡死。pytest 86、Playwright 12。见 week19 notes §1
 
 #### 本周验收标准
 

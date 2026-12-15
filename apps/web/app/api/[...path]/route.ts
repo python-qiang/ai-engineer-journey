@@ -1,7 +1,11 @@
-import { backendFetch } from "@/lib/backend";
+import { cookies } from "next/headers";
 
-// BFF proxy: the browser calls /api/v1/..., this handler adds the API key and forwards to the backend.
-// Only the routes the UI needs are forwarded (an open proxy would hand the key to any path, /mcp included).
+import { backendFetch } from "@/lib/backend";
+import { SESSION_COOKIE } from "@/lib/session";
+
+// BFF proxy: the browser calls /api/v1/..., this handler adds the user's session token (from the httpOnly cookie)
+// and forwards to the backend. Only the routes the UI needs are forwarded: an open proxy would let a page script
+// reach any backend path with the user's credentials (/mcp, admin exports).
 const ID = "[A-Za-z0-9_-]{1,64}";
 const ROUTES: [string, RegExp][] = [
   ["GET", new RegExp(`^v1/repos$`)],
@@ -61,6 +65,10 @@ async function proxy(request: Request, { params }: Context): Promise<Response> {
     });
   } catch {
     return problem(502, "Backend unreachable");
+  }
+  if (upstream.status === 401) {
+    // the session expired or was ended elsewhere: drop the cookie, so the next page load goes to the login page
+    (await cookies()).delete(SESSION_COOKIE);
   }
   const out = new Headers();
   for (const name of FORWARD_RESPONSE) {

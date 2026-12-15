@@ -217,6 +217,25 @@ class WsCommand(BaseModel):
     decisions: list[Decision] | None = None
 
 
+class LoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class Me(BaseModel):
+    username: str
+    role: Literal["user", "admin"]
+
+
+class SessionOut(BaseModel):
+    token: str = Field(
+        description="会话 token(cis_...): 放进 Authorization: Bearer; BFF 把它存进 httpOnly cookie"
+    )
+    expires_at: float
+    user: Me
+
+
 def get_service(request: Request) -> ProductService:
     return request.app.state.service
 
@@ -250,9 +269,9 @@ def current_user(request: Request) -> Principal:
     token = bearer(request.headers)
     if not token:
         raise AuthError("missing API key: send Authorization: Bearer <key>")
-    user = security.keys.verify(token)
+    user, limiter, bucket = security.authenticate(token)
     request.state.key_id = user.key_id
-    security.limiter.check(user.key_id)
+    limiter.check(bucket)
     return user
 
 
@@ -408,6 +427,7 @@ def create_app(
             access_log.info(
                 json.dumps(
                     {
+                        "ts": round(time.time(), 3),
                         "request_id": request.state.request_id,
                         "method": request.method,
                         # the route template (/v1/tasks/{task_id}), not the raw path: ids and query strings stay out
@@ -562,6 +582,43 @@ def create_app(
     ) -> Answer:
         """同步问答: 一次请求跑完整个 Agent(十几秒到一两分钟)。长任务用 17c 的任务接口。"""
         return charge(request, user, service.ask(body.question))
+
+    @app.post(
+        "/v1/auth/login",
+        responses={401: {"model": Problem}, 404: {"model": Problem}},
+    )
+    def login(body: LoginIn, request: Request) -> SessionOut:
+        """19a: 用户名密码换一个会话 token(8 小时)。用户不存在和密码错误返回同一句话。"""
+        security: Security | None = request.app.state.security
+        if security is None or security.accounts is None:
+            return problem(
+                request, 404, "not-found", "Not Found", "password login is not enabled"
+            )
+        if security.login_limiter is not None:
+            security.login_limiter.check(f"login:{body.username}")
+        token, expires, user = security.accounts.login(body.username, body.password)
+        request.state.key_id = user.key_id
+        return SessionOut(
+            token=token,
+            expires_at=expires,
+            user=Me(username=user.owner, role=user.role),
+        )
+
+    @app.post("/v1/auth/logout", status_code=204)
+    def logout(request: Request, user: UserDep) -> Response:
+        """结束当前会话(之后同一个 token 一律 401)。用 API Key 调用时什么也不做。"""
+        security: Security | None = request.app.state.security
+        if (
+            security is not None
+            and security.accounts is not None
+            and user.key_id.startswith("s-")
+        ):
+            security.accounts.logout(user.key_id)
+        return Response(status_code=204)
+
+    @app.get("/v1/auth/me")
+    def me(user: UserDep) -> Me:
+        return Me(username=user.owner, role=user.role)
 
     if repos is None:
         return app

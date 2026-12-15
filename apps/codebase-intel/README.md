@@ -28,7 +28,8 @@ Python 3.13; dependencies from `deploy/requirements.txt`. From this directory:
 
 ```bash
 # real model (PRODUCT_MODEL, default scnet/SCNet-Max; needs that platform's API key and BEIJING_API_KEY for embeddings)
-python -m codebase_intel.main issue-key alice          # prints the key once
+python -m codebase_intel.main issue-key alice          # an API key for scripts / MCP clients, printed once
+python -m codebase_intel.main add-user alice           # a web login (password read without echo)
 uvicorn codebase_intel.main:app --host 127.0.0.1 --port 8017
 
 # scripted model, no keys needed

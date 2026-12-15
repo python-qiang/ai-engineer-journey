@@ -3,10 +3,12 @@ main.py - 组装根(composition root): 唯一知道"用哪个模型、哪个产�
 
 启动(在 apps/codebase-intel 目录): uvicorn codebase_intel.main:app --host 127.0.0.1 --port 8017
 签发 API Key: python -m codebase_intel.main issue-key <用户名> [admin], 明文只打印这一次。
+添加网页登录用户(19a): python -m codebase_intel.main add-user <用户名> [admin], 密码从终端输入(不回显)或从 stdin 读一行。
 默认要求 API Key; SERVICE_AUTH=off 只给本机实验用。仍然只监听 127.0.0.1: 没有 HTTPS, key 在网络上是明文。
 换模型 / 换产品版本: 环境变量 PRODUCT_MODEL / PRODUCT_VERSION, 不用改其他文件。
 """
 
+import getpass
 import logging
 import os
 import secrets
@@ -18,7 +20,14 @@ from .agent.models import chat_model
 from .agent.product import MAX_MODEL_CALLS, build_product
 from .api.http import create_app
 from .api.mcp import build_mcp
-from .api.security import KeyStore, RateLimiter, Security, StreamTokens, UsageStore
+from .api.security import (
+    Accounts,
+    KeyStore,
+    RateLimiter,
+    Security,
+    StreamTokens,
+    UsageStore,
+)
 from .config import DATA_DIR
 from .runtime.actions import APPROVE_TOOLS, CommentStore, comment_tool
 from .runtime.harness import TaskStore
@@ -36,7 +45,8 @@ CORS_ORIGINS = tuple(
     if o
 )
 MAX_BODY_BYTES = 64 * 1024
-RATE_PER_MINUTE, RATE_BURST = 60, 20
+RATE_PER_MINUTE = int(os.environ.get("SERVICE_RATE_PER_MINUTE", "60"))
+RATE_BURST = int(os.environ.get("SERVICE_RATE_BURST", "20"))
 MCP_RATE_PER_MINUTE, MCP_RATE_BURST = (
     600,
     100,
@@ -84,6 +94,14 @@ def task_agent(comments: CommentStore, model: str = MODEL, version: str = VERSIO
     return build
 
 
+SESSION_HOURS = float(os.environ.get("SERVICE_SESSION_HOURS", "8"))
+LOGIN_PER_MINUTE, LOGIN_BURST = 10, 5
+# signed-in browser users: a page view is about 5 backend calls (19a), so the API-key bucket (20 at once) ran out
+# after 4 quick page views
+SESSION_RATE_PER_MINUTE = int(os.environ.get("SERVICE_SESSION_RATE_PER_MINUTE", "300"))
+SESSION_RATE_BURST = int(os.environ.get("SERVICE_SESSION_RATE_BURST", "60"))
+
+
 def build_security(data_dir: Path) -> Security:
     secret = os.environ.get("SERVICE_STREAM_SECRET")
     return Security(
@@ -95,6 +113,13 @@ def build_security(data_dir: Path) -> Security:
         daily_tokens=DAILY_TOKENS,
         max_running=MAX_RUNNING,
         mcp_limiter=RateLimiter(per_minute=MCP_RATE_PER_MINUTE, burst=MCP_RATE_BURST),
+        accounts=Accounts(
+            data_dir / "accounts.sqlite", session_ttl=int(SESSION_HOURS * 3600)
+        ),
+        login_limiter=RateLimiter(per_minute=LOGIN_PER_MINUTE, burst=LOGIN_BURST),
+        session_limiter=RateLimiter(
+            per_minute=SESSION_RATE_PER_MINUTE, burst=SESSION_RATE_BURST
+        ),
     )
 
 
@@ -165,3 +190,14 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["issue-key"]:
         role = "admin" if sys.argv[3:4] == ["admin"] else "user"
         print(KeyStore(DATA_DIR / "keys.sqlite").issue(sys.argv[2], role))
+    # python -m codebase_intel.main add-user <username> [admin]: the password is read from the terminal without echo,
+    # or as one line from stdin when piped (scripts, e2e); never from argv, which other users can see in `ps`
+    elif sys.argv[1:2] == ["add-user"]:
+        role = "admin" if sys.argv[3:4] == ["admin"] else "user"
+        password = (
+            getpass.getpass("password: ")
+            if sys.stdin.isatty()
+            else sys.stdin.readline().rstrip("\n")
+        )
+        Accounts(DATA_DIR / "accounts.sqlite").add_user(sys.argv[2], password, role)
+        print(f"added {role} {sys.argv[2]}")

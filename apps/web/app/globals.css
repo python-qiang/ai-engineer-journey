@@ -374,3 +374,20 @@ tr.overclaimed {
   padding: 4px 6px;
   min-width: 260px;
 }
+
+/* 19a: login form and the signed-in user bar */
+.userbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0.5rem 1rem 0;
+}
+
+.login {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 22rem;
+}

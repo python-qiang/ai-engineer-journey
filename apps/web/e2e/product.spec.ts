@@ -45,6 +45,20 @@ test("stop ends the task as cancelled", async ({ page }) => {
   await expect(page.locator(".task")).toHaveAttribute("data-status", "cancelled");
 });
 
+test("a refused stop can be tried again", async ({ page }) => {
+  // 19a: the first cancel answered 429 and the button stayed disabled for good
+  await page.route("**/api/v1/tasks/*/cancel", (route) =>
+    route.fulfill({ status: 429, json: { title: "Too many requests" }, headers: { "retry-after": "1" } }),
+  );
+  await ask(page, "分析 Client.send 的影响, 然后发一条评论");
+  await page.getByRole("button", { name: "停止" }).click();
+  await expect(page.locator(".controls [role=alert]")).toContainText("429");
+  await page.unroute("**/api/v1/tasks/*/cancel");
+  await page.getByRole("button", { name: "停止" }).click();
+  await ended(page);
+  await expect(page.locator(".task")).toHaveAttribute("data-status", "cancelled");
+});
+
 test("regenerate links the two versions", async ({ page }) => {
   await ask(page, "改了 Client.send 会影响什么?");
   await ended(page);
