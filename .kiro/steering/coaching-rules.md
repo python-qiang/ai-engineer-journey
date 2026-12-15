@@ -143,6 +143,12 @@
 - 服务 / Harness 代码要在真实部署形态里至少测一次: 起真的 uvicorn 子进程(不只用 TestClient)、发并发请求、
   在容器里重启; 单进程脚本测不出事件循环阻塞、SQLite 每次提交的开销、流式输出下的状态判断、关闭顺序、
   进程号重复这类问题(2026-12-15 第 17 周: 本周修的 bug 大多是第 15 周在脚本里测不出来的)
+- 前端同样要在真实形态里测: 真浏览器(Playwright)+ 生产构建(next build / next start)+ 真后端进程(包括 kill -9 重启);
+  第 18 周前端相关的 6 个 bug(停止无效、EventSource 永久断开、同一帧双击发两次、共用 key 被限流整页报错等)
+  全是这样发现的, 单元测试一个也没抓到
+- 实验脚本发现的 bug 修好后, 把对应的用户流程写进回归测试(pytest / Playwright spec), 不能只留在一次性实验里
+- 假模型 / 假数据要和真实的粒度、格式一致, 否则测不出问题: 18d 的假模型按空白切 token, `**粗体**` 和 `|---|`
+  总是整块到达, 两个渲染引擎都显示 0 次露出原始符号; 改成按 3 个字符切才看到差别
 
 ## 每周收尾(2026-12-11 用户确认: 每周都要做, 不等提醒)
 
@@ -156,7 +162,9 @@
 - 公司网络(Ericsson 安全策略)屏蔽了百炼存放结果文件的 OSS 域名(dashscope-result-*.oss-*.aliyuncs.com):
   需要下载结果 URL 或上传 oss:// 临时文件的接口(录音文件识别 filetrans、TTS 结果 URL 等)都用不了。
   改用流式接口(SSE / WebSocket)或 chat 接口; 不要尝试绕过屏蔽
-- 公司 npm 源(Artifactory)里没有官方 MCP server 的 npm 包; 不去公网 npm 下载, 优先用 PyPI 上的 Python 实现(pipenv 固定版本)
+- 默认 npm 源(proj-eds-npm-local)缺大部分公共包(react、next、官方 MCP server 都是 E404);
+  公司的 npm-remote 是 npmjs 的代理, 能装到(2026-12-15 查过: next 16.5.1、@modelcontextprotocol/server-filesystem 2.4.3),
+  地址在 .env.dev 的 npm_config_registry。前端和 npm 包从它装, 固定版本、ignore-scripts
 - 本机 Kiro CLI 的 `mcp add` 要先拉公司 MCP registry, 目前解析失败; 不手改 .kiro/settings/mcp.json 绕过, 需要时由用户找管理员
 
 ## Git Push 前检查
@@ -166,6 +174,10 @@
   `ruff check` 报出的问题不管是不是本次引入的, 看见就修(配置在仓库根目录的 ruff.toml, 和 VS Code 保存时格式化一致)
 - README.md 的"当前进度"是否需要更新
 - README.md 的"项目结构"是否有新增目录/文件需要体现
+- 公开仓库不放公司内网地址: 经过公司 npm 代理装包后, package-lock.json 的 resolved 会写成代理地址;
+  每次 npm install 之后跑 `npm run lock:fix`, `npm test` 会检查(2026-12-15 有一次已推送, 用户决定不清历史)
+- 检查失败就不提交: ruff / 测试和 git add / commit 用 && 串起来, 不用 ; (第 18 周有两次 lint 没过就提交了, 只能补一个 commit)
+- 改了 apps/web: `npm run typecheck` 和 `npm test`; 改了后端接口: `python -m codebase_intel.openapi` 再 `npm run gen:api`
 
 ## 知识复用原则
 

@@ -216,7 +216,7 @@ sequenceDiagram
 
 ## 4. 12d：Agent 通过 MCP 用两个 Server
 
-第二个 server 用官方的 `mcp-server-git`（Python 参考实现）。原计划用 filesystem server，但它是 npm 包，公司 npm 源（Artifactory）里没有，就没去公网 npm 下载。mcp-server-git 最新版要求 `mcp>=2.3`，和本项目的 1.30 冲突，所以固定在 2026.8.18（pipenv dev 依赖）。它报的协议版本是 2025-11-25，和我们的 server 一样。
+第二个 server 用官方的 `mcp-server-git`（Python 参考实现）。原计划用 filesystem server，但它是 npm 包，公司 npm 源（Artifactory）里没有，就没去公网 npm 下载（2026-12-15 更正: 当时只查了默认源 proj-eds-npm-local; 公司的 npm-remote 代理里有 server-filesystem 2.4.3。改用 mcp-server-git 的结论不受影响, 只是理由不成立）。mcp-server-git 最新版要求 `mcp>=2.3`，和本项目的 1.30 冲突，所以固定在 2026.8.18（pipenv dev 依赖）。它报的协议版本是 2025-11-25，和我们的 server 一样。
 
 ### 4.1 会话开销
 
