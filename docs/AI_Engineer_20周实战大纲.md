@@ -3141,6 +3141,11 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 | 18f | diff 上传做影响分析 + 👍👎 反馈接回回归用例 |
 | 18g | 端到端：Playwright 连真实服务、axe 无障碍检查、生产构建、SCNet-Max 真实任务验收；周总结 |
 
+**进展（随任务更新）：**
+- 18-0（2026-12-15）：`apps/codebase-intel/`（domain / agent / runtime / api + evals + tests + deploy）。和学习仓库逐字对比：prompt 与工具 schema 9/9、
+  工具返回 46/46、评分器 1828/1828、门槛数字 6/6；第 17 周的检查改成 45 个 pytest（不调用模型）；`testing.py` 是假模型版的整个服务，前端开发用它。
+  发现第 17 周的依赖清单漏了 `mcp`。镜像 465 MB。见 week18 notes §1
+
 #### 本周验收标准
 
 - [ ]  完整的聊天 UI，支持流式渲染

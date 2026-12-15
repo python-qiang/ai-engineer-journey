@@ -1,0 +1,6 @@
+# allowlist: the image gets the pinned requirements and the package, nothing else
+*
+!deploy/requirements.txt
+!codebase_intel/
+**/__pycache__
+**/*.pyc
