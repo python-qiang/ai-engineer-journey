@@ -7,6 +7,10 @@
 
 **Week 17（FastAPI 后端）全部完成（2026-12-15）：17a-17g；下一个是 Week 18 前端 UX（开课前先复审大纲第 18 周）**
 
+- **产品代码整理（2026-12-15 用户确认）**：第 18 周开工前先做 18-0，把北极星产品从各周目录**复制**（不是移动）到 `apps/codebase-intel/`（独立的包 `codebase_intel`：domain / agent / runtime / api、tests、deploy），第 18 周的前端放 `apps/web/`。
+  周目录保持原样（学习记录、旧实验要能复现）；依赖单向：产品不 import 周目录。抽出后用第 17 周的检查（改成 pytest）和第 16 周的评估门槛确认行为不变。
+  第 19 周（产品集成与作品集打磨）再用 `git subtree split` 拆到独立仓库，保留这个目录的历史
+
 - 17g（2026-12-15）：`service/mcp_surface.py`，/mcp/ 无状态 Streamable HTTP，同一批工具 + repo_id，API Key 鉴权，MCP 单独的令牌桶（一次工具调用约 4 个 HTTP 请求）。与产品工具结果 5/5 一致；通用 prompt 的外部 Agent（SCNet）starlette 8/8，token 是产品的 2 倍。周总结 week17 notes §8；语雀已发布周笔记和理论文档《问: 把 Agent 做成服务, 和普通 Web 后端有什么不一样?》
 - **第 18 周要用到的**：前端调 `/v1/repos`、`/v1/repos/{id}/tasks`、`/v1/tasks/{id}/events`（SSE，浏览器用 `/stream-token` 换 token）、`/decision`、`/cancel`；CORS 白名单默认 http://localhost:3000；本地起服务：`SERVICE_AUTH=on`，`python -m week17_backend.service.main issue-key <用户>` 签发 key
 
