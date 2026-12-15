@@ -214,7 +214,9 @@
   不提供 LLM 服务：部署的人在服务端环境变量里配模型和自己的 API key，网页用户不选模型、不填 key。
   19c 把模型和 embedding 的接入改成通用的 OpenAI 兼容配置（base_url + key + 模型名），保留百炼 / 方舟 / SCNet / Ollama 的预设
 - **19c**：同意从 Docker Hub 拉 `node:22-slim`
-- **19g**：独立的新仓库，开源；从一次全新的提交开始；名字待用户从候选里选，LICENSE 建议 MIT
+- **19g**：独立的新仓库 **changewitness**（https://github.com/python-qiang/changewitness ，用户已建好空仓库，2026-12-15），开源，MIT，从一次全新的提交开始。
+  GitHub 上 `impactscope` 有 12 个同名仓库（其中 2 个做变更影响分析），`changewitness` 0 个（只查了 GitHub 仓库名）。
+  19b-19f 仍在本仓库 `apps/` 里做，19g 再推首次提交
 - **commit message 不再带 `GEN: HIGH`（2026-12-15 用户要求）**：学习仓库和新仓库都适用，覆盖 ai-coach.json 核心规则第 10 条
 
 - **kimi-k3.1-pro 的思考开关（2026-12-09 用户同意；2026-12-10 按"质量第一"收紧）**：做"强模型对照"时开思考，`reasoning_effort` 设 low/high 控成本
