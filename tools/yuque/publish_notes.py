@@ -148,6 +148,15 @@ def week_notes() -> list[tuple[str, str]]:
                 ),
             ),
         ),
+        (
+            "第 17 周 FastAPI 产品后端(分层 / 仓库索引 / 长任务与 SSE / WebSocket 与审批 / 鉴权限流 / 恢复与 Docker / MCP 接口)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week17_backend/docs/notes.md").read_text(encoding="utf-8"),
+            ),
+        ),
     ]
 
 
@@ -361,6 +370,11 @@ THEORY_DOCS = [
         "问: 怎么评估一个 AI 应用 / Agent? 尺子要先校准吗?",
         "theory_evaluation.md",
         "09 可观测性、评估与 Harness(待补充)",
+    ),
+    (
+        "问: 把 Agent 做成服务, 和普通 Web 后端有什么不一样?",
+        "theory_agent_service.md",
+        "10 全栈交付与部署(待补充)",
     ),
 ]
 

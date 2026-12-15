@@ -38,6 +38,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .core import Answer, ModelUnavailable, ProductService
+from .mcp_surface import McpAuth
 from .repos import (
     LocalSource,
     RepoNotFound,
@@ -270,7 +271,11 @@ def create_app(
     max_body_size: int | None = None,
     telemetry: dict | None = None,
     shutdown_grace: float = 20,
+    mcp=None,
 ) -> FastAPI:
+    """mcp (17g): a FastMCP server mounted at /mcp/ behind the same API keys."""
+    mcp_app = mcp.streamable_http_app() if mcp is not None else None
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         """17f: resume what a previous process left unfinished; on shutdown let running tasks stop between steps."""
@@ -278,7 +283,11 @@ def create_app(
             resumed = await run_in_threadpool(tasks.recover)
             log.info("startup: resumed %d task(s)", len(resumed))
             watch_shutdown_signals(tasks)
-        yield
+        if mcp is not None:
+            async with mcp.session_manager.run():
+                yield
+        else:
+            yield
         if tasks is not None:
             left = await run_in_threadpool(tasks.shutdown, shutdown_grace)
             log.info("shutdown: %s", left)
@@ -297,6 +306,8 @@ def create_app(
     app.state.repos = repos
     app.state.tasks = tasks
     app.state.security = security
+    if mcp_app is not None:
+        app.mount("/mcp", McpAuth(mcp_app, security))
     if cors_origins:
         app.add_middleware(
             CORSMiddleware,

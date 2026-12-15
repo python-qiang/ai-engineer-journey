@@ -2896,8 +2896,8 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 **追加验收：**
 
-- [ ]  能通过 API 提交一个仓库并完成索引
-- [ ]  影响分析请求能以 SSE 流式返回执行过程和最终报告
+- [x]  能通过 API 提交一个仓库并完成索引（17b：本机 src/framework、GitHub starlette 1.10.0）
+- [x]  影响分析请求能以 SSE 流式返回执行过程和最终报告（17c）
 
 #### 开课复审（2026-12-14）
 
@@ -2945,11 +2945,16 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 
 #### 本周验收标准
 
-- [ ]  FastAPI 服务运行正常，支持 REST + SSE + WebSocket
-- [ ]  LangGraph Agent 完整封装为 API
-- [ ]  实现了认证、限流、CORS、日志
-- [ ]  服务可以用 Docker 打包部署
-- [ ]  API 文档（Swagger）完整可用
+- [x]  FastAPI 服务运行正常，支持 REST + SSE + WebSocket
+- [x]  LangGraph Agent 完整封装为 API
+- [x]  实现了认证、限流、CORS、日志
+- [x]  服务可以用 Docker 打包部署
+- [x]  API 文档（Swagger）完整可用
+
+**实际完成情况（2026-12-15）：** 7 个任务文件 17a-17g，结果见 `src/week17_backend/docs/notes.md`（§8 是周总结）。服务代码在 `src/week17_backend/service/`（core / api / main / repos / tasks / actions / security / mcp_surface），部署文件在 `deploy/`。
+- 产品默认版本从 v2_prompt 改成 v2（17b：换仓库后 prompt 规则失效、工具修复有效）；产品通信用 SSE + REST 命令（17d）
+- 第 15 周 `framework/harness.py` 新增：事件 id 读取、token 事件、WAL、awaiting_input 与 resume、should_stop；修了三个只在服务形态下出现的问题（token 流式下取消被判成 succeeded、interrupt 更新的格式、容器里进程号重复导致不恢复）
+- MCP 接口（17g）：同一批工具给外部 Agent，通用 prompt 下 starlette 影响分析 8/8
 
 ---
 

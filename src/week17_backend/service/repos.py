@@ -434,7 +434,9 @@ class RepoService:
     def get(self, repo_id: str) -> dict:
         repo = self.store.get(repo_id)
         if repo is None:
-            raise RepoNotFound(repo_id)
+            raise RepoNotFound(
+                f"unknown repo id {repo_id!r}; list the repos to see the ids"
+            )
         return repo
 
     def list(self) -> list[dict]:

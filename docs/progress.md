@@ -5,7 +5,10 @@
 
 ## 当前位置
 
-**Week 17（FastAPI 后端）进行中：17a-17f 完成（2026-12-15），下一个是 17g 同一后端暴露 MCP 接口**
+**Week 17（FastAPI 后端）全部完成（2026-12-15）：17a-17g；下一个是 Week 18 前端 UX（开课前先复审大纲第 18 周）**
+
+- 17g（2026-12-15）：`service/mcp_surface.py`，/mcp/ 无状态 Streamable HTTP，同一批工具 + repo_id，API Key 鉴权，MCP 单独的令牌桶（一次工具调用约 4 个 HTTP 请求）。与产品工具结果 5/5 一致；通用 prompt 的外部 Agent（SCNet）starlette 8/8，token 是产品的 2 倍。周总结 week17 notes §8；语雀已发布周笔记和理论文档《问: 把 Agent 做成服务, 和普通 Web 后端有什么不一样?》
+- **第 18 周要用到的**：前端调 `/v1/repos`、`/v1/repos/{id}/tasks`、`/v1/tasks/{id}/events`（SSE，浏览器用 `/stream-token` 换 token）、`/decision`、`/cancel`；CORS 白名单默认 http://localhost:3000；本地起服务：`SERVICE_AUTH=on`，`python -m week17_backend.service.main issue-key <用户>` 签发 key
 
 - 17f（2026-12-15）：TaskService 的 recover / shutdown / 排队上限 / readiness；lifespan、/ready、SIGTERM 时立即设停止标志；`deploy/Dockerfile`、`.dockerignore`（白名单）、`deploy/requirements.txt`（按实际 import 生成，100 个包）。kill -9 恢复 5/5；SSE 拖慢关闭 8.1 秒 → 2.1 秒；单进程每分钟约 160 个任务饱和（假模型）；容器里发现进程号重复导致不恢复的 bug（已修）。镜像 755 MB。见 week17 notes §6
 

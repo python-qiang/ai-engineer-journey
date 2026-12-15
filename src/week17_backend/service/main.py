@@ -21,6 +21,7 @@ from week16_evaluation.product import MAX_MODEL_CALLS, build_product
 from .actions import APPROVE_TOOLS, CommentStore, comment_tool
 from .api import create_app
 from .core import ProductService
+from .mcp_surface import build_mcp
 from .repos import RepoIndex, RepoService, RepoStore, system_for, tools_for
 from .security import KeyStore, RateLimiter, Security, StreamTokens, UsageStore
 from .tasks import TaskService
@@ -36,6 +37,10 @@ CORS_ORIGINS = tuple(
 )
 MAX_BODY_BYTES = 64 * 1024
 RATE_PER_MINUTE, RATE_BURST = 60, 20
+MCP_RATE_PER_MINUTE, MCP_RATE_BURST = (
+    600,
+    100,
+)  # 17g: HTTP requests, about 3-4 per MCP tool call
 DAILY_TOKENS = int(os.environ.get("SERVICE_DAILY_TOKENS", "300000"))
 MAX_RUNNING = 2
 # 17f: worker threads (model calls are I/O-bound), queued tasks beyond them, seconds a shutdown waits for running tasks
@@ -95,6 +100,7 @@ def build_security(data_dir: Path) -> Security:
         streams=StreamTokens(secret.encode() if secret else secrets.token_bytes(32)),
         daily_tokens=DAILY_TOKENS,
         max_running=MAX_RUNNING,
+        mcp_limiter=RateLimiter(per_minute=MCP_RATE_PER_MINUTE, burst=MCP_RATE_BURST),
     )
 
 
@@ -125,6 +131,7 @@ def build_app(
         cors_origins=CORS_ORIGINS,
         max_body_size=MAX_BODY_BYTES,
         shutdown_grace=SHUTDOWN_GRACE,
+        mcp=build_mcp(repos),
     )
 
 

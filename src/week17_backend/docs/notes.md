@@ -486,3 +486,96 @@ SCNet 在调工具之前会先写一两句说明，所以第一个 token 比第�
 3. 用 /health 决定要不要重启（liveness），用 /ready 决定要不要分流量过来（readiness）。如果队列满时 /health 返回 503，编排系统会以为进程坏了而重启它，正在跑的任务被打断（虽然能恢复，但模型调用白做），而且重启后来的流量更多，很容易反复重启
 4. 无限排队时，排在后面的请求要等很久，客户端多半已经超时或放弃了，服务还在替它们排队、最后照样花模型额度。内存和数据库里的待办也会无限增长。有上限时，超出的请求立刻得到 503 + Retry-After，客户端可以稍后重试或换个实例，服务自己的延迟也有上界
 5. `.dockerignore` 是白名单，只放进 requirements 和 src，`.env.dev` 根本进不了构建上下文。密钥在 `docker run` 时用 `--env-file` 传进容器的环境变量，镜像里没有。如果用 `COPY . .` 把整个仓库拷进去：`.env.dev` 里的所有 key 会留在镜像层里（推到镜像仓库就是公开泄露，删掉后的层里仍然有）；`.git`、`devenv_temp`（运行记录、标注、克隆的仓库）、`.venv`、`.cache` 也会进去，镜像变大，还多了更多泄露内容
+
+## 7. 17g 同一个后端再暴露 MCP
+
+### 7.1 做了什么
+
+- `service/mcp_surface.py`：FastMCP 服务挂在 `/mcp/`，无状态的 Streamable HTTP，返回 JSON
+  - 工具：`list_repos`、`repo_map`，加上产品 Agent 用的那 6 个代码库工具，每个多一个 `repo_id` 参数，全部标为只读（readOnlyHint）
+  - 工具函数和产品 Agent、REST 用的是同一份 `repos.tools_for`（v2：get_impact 直接返回定义位置）
+  - 鉴权：`/mcp` 前面加了一个 ASGI 中间件，校验和 REST 相同的 API Key（Bearer）
+- `security.py` 加了 `mcp_limiter`。见 7.3：MCP 客户端的 HTTP 请求比 REST 多很多，共用 REST 的令牌桶时外部 Agent 跑到一半就被限流
+
+### 7.2 Part A / B：协议、鉴权、一致性
+
+- initialize：服务名 codebase-intel，协议版本 2025-06-18；8 个工具都带 readOnlyHint；find_symbol 的 inputSchema 里有 `repo_id`（必填）和原来的 `name`
+- 正常调用：list_repos、find_symbol、get_impact（带定义位置）、read_source 都对
+- 错误：
+  - 未知 repo_id → isError，"unknown repo id 'nope'; list the repos to see the ids"
+  - 不存在的符号 → isError，附最接近的候选（`Starlette.add_middleware`）
+  - 漏了 repo_id → 参数校验错误
+- 不带 key / key 错误 → HTTP 401 + `WWW-Authenticate: Bearer`；`/mcp`（没有结尾的斜杠）→ 307 跳到 `/mcp/`，客户端配置里要写带斜杠的地址
+- 一致性：5 个调用（find_symbol、get_impact 2 跳、get_callers、get_callees、read_source），MCP 返回的和产品 Agent 用的工具函数直接返回的**完全一样**（5/5）
+- 一个格式细节：返回列表的工具，FastMCP 把每个元素放进一个单独的 content block（find_symbol 返回 12 个 block）。因为返回类型标的是 Any，没有 structuredContent。对 LLM 没有影响，它看到的是拼起来的文本；程序要读完所有 block
+
+### 7.3 Part C：外部 Agent 通过 MCP 用这些工具
+
+用一个通用 system prompt（"先 list_repos 找仓库 id，再用工具查证"，没有产品的证据表规则）的 ReAct Agent（SCNet-Max），回答 17b 的 8 道 starlette 影响分析题，每题 1 次：
+
+| | 外部 Agent（通用 prompt + MCP 工具） | 产品 v2（17b，产品 prompt + 进程内工具） |
+|---|---|---|
+| 正确 | **8/8** | 16/16（8 题 × 2 次） |
+| 平均工具调用 | 3.9 次（每题都先调一次 list_repos，常用 find_symbol 查一遍） | 2.1 次 |
+| 平均 prompt token | 7.4K | 3.5K |
+
+- 外部 Agent 没有产品 prompt 里"每个方法写定义行号"的规则，也全对：定义位置是 get_impact 直接返回的，模型照着写就行。17b"在工具里修的不会复发"在这里又成立了一次
+- 代价是 token 多了一倍：工具描述更长（多了 repo_id 的说明）、多调一次 list_repos、list_repos 返回每个仓库的统计。外部 Agent 的 prompt 由用户的工具（Claude Code / Kiro）决定，本服务控制不了，能控制的是工具返回得精简
+- 第一次跑时被自己的限流挡住：MCP 客户端每个会话先发 initialize 和 initialized 通知，再发 tools/list 和 tools/call。实测一个会话调 1 个工具要 4 个 HTTP 请求，调 5 个要 8 个。一道题 4 次工具调用就是十几个请求，几道题就超过了 REST 的桶（最多 20 个）。改成 MCP 单独一个桶（每分钟 600、最多攒 100）。更好的做法是按 tools/call 计数而不是按 HTTP 请求计数，要在中间件里解析请求体，这次没做
+- 另一个坑：langchain-mcp-adapters 加载的工具只能异步调用，第 13 周的图在线程里同步执行工具，直接用会报错。17g 把每次工具调用包成"开一个短会话、调一次、关掉"的同步函数（服务是无状态的，代价是每次多一个往返）
+
+### 7.4 Part D：给现成 Agent 的配置
+
+Claude Code / Kiro 这类客户端的 MCP 配置大致如下（字段名以各工具文档为准；本机 Kiro CLI 的 `mcp add` 因公司 registry 解析失败没有实测，第 12 周记过这个限制）：
+
+```json
+{
+  "mcpServers": {
+    "codebase-intel": {
+      "type": "http",
+      "url": "http://127.0.0.1:8017/mcp/",
+      "headers": {"Authorization": "Bearer ${CODEBASE_INTEL_KEY}"}
+    }
+  }
+}
+```
+
+curl 发一次 initialize：返回 200、`content-type: application/json`（json_response=True，不是 SSE），响应头里也有 x-request-id（经过了同一个访问日志中间件）。
+
+### 7.5 结论
+
+- **一份业务函数、三个入口**：产品 Agent、REST、MCP 的结果逐字相同，修一个 bug 只改一处。强结论，来自机制
+- **MCP 只暴露确定性工具**：外部 Agent 用自己的模型推理，本服务除了 search_docs 的重排以外不花模型额度；质量靠工具本身（定义位置直接返回），通用 prompt 下 8/8。中等：只有 8 道题、1 个模型、各跑 1 次
+- **限流要按协议的流量形状来定**：同样一次"查一下"，MCP 比 REST 多 3 个 HTTP 请求
+- 未做：OAuth 2.1（团队内部先用 API Key）、按 tools/call 计数的限流、真的接进 Kiro / Claude Code
+
+### 7.6 检查题参考答案
+
+1. 都调 `repos.tools_for(index, version)` 返回的同一个 LangChain 工具：产品 Agent 由图的 tools 节点直接 `invoke`；REST 的 `/v1/repos/{id}/ask` 和任务接口是先进 Agent 再到这个工具；MCP 是 FastMCP 的工具函数按 repo_id 找到 index，再 `invoke` 同一个工具。业务逻辑只在 `codebase_tools` 和 `repos.py` 里，改一个 bug 改一处
+2. 暴露"让我们的 Agent 回答"，就成了 Agent 调 Agent：对方的模型和我们的模型各推理一遍，两份 token；对方只能看到最终回答，看不到中间的工具证据，没法核对，也没法换一种问法继续查；本服务还要替所有外部调用付模型费用。只给工具，推理留在对方，证据对方都看得到
+3. 省了：不需要保存会话状态，任何一个实例都能处理任何请求，负载均衡不需要粘性会话，实例重启不会丢会话。丢了：服务端不能主动推消息（通知、进度）、不能做需要多轮交互的功能（服务端反问用户的 elicitation 一类），每个请求要自带全部上下文
+4. 外部 Agent 8/8，产品 v2 在同样 8 道题上 16/16，准确率没差别，token 多一倍。说明影响分析题的质量主要在工具里（get_impact 直接返回定义位置），不在产品 prompt 里；prompt 里那条规则在 starlette 上本来也不起作用（17b 的 v2_prompt 2 跳题只对 2/8）
+5. API Key 要人工签发和分发，权限是"有 key 就全都能用"，离职或泄露要逐个吊销，也不知道是谁在用（只知道是哪个 key）。OAuth 2.1 让用户用公司账号登录（单点登录），授权服务器发短期 token，带权限范围（scope），可以集中撤销；MCP 服务器只负责验 token，不管登录。给其他团队用时应该换成 OAuth
+
+## 8. 第 17 周总结
+
+| 任务 | 一句话结论 |
+|---|---|
+| 17a FastAPI 基础 + 分层 | 同步 Agent 写在 `async def` 里会堵住整个服务（/health 8 秒）；分层后接口测试不花 token |
+| 17b 仓库导入与索引 | 来源校验要在解析符号链接之后做（攻击表 19/19）；换到 starlette 后 v2_prompt 的 2 跳题 2/8、v2 8/8，**产品默认版本改成 v2** |
+| 17c 长任务 + SSE | 执行和连接分开，事件日志是唯一的真相来源，断线重连 0 丢 0 重；每个 token 一次同步提交太贵，WAL 让 10 个并发任务从 26.5 秒降到 8.0 秒 |
+| 17d WebSocket 与审批 | 两种通道行为一致；"检查 + 认领"要在一把锁里；**产品用 SSE + REST** |
+| 17e 鉴权与限流 | 每个按 id 取对象的接口都要查归属（6 处，别人的返回 404）；只按请求数限流挡不住花钱，要加每日 token 和同时运行数 |
+| 17f 恢复、关闭、压测、Docker | kill -9 恢复 5/5；SSE 连接会拖住关闭（8.1 → 2.1 秒）；容器里进程号重复让孤儿检测失效（已修）；单进程每分钟约 160 个任务饱和 |
+| 17g MCP 接口 | 一份函数三个入口，结果逐字相同；通用 prompt 的外部 Agent 也 8/8，质量在工具里 |
+
+**贯穿本周的几条：**
+
+- **改在工具（代码）里的东西会跟着走，改在 prompt 里的不一定**：17b 换仓库后 prompt 规则失效、工具修复照样有效；17g 外部 Agent 没有产品 prompt，靠工具照样全对。和第 13 周"把难的部分做进工具和确定性检查"是一个结论
+- **只在部署形态下才暴露的问题**：同步代码堵事件循环（要起真服务器才测得到）、SQLite 每次提交的磁盘等待（要并发才明显）、加了 token 流式后运行时的状态判断出错、SSE 拖住关闭、logger 没有 handler、容器里进程号重复。这一周修的 bug 大多是第 15 周的 Harness 在单进程脚本里测不出来的
+- **事件日志贯穿始终**：SSE 推送、断线重连、WebSocket、审批、取消、用量记账、kill 后恢复，全都建立在第 15 周的事件日志和状态机上，没有为某个接口另造一套状态
+- **大部分实验用假模型**：接口、并发、恢复、安全测试都用按脚本回答的模型（不花 token、结果可复现），真实模型只用来确认端到端走得通。本周 SCNet 约 50 万 token，doubao-seed-2.0-mini 约 4.6 万
+
+**本周的局限：** 真实模型的端到端只是冒烟，每个场景 1-3 次；压测只有一种假模型节奏，没有剖析瓶颈；多实例（状态、限流、通知都要换到共享存储）、OAuth、HTTPS 都没做，留到第 19 周部署时再定。
+
+**理论文档：** 语雀「10 全栈交付与部署」下的《问: 把 Agent 做成服务, 和普通 Web 后端有什么不一样?》。

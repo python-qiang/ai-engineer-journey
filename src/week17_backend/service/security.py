@@ -194,6 +194,9 @@ class Security:
     streams: StreamTokens
     daily_tokens: int
     max_running: int
+    # 17g: an MCP client sends 3-4 HTTP requests per tool call (initialize, initialized, tools/call, ...) and an agent
+    # makes several tool calls per question, so MCP traffic gets its own, larger bucket
+    mcp_limiter: RateLimiter | None = None
 
     def check_spend(self, principal: Principal, running: int) -> None:
         """Before starting model work: today's token quota and the number of tasks already running."""
