@@ -99,6 +99,45 @@ class RepoNotFound(Exception):
     pass
 
 
+class SourceNotFound(Exception):
+    """The path is not a source or doc file of this repository (or the line is outside it)."""
+
+
+SNIPPET_RADIUS = 20
+SOURCE_SUFFIXES = (".py", ".md")
+MAX_SOURCE_BYTES = 1_000_000
+
+
+def read_snippet(index: "RepoIndex", path: str, line: int) -> dict:
+    """Lines around `line` of a file the evidence cites (httpx/_client.py:879, docs/advanced/timeouts.md).
+    Only .py / .md files inside the repository root, after resolving links; anything else looks missing."""
+    if not path or path.startswith("/") or "\\" in path or "\x00" in path:
+        raise SourceNotFound(path)
+    root = index.root.resolve()
+    target = (root / path).resolve()
+    if (
+        not target.is_relative_to(root)
+        or target.suffix not in SOURCE_SUFFIXES
+        or not target.is_file()
+        or target.stat().st_size > MAX_SOURCE_BYTES
+    ):
+        raise SourceNotFound(path)
+    lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not 1 <= line <= max(len(lines), 1):
+        raise SourceNotFound(f"{path}:{line}")
+    start = max(1, line - SNIPPET_RADIUS)
+    end = min(len(lines), line + SNIPPET_RADIUS)
+    return {
+        "path": str(target.relative_to(root)),
+        "line": line,
+        "start": start,
+        "end": end,
+        "total_lines": len(lines),
+        "language": "python" if target.suffix == ".py" else "markdown",
+        "lines": lines[start - 1 : end],
+    }
+
+
 class RepoNotReady(Exception):
     def __init__(self, repo_id: str, status: str):
         super().__init__(f"repo {repo_id} is {status}")

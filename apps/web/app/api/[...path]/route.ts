@@ -7,6 +7,7 @@ const ROUTES: [string, RegExp][] = [
   ["GET", new RegExp(`^v1/repos$`)],
   ["GET", new RegExp(`^v1/repos/${ID}$`)],
   ["GET", new RegExp(`^v1/repos/${ID}/map$`)],
+  ["GET", new RegExp(`^v1/repos/${ID}/source$`)],
   ["POST", new RegExp(`^v1/repos/${ID}/tasks$`)],
   ["GET", new RegExp(`^v1/tasks$`)],
   ["GET", new RegExp(`^v1/tasks/${ID}$`)],

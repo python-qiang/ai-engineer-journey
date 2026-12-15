@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import "highlight.js/styles/github.css";
+
 import "./globals.css";
 
 export const metadata: Metadata = {

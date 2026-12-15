@@ -5,18 +5,20 @@ import TaskView from "@/components/TaskView";
 import { backendFetch, backendJson } from "@/lib/backend";
 import type { Task } from "@/lib/types";
 import type { RenderMode, Transport } from "@/lib/useTaskStream";
+import type { MarkdownEngine } from "@/components/Markdown";
 
 export const dynamic = "force-dynamic";
 
 const TRANSPORTS: Transport[] = ["fetch", "eventsource", "direct"];
 const RENDERS: RenderMode[] = ["frame", "each"];
+const ENGINES: MarkdownEngine[] = ["react-markdown", "streamdown", "react-markdown-default", "streamdown-default"];
 
 export default async function TaskPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ transport?: string; render?: string }>;
+  searchParams: Promise<{ transport?: string; render?: string; md?: string }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
@@ -30,6 +32,7 @@ export default async function TaskPage({
   // ?transport= / ?render= switch the stream client for the 18b comparisons; the defaults are what ships
   const transport = TRANSPORTS.find((t) => t === query.transport) ?? "fetch";
   const render = RENDERS.find((m) => m === query.render) ?? "frame";
+  const engine = ENGINES.find((m) => m === query.md) ?? "react-markdown";
   return (
     <main>
       <p>
@@ -54,7 +57,7 @@ export default async function TaskPage({
           </ul>
         </nav>
       )}
-      <TaskView key={task.id} task={task} transport={transport} render={render} />
+      <TaskView key={task.id} task={task} transport={transport} render={render} engine={engine} />
     </main>
   );
 }

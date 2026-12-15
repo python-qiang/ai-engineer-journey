@@ -3152,6 +3152,8 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
   修了后端 `tool_start.args` 是 Python repr 的问题。见 week18 notes §3
 - 18c（2026-12-15）：后端 `GET /v1/tasks` + `parent_id`；停止 / 重新生成 / 编辑 / 版本链接 / 服务端历史。关页面后任务照样跑完；**最后一次模型调用流式作答时按停止原来没用**
   （运行时只在两步之间看标记，break 出 stream 循环 LangGraph 仍把节点做完），改成在 token 回调里抛异常，停止后 0.2-1.4 秒结束。见 week18 notes §4
+- 18d（2026-12-15）：react-markdown + 自己的安全配置 + 证据链接到源码页（后端 `/source`，9 种路径攻击 404）。12 种渲染攻击：两个库的**默认配置都会加载图片**，
+  把数据发给攻击者（2 / 3 次），本项目配置 0 次；streamdown 流式观感只好一点（露出原始符号 0 vs 2/438 次采样），长任务时长约 1.7 倍。见 week18 notes §5
 
 #### 本周验收标准
 

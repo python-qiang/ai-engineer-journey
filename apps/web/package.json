@@ -13,13 +13,20 @@
     "lock:fix": "node scripts/lockfile.mjs fix"
   },
   "dependencies": {
+    "highlight.js": "11.11.2",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "0.0.1"
+    "react-markdown": "10.1.0",
+    "rehype-highlight": "7.0.2",
+    "remark-gfm": "4.0.1",
+    "server-only": "0.0.1",
+    "streamdown": "2.8.3",
+    "unist-util-visit": "5.2.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
+    "@types/hast": "3.0.5",
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

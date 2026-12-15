@@ -141,6 +141,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/repos/{repo_id}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Source
+         * @description 证据里引用的 文件:行号 附近的源码(前后各 20 行), 前端点证据时打开; 只读仓库里的 .py / .md 文件。
+         */
+        get: operations["source_v1_repos__repo_id__source_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/repos/{repo_id}/tasks": {
         parameters: {
             query?: never;
@@ -459,6 +479,29 @@ export interface components {
             package: string;
             /** Source */
             source: components["schemas"]["LocalSource"] | components["schemas"]["GitSource"];
+        };
+        /** SourceSnippet */
+        SourceSnippet: {
+            /** End */
+            end: number;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "python" | "markdown";
+            /** Line */
+            line: number;
+            /**
+             * Lines
+             * @description 第 start 到 end 行
+             */
+            lines: string[];
+            /** Path */
+            path: string;
+            /** Start */
+            start: number;
+            /** Total Lines */
+            total_lines: number;
         };
         /** TaskOut */
         TaskOut: {
@@ -790,6 +833,58 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    source_v1_repos__repo_id__source_get: {
+        parameters: {
+            query: {
+                path: string;
+                line?: number;
+            };
+            header?: never;
+            path: {
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceSnippet"];
                 };
             };
             /** @description Not Found */

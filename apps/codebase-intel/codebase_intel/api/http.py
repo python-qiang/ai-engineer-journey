@@ -46,6 +46,8 @@ from ..runtime.repos import (
     RepoRejected,
     RepoService,
     RepoSpec,
+    SourceNotFound,
+    read_snippet,
 )
 from ..runtime.service import ModelUnavailable, ProductService
 from ..runtime.tasks import Overloaded, TaskConflict, TaskNotFound, TaskService
@@ -114,6 +116,16 @@ class RepoOut(BaseModel):
 class RepoAsk(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=1, max_length=2000)
+
+
+class SourceSnippet(BaseModel):
+    path: str
+    line: int
+    start: int
+    end: int
+    total_lines: int
+    language: Literal["python", "markdown"]
+    lines: list[str] = Field(description="第 start 到 end 行")
 
 
 class TaskSubmit(RepoAsk):
@@ -425,6 +437,12 @@ def create_app(
     async def repo_not_found(request: Request, exc: RepoNotFound):
         return problem(request, 404, "repo-not-found", "Repository not found", str(exc))
 
+    @app.exception_handler(SourceNotFound)
+    async def source_not_found(request: Request, exc: SourceNotFound):
+        return problem(
+            request, 404, "source-not-found", "Source not found", "No such file or line"
+        )
+
     @app.exception_handler(RepoNotReady)
     async def repo_not_ready(request: Request, exc: RepoNotReady):
         return problem(
@@ -533,6 +551,20 @@ def create_app(
     def repo_map(repo_id: str, repos: ReposDep, user: UserDep) -> list[dict]:
         """仓库地图: 每个模块的公开函数和类(确定性生成, 给前端做导航)。"""
         return repos.index(repo_id).repo_map()
+
+    @app.get(
+        "/v1/repos/{repo_id}/source",
+        responses={404: {"model": Problem}, 409: {"model": Problem}},
+    )
+    def source(
+        repo_id: str,
+        repos: ReposDep,
+        user: UserDep,
+        path: Annotated[str, Query(max_length=300)],
+        line: Annotated[int, Query(ge=1)] = 1,
+    ) -> SourceSnippet:
+        """证据里引用的 文件:行号 附近的源码(前后各 20 行), 前端点证据时打开; 只读仓库里的 .py / .md 文件。"""
+        return SourceSnippet(**read_snippet(repos.index(repo_id), path, line))
 
     @app.post(
         "/v1/repos/{repo_id}/ask",

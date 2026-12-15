@@ -385,6 +385,57 @@
     "title": "RepoSpec",
     "type": "object"
    },
+   "SourceSnippet": {
+    "properties": {
+     "end": {
+      "title": "End",
+      "type": "integer"
+     },
+     "language": {
+      "enum": [
+       "python",
+       "markdown"
+      ],
+      "title": "Language",
+      "type": "string"
+     },
+     "line": {
+      "title": "Line",
+      "type": "integer"
+     },
+     "lines": {
+      "description": "第 start 到 end 行",
+      "items": {
+       "type": "string"
+      },
+      "title": "Lines",
+      "type": "array"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "start": {
+      "title": "Start",
+      "type": "integer"
+     },
+     "total_lines": {
+      "title": "Total Lines",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path",
+     "line",
+     "start",
+     "end",
+     "total_lines",
+     "language",
+     "lines"
+    ],
+    "title": "SourceSnippet",
+    "type": "object"
+   },
    "TaskOut": {
     "properties": {
      "created_at": {
@@ -882,6 +933,87 @@
      }
     },
     "summary": "Repo Map"
+   }
+  },
+  "/v1/repos/{repo_id}/source": {
+   "get": {
+    "description": "证据里引用的 文件:行号 附近的源码(前后各 20 行), 前端点证据时打开; 只读仓库里的 .py / .md 文件。",
+    "operationId": "source_v1_repos__repo_id__source_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "repo_id",
+      "required": true,
+      "schema": {
+       "title": "Repo Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "maxLength": 300,
+       "title": "Path",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "line",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Line",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SourceSnippet"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Source"
    }
   },
   "/v1/repos/{repo_id}/tasks": {

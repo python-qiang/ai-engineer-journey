@@ -1,5 +1,6 @@
 "use client";
 
+import Markdown, { type MarkdownEngine } from "@/components/Markdown";
 import TaskControls from "@/components/TaskControls";
 import type { Task } from "@/lib/types";
 import { type RenderMode, type Transport, useTaskStream } from "@/lib/useTaskStream";
@@ -56,10 +57,12 @@ export default function TaskView({
   task,
   transport,
   render,
+  engine,
 }: {
   task: Task;
   transport?: Transport;
   render?: RenderMode;
+  engine?: MarkdownEngine;
 }) {
   const s = useTaskStream(task.id, { transport, render });
   const answer = visibleAnswer(s);
@@ -93,8 +96,8 @@ export default function TaskView({
       )}
       <section aria-labelledby="answer-title">
         <h2 id="answer-title">回答</h2>
-        <div className="answer" aria-busy={streaming}>
-          {answer}
+        <div className="answer markdown" aria-busy={streaming}>
+          <Markdown text={answer} repoId={task.repo_id ?? ""} engine={engine} />
           {streaming && <span className="cursor" aria-hidden="true" />}
         </div>
         {s.ended && s.status === "cancelled" && answer && <p className="meta">已停止, 上面的回答没有写完。</p>}

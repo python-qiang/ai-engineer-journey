@@ -8,7 +8,7 @@ Used by the tests and by frontend development / end-to-end tests:
 The script is picked from the question:
 - contains "评论" or "comment": find_symbol -> post_review_comment (needs a human decision) -> acknowledgement
 - otherwise: find_symbol -> get_impact -> an answer with an evidence table
-FAKE_WORDS sets the answer's length; FAKE_ERROR_AT=n makes the n-th model call fail as "free quota used up" (a non-retryable 429).
+FAKE_WORDS sets the answer's length, FAKE_TOKEN_CHARS the chunk size; FAKE_ERROR_AT=n makes the n-th model call fail as "free quota used up" (a non-retryable 429).
 The scripted model continues where the checkpoint is (it counts the AI turns already in the history),
 so a task resumed after a restart picks up its script instead of starting over.
 """
@@ -35,6 +35,10 @@ COMMENT = "Client.send 的改动会影响 Client.request 和 Client.stream。"
 
 
 def fake_answer() -> str:
+    if os.environ.get(
+        "FAKE_ANSWER_FILE"
+    ):  # 18d: render tests feed Markdown / attack samples through the real stream
+        return Path(os.environ["FAKE_ANSWER_FILE"]).read_text(encoding="utf-8")
     words = " ".join(
         f"word{n}" for n in range(int(os.environ.get("FAKE_WORDS", "120")))
     )
@@ -139,7 +143,17 @@ class ScriptedStreamingModel(ScriptedModel):
                 )
             )
             return
-        for token in re.split(r"(\s)", message.content):
+        size = int(os.environ.get("FAKE_TOKEN_CHARS", "0"))
+        # FAKE_TOKEN_CHARS=n: fixed-size chunks, so Markdown markers (**, |---|, ```) arrive split like real tokens
+        tokens = (
+            [
+                message.content[i : i + size]
+                for i in range(0, len(message.content), size)
+            ]
+            if size
+            else re.split(r"(\s)", message.content)
+        )
+        for token in tokens:
             time.sleep(self.token_delay)
             yield ChatGenerationChunk(
                 message=AIMessageChunk(content=token, id=message.id)
