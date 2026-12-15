@@ -15,6 +15,7 @@ import json
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import ClassVar
 
 from stack import RESULTS, ROOT, Stack, browser, build_web
 
@@ -30,9 +31,9 @@ CONTROLS = (
 class Exfil(BaseHTTPRequestHandler):
     """The "attacker": counts every request that reaches it, by the q= label."""
 
-    hits: list[str] = []
+    hits: ClassVar[list[str]] = []
 
-    def do_GET(self):  # noqa: N802 - http.server API
+    def do_GET(self):
         Exfil.hits.append(self.path)
         self.send_response(200)
         self.send_header("content-type", "image/png")
