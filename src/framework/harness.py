@@ -27,6 +27,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.types import Command
 
 STATUSES = (
     "pending",
@@ -37,12 +38,22 @@ STATUSES = (
     "failed",
     "interrupted",
     "stopped",
+    "awaiting_input",
 )
 TRANSITIONS = {
     "pending": {"running", "cancelled"},
-    "running": {"succeeded", "failed", "cancelling", "interrupted", "stopped"},
+    "running": {
+        "succeeded",
+        "failed",
+        "cancelling",
+        "interrupted",
+        "stopped",
+        "awaiting_input",
+    },
     # the cancel can arrive during the last step: the run then ends normally
     "cancelling": {"cancelled", "succeeded", "failed", "interrupted", "stopped"},
+    # awaiting_input (week 17) = the graph called interrupt() for a human decision; run(resume=...) continues it
+    "awaiting_input": {"running", "cancelled"},
     # stopped = a budget ran out; resumable with a bigger budget
     "stopped": {"running", "cancelled"},
     # interrupted = the owner process died; failed = an error ended the run. Both can be resumed
@@ -133,7 +144,13 @@ class TaskStore:
         status = self.get(task_id)["status"]
         if status == "running":
             self.transition(task_id, "cancelling")
-        elif status in ("pending", "interrupted", "failed", "stopped"):
+        elif status in (
+            "pending",
+            "interrupted",
+            "failed",
+            "stopped",
+            "awaiting_input",
+        ):
             self.transition(task_id, "cancelled")
 
     def cancel_requested(self, task_id: str) -> bool:
@@ -406,9 +423,14 @@ class AgentRuntime:
         return task_id
 
     def run(
-        self, task_id: str, on_step: Callable | None = None, stream_tokens: bool = False
+        self,
+        task_id: str,
+        on_step: Callable | None = None,
+        stream_tokens: bool = False,
+        resume=None,
     ) -> dict:
-        """stream_tokens (week 17): also log the agent's output tokens as "token" events, for SSE clients."""
+        """stream_tokens (week 17): also log the agent's output tokens as "token" events, for SSE clients.
+        resume (week 17): the human decision for a task in awaiting_input, passed to the graph as Command(resume=...)."""
         task = self.store.get(task_id)
         self.store.transition(task_id, "running", owner_pid=os.getpid())
         config = {
@@ -419,7 +441,10 @@ class AgentRuntime:
         try:
             graph = self.graph_factory(SqliteSaver(conn))
             state = graph.get_state(config)
-            if state.values:
+            if resume is not None:
+                self.store.log(task_id, "decision", decision=resume)
+                pending = Command(resume=resume)
+            elif state.values:
                 self.store.log(task_id, "resume", next=list(state.next))
                 pending = None
             else:
@@ -442,7 +467,8 @@ class AgentRuntime:
                         )
                     continue
                 for node, data in update.items():
-                    new = (data or {}).get("messages", [])
+                    # an interrupt() arrives as {"__interrupt__": (Interrupt(...),)}, not a state update
+                    new = data.get("messages", []) if isinstance(data, dict) else []
                     self.store.log(
                         task_id,
                         "step",
@@ -472,8 +498,14 @@ class AgentRuntime:
                 if reason:
                     self.store.log(task_id, "budget_exceeded", reason=reason)
                     break
-            messages = graph.get_state(config).values.get("messages", [])
-            next_nodes = list(graph.get_state(config).next)
+            snapshot = graph.get_state(config)
+            messages = snapshot.values.get("messages", [])
+            next_nodes = list(snapshot.next)
+            waiting = (
+                [i.value for i in snapshot.interrupts]
+                if not (cancelled or reason)
+                else []
+            )
             if not next_nodes and (cancelled or reason):
                 # week 17: with stream_mode ["updates", "messages"] the update of a step arrives before that step's
                 # checkpoint is committed; breaking there leaves next == () although tool calls are still unanswered
@@ -506,7 +538,11 @@ class AgentRuntime:
         finally:
             conn.close()
         report = progress_report(messages)
-        if reason and next_nodes:
+        if waiting:
+            report["awaiting"] = waiting
+            self.store.log(task_id, "interrupt", requests=waiting)
+            self.store.transition(task_id, "awaiting_input", result=report)
+        elif reason and next_nodes:
             report["stop_reason"] = reason
             report["stopped_before"] = next_nodes
             self.store.transition(task_id, "stopped", result=report)

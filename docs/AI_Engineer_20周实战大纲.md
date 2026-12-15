@@ -2933,6 +2933,7 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - 17a（2026-12-14）：按计划完成。`async def` 里直接调同步 Agent 时 /health 等 8 秒，`def` 路由 8 ms
 - 17b（2026-12-14）：第二、三个仓库是本项目的 `src/framework`（本机）和 starlette 1.10.0（GitHub）；攻击表 19/19。偏离计划的发现：第 16 周上线的 v2_prompt 到 starlette 的 2 跳题只对 2/8，v2（get_impact 直接返回定义位置）8/8，**产品默认版本改成 v2**。交叉验证用方舟 doubao-seed-2.0-mini（额度只够 starlette 4 道题）
 - 17c（2026-12-14）：按计划完成。计划外的两个发现：token 流式让第 15 周运行时的取消判断出错（已修）；SQLite 默认日志模式下每个 token 一次提交，10 个并发任务慢 3.3 倍，服务改用 WAL
+- 17d（2026-12-14）：按计划完成，结论是**产品用 SSE + REST 命令**，WebSocket 只做对照。审批用的有副作用工具是假的"发评论"（只写 SQLite）
 
 **模型和额度：** 接口机制（路由、SSE、重连、取消、鉴权、压测）全部用 ScriptedModel，不花 token；只有 17b 的第二个仓库正确性、17c / 17f 的端到端演示用真实模型（SCNet-Max 为主，17b 用方舟 glm-5.3-flash 或 doubao-seed-2.0-mini 交叉验证）。
 

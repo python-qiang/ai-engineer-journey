@@ -9,26 +9,37 @@ api.py - HTTP 适配层: 把 core.py 的 ProductService 接到 FastAPI 上
 """
 
 import asyncio
+import json
 import logging
+import time
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, Request, Response
+from fastapi import (
+    Depends,
+    FastAPI,
+    Header,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .core import Answer, ModelUnavailable, ProductService
 from .repos import RepoNotFound, RepoNotReady, RepoRejected, RepoService, RepoSpec
-from .tasks import TaskNotFound, TaskService
+from .tasks import TaskConflict, TaskNotFound, TaskService
 
 log = logging.getLogger("service")
 
 RETRY_AFTER_SECONDS = 30
 SSE_POLL_SECONDS = 0.1
 SSE_RETRY_MS = 2000
+WS_PING_SECONDS = 15
 
 
 class AskRequest(BaseModel):
@@ -97,6 +108,29 @@ class TaskOut(BaseModel):
     )
     created_at: float
     updated_at: float
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["approve", "edit", "reject"]
+    args: dict | None = Field(None, description="edit 时的新参数")
+    message: str | None = Field(None, description="reject 时告诉模型的原因")
+
+
+class DecisionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decisions: list[Decision] = Field(
+        min_length=1,
+        description="每个待批准的工具调用一个, 顺序和 interrupt 事件里的 action_requests 相同",
+    )
+
+
+class WsCommand(BaseModel):
+    """Client -> server frames on the task WebSocket."""
+
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["cancel", "decision", "pong"]
+    decisions: list[Decision] | None = None
 
 
 def get_service(request: Request) -> ProductService:
@@ -189,6 +223,12 @@ def create_app(
     @app.exception_handler(TaskNotFound)
     async def task_not_found(request: Request, exc: TaskNotFound):
         return problem(request, 404, "task-not-found", "Task not found", str(exc))
+
+    @app.exception_handler(TaskConflict)
+    async def task_conflict(request: Request, exc: TaskConflict):
+        return problem(
+            request, 409, "task-conflict", "Task not in the right state", str(exc)
+        )
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
@@ -292,6 +332,104 @@ def create_app(
     def cancel_task(task_id: str, tasks: TasksDep) -> TaskOut:
         """协作式取消: 当前这一步(正在进行的模型调用)做完才停, 用事件流里的 status 确认已经停下。"""
         return TaskOut(**tasks.cancel(task_id))
+
+    @app.post(
+        "/v1/tasks/{task_id}/decision",
+        status_code=202,
+        responses={404: {"model": Problem}, 409: {"model": Problem}},
+    )
+    def decide(
+        task: Annotated[dict, Depends(existing_task)],
+        body: DecisionBody,
+        tasks: TasksDep,
+    ) -> TaskOut:
+        """对等待批准的工具调用给出决定(approve / edit / reject), 任务在后台继续; 结果仍从事件流里看。"""
+        tasks.decide(
+            task["id"], [d.model_dump(exclude_none=True) for d in body.decisions]
+        )
+        return TaskOut(**tasks.get(task["id"]))
+
+    @app.websocket("/v1/tasks/{task_id}/ws")
+    async def task_ws(websocket: WebSocket, task_id: str, after: int = 0):
+        """同一条连接上: 服务端推事件(和 SSE 相同的 id / event / data), 客户端发 cancel / decision / pong。"""
+        tasks: TaskService = websocket.app.state.tasks
+        try:
+            await run_in_threadpool(tasks.get, task_id)
+        except TaskNotFound:
+            await websocket.close(code=4404, reason="task not found")
+            return
+        await websocket.accept()
+        send_lock = asyncio.Lock()
+
+        async def send(frame: dict):
+            async with send_lock:
+                await websocket.send_json(frame)
+
+        async def sender():
+            cursor, last_sent = after, time.monotonic()
+            while True:
+                rows = await run_in_threadpool(tasks.events, task_id, cursor)
+                for row in rows:
+                    cursor = row["id"]
+                    await send(
+                        {
+                            "id": row["id"],
+                            "event": row["type"],
+                            "data": {
+                                k: v for k, v in row.items() if k not in ("id", "type")
+                            },
+                        }
+                    )
+                    last_sent = time.monotonic()
+                    if row["type"] == "end":
+                        return
+                if not rows:
+                    if time.monotonic() - last_sent > WS_PING_SECONDS:
+                        await send({"event": "ping"})
+                        last_sent = time.monotonic()
+                    await asyncio.sleep(SSE_POLL_SECONDS)
+
+        async def receiver():
+            while True:
+                try:
+                    command = WsCommand.model_validate(await websocket.receive_json())
+                except (ValidationError, json.JSONDecodeError) as e:
+                    await send(
+                        {"event": "command_error", "data": {"detail": str(e)[:300]}}
+                    )
+                    continue
+                try:
+                    if command.type == "cancel":
+                        status = (await run_in_threadpool(tasks.cancel, task_id))[
+                            "status"
+                        ]
+                        await send(
+                            {
+                                "event": "ack",
+                                "data": {"command": "cancel", "status": status},
+                            }
+                        )
+                    elif command.type == "decision":
+                        decisions = [
+                            d.model_dump(exclude_none=True)
+                            for d in command.decisions or []
+                        ]
+                        await run_in_threadpool(tasks.decide, task_id, decisions)
+                        await send({"event": "ack", "data": {"command": "decision"}})
+                except TaskConflict as e:
+                    await send({"event": "command_error", "data": {"detail": str(e)}})
+
+        sending = asyncio.create_task(sender())
+        receiving = asyncio.create_task(receiver())
+        done, pending = await asyncio.wait(
+            {sending, receiving}, return_when=asyncio.FIRST_COMPLETED
+        )
+        for task in pending:
+            task.cancel()
+        if sending in done:
+            await websocket.close(code=1000)
+        elif isinstance(receiving.exception(), WebSocketDisconnect):
+            log.info("ws client left task %s", task_id)
 
     @app.get(
         "/v1/tasks/{task_id}/events",

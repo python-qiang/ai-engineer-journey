@@ -245,3 +245,71 @@ SCNet 在调工具之前会先写一两句说明，所以第一个 token 比第�
 3. 任务状态变成 succeeded 是运行时写的，result 事件是 TaskService 在运行时返回之后才写的，两者之间有先后。只看状态就关连接，可能刚好错过 result。end 事件保证是最后一个，读到它说明之前的都已经送到
 4. 推送的是 failure 事件（`error_type: model-quota-exhausted`、一句说明）和 end。异常原文可能带模型平台的报错细节、内部路径或参数，前端也没法根据一段英文原文决定怎么处理；分类后的类型可以直接对应到界面上的提示和"能不能重试"
 5. 主要由轮询间隔决定（每 0.1 秒查一次，平均等 50 ms），并发高时还有锁和 SQLite 的排队。单进程：写事件时 set 一个 asyncio.Event（注意写入在线程里，要用 `loop.call_soon_threadsafe`），SSE 协程等它而不是 sleep；多进程 / 多实例：写入方发布到 Redis pub/sub 或 PostgreSQL NOTIFY，每个 SSE 连接订阅自己任务的频道，日志仍然用来做断线重放
+
+## 4. 17d WebSocket 与人工审批
+
+### 4.1 做了什么
+
+- `service/actions.py`：有副作用的工具 `post_review_comment`（假的，只写 SQLite 的 comments 表），幂等键 = 任务 id + 参数。只在长任务里提供，调用前必须人工批准（第 13 周 13c 的 review 节点 + `interrupt()`）
+- 第 15 周的 `AgentRuntime` 加了 `awaiting_input` 状态：图调用 `interrupt()` 时进入，推送 interrupt 事件（带要批准的调用和参数）；`run(resume=决定)` 用 `Command(resume=...)` 继续。顺带修了一个 bug：interrupt 在 updates 流里是 `{"__interrupt__": (Interrupt(...),)}`，不是状态字典，原来的循环会在这里报 AttributeError
+- 两套命令通道，结果写进同一个事件日志：
+  - REST：`POST /v1/tasks/{id}/decision`、`POST /v1/tasks/{id}/cancel`，进度从 SSE 看
+  - WebSocket：`/v1/tasks/{id}/ws?after=`，服务端推和 SSE 相同的事件帧；客户端发 `cancel` / `decision` / `pong`，服务端回 `ack` 或 `command_error`；空闲 15 秒发一个 ping 帧
+- `TaskService.decide()` 在一把锁里"检查状态 + 认领"，同一个任务只能被恢复一次；等审批时取消，由 cancel() 补写 end 事件（这时没有 worker 在跑，没人会写）
+
+### 4.2 Part A / B：审批三种决定（假模型）
+
+| 决定 | WebSocket | SSE + REST | 评论表 |
+|---|---|---|---|
+| approve | interrupt → awaiting_input → ack → running → post_review_comment → succeeded | 相同（没有 ack，POST 返回 202） | 1 条 |
+| edit | 相同 | 相同 | 1 条，正文是改过的（"[已人工修改] ..."） |
+| reject | 工具没有执行，模型收到"rejected_by_reviewer" | 相同 | 0 条 |
+| 连发两次 approve | 第二次回 command_error "being resumed" | 第二次 409 task-conflict | 1 条，模型调用 3 次（没有被恢复两次） |
+
+两种通道的行为完全一致：命令只是改了任务状态，执行和推送都走同一个事件日志。
+
+### 4.3 Part C-F
+
+- **等审批时断线**：收到 interrupt 后断开 WebSocket，3 秒后任务仍是 awaiting_input；带 `?after=` 重连，从下一个事件接着收，发 approve 后正常完成，1 条评论。完全不开事件流、只调 REST 的 decision 接口，也能完成
+- **取消延迟**（模型调用 1.5 秒，提交后第 2 秒取消，各 3 次）：WebSocket 1.12 秒，REST 1.05 秒。两者一样，都是在等正在进行的模型调用结束（协作式取消，第 15 周的结论）。第一版测出 WebSocket 0.1 秒，是测试写错了：客户端只在收到一帧时才发取消，正好落在步与步之间；改成定时发送后才公平
+- **心跳**：等审批时连接不动，服务端在第 15、30、45 秒各发一个 ping 帧；等审批时取消，任务变成 cancelled，end 正常送到，没有评论
+- **并发**：20 个 WebSocket 客户端各管一个任务，收到 interrupt 就批准：20/20 成功，每个任务正好 1 条评论，总耗时 2.9 秒
+
+### 4.4 Part G：真实模型（SCNet-Max，starlette，各 1 次）
+
+| 场景 | 过程 | 评论 | token（prompt / completion） |
+|---|---|---|---|
+| 要求发评论 → 批准 | find_symbol、get_impact、read_source → 提出 post_review_comment（正文是带证据表的完整分析）→ 批准 → 发出 | 1 条 | 9.9K / 1.4K |
+| 要求发评论 → 拒绝 | 提出 post_review_comment → 拒绝 → 回答末尾证据表写"评论未能发出：change 12345 已合入"（如实说明） | 0 条 | 6.0K / 1.2K |
+| 不要求发评论 | 只做分析，没有提出发评论 | 0 条 | 3.4K / 0.6K |
+
+每种只跑了 1 次，只能说明流程走得通、这次模型的表现是对的。
+
+### 4.5 Part H：两种方案对比
+
+| | SSE + REST | WebSocket |
+|---|---|---|
+| 代码（api.py 里非空行） | SSE 31 行 + cancel / decision 23 行 | 77 行（sender / receiver 两个协程、发送锁、命令校验、收尾） |
+| 连接 | 一条长连接（只读）+ 每个命令一次普通请求 | 一条双向连接 |
+| 断线重连 | 浏览器 EventSource 自动重连并带 Last-Event-ID | 要自己写：重连、记住最后的 id、放进 `?after=` |
+| 鉴权、日志、限流、代理 | 都是普通 HTTP，现成的中间件和网关配置都能用 | 握手之后就不经过 HTTP 中间件了；浏览器的 WebSocket 不能自定义请求头，key 要换种方式传（17e） |
+| 命令的结果 | HTTP 状态码（202 / 404 / 409） | 自己定义 ack / command_error 帧 |
+| 取消延迟 | 1.05 秒 | 1.12 秒（都在等模型调用） |
+
+**产品用 SSE + REST。** 这个产品的通信是"大量单向推送 + 偶尔一个命令"（取消、批准），WebSocket 的双向能力用不上，却要多写一倍多的代码，还要自己处理重连和鉴权。WebSocket 端点保留，作为对照，第 18 周前端不用它。如果以后加入需要频繁双向交互的功能（多人协同看同一个分析、语音对话），再考虑换。
+
+### 4.6 结论
+
+- **命令通道和执行解耦后，WebSocket 和 SSE + REST 行为完全一致**：同一个事件日志、同一套状态机，换通道不影响结果。强结论，来自机制
+- **"检查状态再执行"要在锁里一步完成**：否则双击批准会把任务恢复两次（幂等键只能挡住重复的评论，挡不住重复的模型调用和工具执行）。强结论，来自机制
+- **等审批时断线不需要特殊处理**：awaiting_input 存在 SQLite 里，审批可以在任何连接、任何时间到达
+- **取消延迟由正在进行的模型调用决定，和通道无关**
+- 真实模型"拒绝后如实说明、没要求就不发评论"：各只有 1 次，弱
+
+### 4.7 检查题参考答案
+
+1. 推事件和收命令要同时进行。只写一个循环：如果先 `await receive`，没有命令时就一直卡在这里，事件推不出去；如果先推事件，推的时候收不到命令（取消要等事件推完一批）。两个协程各管一个方向，任何一个结束（任务结束或客户端断开）就取消另一个
+2. 两次 decide 都看到 awaiting_input，都提交恢复：任务被恢复两次，模型调用和工具执行都做两遍，两次运行还会同时写同一个 checkpoint。幂等键（任务 id + 参数）能保证同样的评论只写一条，挡不住重复的模型调用（花两份钱）、重复的只读工具调用，也挡不住两次运行的结果互相覆盖
+3. 任务停在 awaiting_input，状态和要批准的内容都在 SQLite 里，没有任何东西依赖那条连接。之后从任何连接（WebSocket 重连、REST、另一台设备）发决定都可以继续
+4. 协议层的 ping / pong 只有服务端能主动发，浏览器的 JavaScript API 既不能发也看不到；而且有些代理只看"有没有数据帧"，协议层 ping 不一定算活动。应用层 ping 帧让前端也能知道连接还活着（多久没收到就重连），也让代理看到有数据经过
+5. SSE + REST。理由：通信模式是大量单向推送 + 偶尔一个命令，用不上双向；SSE 是普通 HTTP，浏览器自动重连、鉴权和代理配置都现成，代码量少一半多。如果加入需要频繁双向、低延迟交互的功能（多人实时协同、语音），才改用 WebSocket

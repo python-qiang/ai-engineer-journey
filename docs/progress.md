@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 17（FastAPI 后端）进行中：17a-17c 完成（2026-12-14），下一个是 17d WebSocket**
+**Week 17（FastAPI 后端）进行中：17a-17d 完成（2026-12-14），下一个是 17e 工程化（鉴权、限流、CORS、越权测试）**
+
+- 17d（2026-12-14）：`service/actions.py`（需审批的 post_review_comment + 幂等键）；harness 加 `awaiting_input` 状态和 `run(resume=)`；`/v1/tasks/{id}/decision` 和 `/v1/tasks/{id}/ws`。两种通道行为一致；双击批准只恢复一次；取消都约 1.1 秒（等模型调用）；20 个并发审批全部成功。**产品用 SSE + REST**（WebSocket 代码多一倍多，重连和鉴权要自己做）。SCNet 3 个场景约 2.8 万 token。见 week17 notes §4
 
 - 17c（2026-12-14）：`service/tasks.py`（TaskService：后台跑 AgentRuntime、SSE 读事件日志）；harness 加了 `events_after`、`stream_tokens`、`wal`。断线重连 0 丢 0 重；修了 token 流式下取消被判成 succeeded 的 bug；WAL 把单次写入从 8.6 ms 降到 0.1 ms，10 个并发任务 26.5 秒 → 8.0 秒；SCNet 端到端 2 题约 1.6 万 token。见 week17 notes §3
 

@@ -14,6 +14,7 @@ from framework.lc import chat_model
 from week13_langgraph.react_graph import build_react_graph
 from week16_evaluation.product import MAX_MODEL_CALLS, build_product
 
+from .actions import APPROVE_TOOLS, CommentStore, comment_tool
 from .api import create_app
 from .core import ProductService
 from .repos import RepoIndex, RepoService, RepoStore, system_for, tools_for
@@ -48,6 +49,22 @@ def repo_agent(model: str = MODEL, version: str = VERSION):
     return build
 
 
+def task_agent(comments: CommentStore, model: str = MODEL, version: str = VERSION):
+    """Long tasks also get the side-effect tool; its calls stop for a human decision (17d)."""
+
+    def build(index: RepoIndex, checkpointer=None):
+        return build_react_graph(
+            chat_model(model, thinking=False),
+            [*tools_for(index, version), comment_tool(comments)],
+            system_prompt=system_for(index, version),
+            max_model_calls=MAX_MODEL_CALLS,
+            checkpointer=checkpointer,
+            approve_tools=APPROVE_TOOLS,
+        )
+
+    return build
+
+
 def build_app(model: str = MODEL, version: str = VERSION, data_dir: Path = DATA_DIR):
     repos = RepoService(
         RepoStore(data_dir / "repos.sqlite"), repo_agent(model, version)
@@ -56,7 +73,7 @@ def build_app(model: str = MODEL, version: str = VERSION, data_dir: Path = DATA_
         TaskStore(data_dir / "tasks.sqlite", wal=True),
         data_dir / "checkpoints.sqlite",
         repos,
-        repo_agent(model, version),
+        task_agent(CommentStore(data_dir / "comments.sqlite"), model, version),
     )
     return create_app(real_service(model, version), repos, tasks)
 

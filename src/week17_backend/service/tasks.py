@@ -39,6 +39,8 @@ PUBLIC_EVENTS = frozenset(
         "resume",
         "failure",
         "result",
+        "interrupt",
+        "decision",
         "end",
     }
 )
@@ -47,6 +49,10 @@ DEFAULT_BUDGET = Budget(max_model_calls=12, max_seconds=600, max_repeats=3)
 
 class TaskNotFound(Exception):
     pass
+
+
+class TaskConflict(Exception):
+    """The task is not in a state that accepts this command (e.g. a decision while it is running)."""
 
 
 def classify(exc: Exception) -> dict:
@@ -84,6 +90,8 @@ class TaskService:
         self.agent_factory = agent_factory
         self.budget = budget
         self.executor = ThreadPoolExecutor(workers, thread_name_prefix="task")
+        self.claim_lock = threading.Lock()
+        self.resuming: set[str] = set()
         self.meta = sqlite3.connect(store_path(store), check_same_thread=False)
         self.meta_lock = threading.Lock()
         with self.meta_lock, self.meta:
@@ -120,10 +128,33 @@ class TaskService:
         }
 
     def cancel(self, task_id: str) -> dict:
-        status = self.get(task_id)["status"]
-        if status not in TERMINAL:
-            self.store.request_cancel(task_id)
+        with self.claim_lock:
+            status = self.get(task_id)["status"]
+            if status not in TERMINAL:
+                self.store.request_cancel(task_id)
+            # no worker is running a task that waits for a decision, so nobody else will write its end event
+            if status == "awaiting_input" and task_id not in self.resuming:
+                self.store.log(task_id, "end", status="cancelled")
         return self.get(task_id)
+
+    def decide(self, task_id: str, decisions: list[dict]) -> dict:
+        """The human decision for the pending interrupt, one per gated tool call, in order (week 13 13c format)."""
+        with self.claim_lock:
+            # check and claim in one step: two clients deciding at once must not resume the task twice
+            task = self.get(task_id)
+            if task["status"] != "awaiting_input" or task_id in self.resuming:
+                state = "being resumed" if task_id in self.resuming else task["status"]
+                raise TaskConflict(f"task {task_id} is {state}, not awaiting_input")
+            expected = len(task["result"]["awaiting"][0]["action_requests"])
+            if len(decisions) != expected:
+                raise TaskConflict(
+                    f"expected {expected} decision(s), got {len(decisions)}"
+                )
+            self.resuming.add(task_id)
+        self.executor.submit(
+            self._run, task_id, self.repos.index(task["repo_id"]), decisions
+        )
+        return task
 
     def events(self, task_id: str, after_id: int = 0) -> list[dict]:
         return [
@@ -132,17 +163,18 @@ class TaskService:
             if e["type"] in PUBLIC_EVENTS
         ]
 
-    def _run(self, task_id: str, index) -> None:
+    def _run(self, task_id: str, index, resume=None) -> None:
         try:
-            if (
-                self.store.get(task_id)["status"] == "cancelled"
-            ):  # cancelled while queued
+            if self.store.get(task_id)["status"] == "cancelled":  # while queued
                 return
-            self._run_agent(task_id, index)
+            self._run_agent(task_id, index, resume)
         finally:
-            self.store.log(task_id, "end", status=self.store.get(task_id)["status"])
+            self.resuming.discard(task_id)
+            status = self.store.get(task_id)["status"]
+            if status != "awaiting_input":  # the stream stays open until the decision
+                self.store.log(task_id, "end", status=status)
 
-    def _run_agent(self, task_id: str, index) -> None:
+    def _run_agent(self, task_id: str, index, resume) -> None:
         runtime = AgentRuntime(
             self.store,
             lambda checkpointer: self.agent_factory(index, checkpointer=checkpointer),
@@ -150,9 +182,11 @@ class TaskService:
             budget=self.budget,
         )
         try:
-            report = runtime.run(task_id, stream_tokens=True)
+            report = runtime.run(task_id, stream_tokens=True, resume=resume)
         except Exception as e:  # noqa: BLE001 - the runtime already marked the task failed; tell the client why
             self.store.log(task_id, "failure", **classify(e))
+            return
+        if report.get("awaiting"):
             return
         answer = report.get("answer") or ""
         self.store.log(
