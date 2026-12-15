@@ -5,7 +5,13 @@
 
 ## 当前位置
 
-**Week 19（产品集成与作品集打磨）进行中：19a-19f 完成（2026-12-15），下一个是 19g GitHub Action（先把产品推到 changewitness 首次提交）**
+**Week 19（产品集成与作品集打磨）进行中：19a-19f 完成（2026-12-15），19g GitHub Action 代码完成，等推送权限**
+
+- 19g（2026-12-15）：`apps/action.yml`（composite，只用 runner 自带的 python3，不装任何包）、`codebase_intel/github_comment.py`（同一条评论更新、写 job summary、fork 的只读 token 只警告）、
+  `apps/.github/workflows/changewitness.yml`（自己的 PR 上跑：测试 + 按测试的 coverage → 报告）、README / LICENSE（MIT）/ .gitignore。
+  产品快照在 `devenv_temp/changewitness/`（已 `git init` 并做了首次提交 `2acc092`，没有 .env / node_modules / 内网地址）。
+  **阻塞**：推到 https://github.com/python-qiang/changewitness 返回 403——本机存的 GitHub token 没有这个新仓库的权限，要用户给 token 加上这个仓库（或换一个有权限的 token）。
+  本机的全局 git hook 在 commit 时提示"缺少 GEN 标签"，只是警告，提交照常成功
 
 - 19f（2026-12-15）：PR 影响报告。被测项目的测试环境是单独的 pipenv：`devenv_temp/httpx-testenv`、`devenv_temp/starlette-testenv`（不入库）；
   覆盖率导出在 `devenv_temp/test_results/week19/19f_*_coverage.json`。见 week19 notes §6
