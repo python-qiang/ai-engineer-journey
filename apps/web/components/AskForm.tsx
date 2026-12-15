@@ -1,7 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+// only the unsent draft lives in the browser; tasks and answers come from the server
+const DRAFT_KEY = "codebase-intel:draft";
 
 import type { Problem, Repo, Task } from "@/lib/types";
 
@@ -12,6 +15,15 @@ export default function AskForm({ repos }: { repos: Repo[] }) {
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setQuestion(localStorage.getItem(DRAFT_KEY) ?? "");
+  }, []);
+
+  function change(text: string) {
+    setQuestion(text);
+    localStorage.setItem(DRAFT_KEY, text);
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -25,6 +37,7 @@ export default function AskForm({ repos }: { repos: Repo[] }) {
     });
     if (r.status === 202) {
       const task = (await r.json()) as Task;
+      localStorage.removeItem(DRAFT_KEY);
       router.push(`/tasks/${task.id}`);
       return;
     }
@@ -50,7 +63,7 @@ export default function AskForm({ repos }: { repos: Repo[] }) {
         maxLength={2000}
         value={question}
         placeholder="例如: 改了 Client.send 会影响哪些方法?"
-        onChange={(e) => setQuestion(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
         }}

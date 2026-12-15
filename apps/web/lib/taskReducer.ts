@@ -137,7 +137,8 @@ export function taskReducer(state: TaskState, action: Action): TaskState {
 
 /** The text to show while streaming: the final answer once known, else what the current model call has said. */
 export function visibleAnswer(s: TaskState): string {
-  if (s.result) return s.result.answer;
+  // a cancelled run has an empty result: keep showing what had streamed (the page marks it as stopped)
+  if (s.result?.answer) return s.result.answer;
   const m = lastModel(s.timeline);
   return m && !m.toolCalls.length ? m.text : "";
 }

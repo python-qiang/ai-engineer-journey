@@ -2,6 +2,7 @@
 classified failures, cooperative cancel."""
 
 import itertools
+import json
 import threading
 import time
 
@@ -55,6 +56,29 @@ def test_model_failure_is_a_classified_failure_event(server_factory):
     r = httpx.get(f"{s.url}/v1/tasks/nope/events")
     assert r.status_code == 404
     assert r.headers["content-type"].startswith("application/problem+json")
+
+
+def test_cancel_while_the_answer_streams(server_factory):
+    """Stop during the last model call: it is abandoned, not streamed (and paid for) to the end."""
+    s = server_factory(FAKE_MODEL_DELAY=0.1, FAKE_TOKEN_DELAY=0.05)
+    task = s.submit()
+    url = f"{s.url}/v1/tasks/{task}/events"
+    kinds, start, status = [], None, None
+    with httpx.stream("GET", url, timeout=60) as r:
+        for line in r.iter_lines():
+            if line.startswith("event: "):
+                kinds.append(line[7:])
+                if kinds[-1] == "token" and start is None:
+                    start = time.monotonic()
+                    httpx.post(f"{s.url}/v1/tasks/{task}/cancel")
+            elif line.startswith("data: ") and kinds and kinds[-1] == "end":
+                status = json.loads(line[6:])["status"]
+                break
+    assert status == "cancelled"
+    assert time.monotonic() - start < 3, (
+        "a 240-token answer at 50 ms each would take 12 s"
+    )
+    assert kinds.count("token") < 100
 
 
 def test_cancel_stops_between_steps(server_factory):

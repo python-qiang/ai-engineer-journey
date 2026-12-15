@@ -158,3 +158,33 @@ button:disabled {
     animation: none;
   }
 }
+
+.controls {
+  margin: 12px 0;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+button.secondary {
+  background: white;
+  color: var(--accent);
+}
+
+.history,
+.versions {
+  padding-left: 1.2rem;
+}
+
+.history li,
+.versions li {
+  margin: 4px 0;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+}

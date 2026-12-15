@@ -219,6 +219,36 @@ class TaskStore:
         return orphans
 
 
+class TaskCancelled(Exception):
+    """Raised inside a streaming model call when the task's cancel flag is set (see CancelWatch)."""
+
+
+class CancelWatch(BaseCallbackHandler):
+    """Stop pressed while an answer streams. The loop in AgentRuntime.run only sees the flag between steps, and
+    leaving its for-loop does not stop a node in flight (LangGraph finishes it, the whole answer is still generated
+    and paid for). Raising from the token callback ends the model's own stream; raise_error makes LangChain pass
+    the exception on instead of logging it. The checkpoint before the call is kept, so the run reads as cancelled."""
+
+    raise_error = True
+
+    def __init__(self, store: "TaskStore", task_id: str, every: float = 0.2):
+        self.store, self.task_id, self.every, self.checked = store, task_id, every, 0.0
+
+    def on_llm_new_token(self, token, **kwargs):
+        now = time.monotonic()
+        if now - self.checked >= self.every:
+            self.checked = now
+            if self.store.cancel_requested(self.task_id):
+                raise TaskCancelled(self.task_id)
+
+
+def _until_cancelled(stream, flag: dict):
+    try:
+        yield from stream
+    except TaskCancelled:
+        flag["cancelled"] = True
+
+
 class EventLogger(BaseCallbackHandler):
     """Model / tool starts and ends as they happen, including work that is lost if the process dies mid-step."""
 
@@ -458,7 +488,10 @@ class AgentRuntime:
         self.store.transition(task_id, "running", owner_pid=os.getpid())
         config = {
             "configurable": {"thread_id": task_id},
-            "callbacks": [EventLogger(self.store, task_id)],
+            "callbacks": [
+                EventLogger(self.store, task_id),
+                CancelWatch(self.store, task_id),
+            ],
         }
         conn = sqlite3.connect(self.checkpoint_path, check_same_thread=False)
         try:
@@ -474,7 +507,9 @@ class AgentRuntime:
                 pending = {"messages": [HumanMessage(task["question"])]}
             cancelled, stopping, reason, started = False, False, None, time.monotonic()
             modes = ["updates", "messages"] if stream_tokens else ["updates"]
-            for mode, update in graph.stream(pending, config, stream_mode=modes):
+            mid_call = {}
+            stream = graph.stream(pending, config, stream_mode=modes)
+            for mode, update in _until_cancelled(stream, mid_call):
                 if mode == "messages":
                     chunk, meta = update
                     if (
@@ -524,6 +559,7 @@ class AgentRuntime:
                 if reason:
                     self.store.log(task_id, "budget_exceeded", reason=reason)
                     break
+            cancelled = cancelled or bool(mid_call)
             snapshot = graph.get_state(config)
             messages = snapshot.values.get("messages", [])
             next_nodes = list(snapshot.next)

@@ -395,6 +395,18 @@
       "title": "Id",
       "type": "string"
      },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "这个任务是从哪个任务重新生成或编辑出来的",
+      "title": "Parent Id"
+     },
      "question": {
       "title": "Question",
       "type": "string"
@@ -443,6 +455,35 @@
      "updated_at"
     ],
     "title": "TaskOut",
+    "type": "object"
+   },
+   "TaskSubmit": {
+    "additionalProperties": false,
+    "properties": {
+     "parent_id": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "重新生成 / 编辑后重发时, 被替代的那个任务的 id(只能是自己的任务)",
+      "title": "Parent Id"
+     },
+     "question": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "title": "TaskSubmit",
     "type": "object"
    },
    "ValidationError": {
@@ -862,7 +903,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RepoAsk"
+        "$ref": "#/components/schemas/TaskSubmit"
        }
       }
      },
@@ -911,6 +952,53 @@
      }
     },
     "summary": "Submit Task"
+   }
+  },
+  "/v1/tasks": {
+   "get": {
+    "description": "自己的任务, 新的在前(前端的历史列表以这里为准, 不存在浏览器里)。",
+    "operationId": "list_tasks_v1_tasks_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TaskOut"
+         },
+         "title": "Response List Tasks V1 Tasks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Tasks"
    }
   },
   "/v1/tasks/{task_id}": {

@@ -24,6 +24,7 @@ from fastapi import (
     Depends,
     FastAPI,
     Header,
+    Query,
     Request,
     Response,
     WebSocket,
@@ -115,9 +116,20 @@ class RepoAsk(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
 
+class TaskSubmit(RepoAsk):
+    parent_id: str | None = Field(
+        None,
+        max_length=64,
+        description="重新生成 / 编辑后重发时, 被替代的那个任务的 id(只能是自己的任务)",
+    )
+
+
 class TaskOut(BaseModel):
     id: str
     repo_id: str | None
+    parent_id: str | None = Field(
+        None, description="这个任务是从哪个任务重新生成或编辑出来的"
+    )
     question: str
     status: str = Field(
         description="pending / running / cancelling / succeeded / failed / cancelled / stopped / interrupted"
@@ -545,15 +557,27 @@ def create_app(
     )
     def submit_task(
         repo_id: str,
-        body: RepoAsk,
+        body: TaskSubmit,
         tasks: TasksDep,
         response: Response,
         user: SpenderDep,
     ) -> TaskOut:
         """提交一个长任务(影响分析等), 立刻返回 202; 进度用 GET /v1/tasks/{id}/events(SSE)订阅。"""
-        task = tasks.submit(repo_id, body.question, owner=user.owner)
+        task = tasks.submit(
+            repo_id, body.question, owner=user.owner, parent_id=body.parent_id
+        )
         response.headers["Location"] = f"/v1/tasks/{task['id']}"
         return TaskOut(**task)
+
+    @app.get("/v1/tasks")
+    def list_tasks(
+        tasks: TasksDep,
+        user: UserDep,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    ) -> list[TaskOut]:
+        """自己的任务, 新的在前(前端的历史列表以这里为准, 不存在浏览器里)。"""
+        owner = None if user is ANONYMOUS else user.owner
+        return [TaskOut(**t) for t in tasks.list_for(owner, limit)]
 
     @app.get("/v1/tasks/{task_id}", responses={404: {"model": Problem}})
     def get_task(task: Annotated[dict, Depends(existing_task)]) -> TaskOut:

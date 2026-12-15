@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import TaskView from "@/components/TaskView";
-import { backendFetch } from "@/lib/backend";
+import { backendFetch, backendJson } from "@/lib/backend";
 import type { Task } from "@/lib/types";
 import type { RenderMode, Transport } from "@/lib/useTaskStream";
 
@@ -23,6 +23,10 @@ export default async function TaskPage({
   const r = await backendFetch(`/v1/tasks/${encodeURIComponent(id)}`);
   if (r.status === 404) notFound();
   const task = (await r.json()) as Task;
+  // versions come from the server: regenerate / edit created tasks with parent_id = the task they replace
+  const all = await backendJson<Task[]>("/v1/tasks?limit=200");
+  const parent = all.find((t) => t.id === task.parent_id);
+  const children = all.filter((t) => t.parent_id === task.id).reverse();
   // ?transport= / ?render= switch the stream client for the 18b comparisons; the defaults are what ships
   const transport = TRANSPORTS.find((t) => t === query.transport) ?? "fetch";
   const render = RENDERS.find((m) => m === query.render) ?? "frame";
@@ -33,7 +37,24 @@ export default async function TaskPage({
       </p>
       <h1>任务</h1>
       <p className="question">{task.question}</p>
-      <TaskView taskId={task.id} transport={transport} render={render} />
+      {(parent || children.length > 0) && (
+        <nav aria-label="版本">
+          <ul className="versions">
+            {parent && (
+              <li>
+                上一版: <Link href={`/tasks/${parent.id}`}>{parent.question}</Link>{" "}
+                <span className="meta">{parent.status}</span>
+              </li>
+            )}
+            {children.map((c) => (
+              <li key={c.id}>
+                新版本: <Link href={`/tasks/${c.id}`}>{c.question}</Link> <span className="meta">{c.status}</span>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      <TaskView key={task.id} task={task} transport={transport} render={render} />
     </main>
   );
 }

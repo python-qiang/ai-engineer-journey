@@ -118,6 +118,10 @@ class TaskService:
             columns = [r[1] for r in self.meta.execute("PRAGMA table_info(task_meta)")]
             if "owner" not in columns:  # databases created before 17e
                 self.meta.execute("ALTER TABLE task_meta ADD COLUMN owner TEXT")
+            if (
+                "parent_id" not in columns
+            ):  # regenerate / edit link a task to the one it replaces (18c)
+                self.meta.execute("ALTER TABLE task_meta ADD COLUMN parent_id TEXT")
 
     def _schedule(self, task_id: str, index, resume=None) -> None:
         with self.count_lock:
@@ -181,17 +185,39 @@ class TaskService:
             time.sleep(0.05)
         return {"still_running": self.running}
 
-    def submit(self, repo_id: str, question: str, owner: str = "anonymous") -> dict:
+    def submit(
+        self,
+        repo_id: str,
+        question: str,
+        owner: str = "anonymous",
+        parent_id: str | None = None,
+    ) -> dict:
+        """parent_id: the task this one regenerates or edits; it must be the same owner's (else TaskNotFound)."""
+        if parent_id is not None and self.get(parent_id)["owner"] != owner:
+            raise TaskNotFound(parent_id)
         index = self.repos.index(repo_id)
         self.check_capacity()
         task_id = uuid.uuid4().hex
         self.store.create(task_id, question)
         with self.meta_lock, self.meta:
             self.meta.execute(
-                "INSERT INTO task_meta VALUES (?, ?, ?)", (task_id, repo_id, owner)
+                "INSERT INTO task_meta (task_id, repo_id, owner, parent_id) VALUES (?, ?, ?, ?)",
+                (task_id, repo_id, owner, parent_id),
             )
         self._schedule(task_id, index)
         return self.get(task_id)
+
+    def list_for(self, owner: str | None, limit: int = 50) -> list[dict]:
+        """Newest first; owner None = every owner (auth off)."""
+        with self.meta_lock:
+            ids = [
+                r[0]
+                for r in self.meta.execute(
+                    "SELECT task_id FROM task_meta WHERE ? IS NULL OR owner = ? ORDER BY rowid DESC LIMIT ?",
+                    (owner, owner, limit),
+                )
+            ]
+        return [self.get(i) for i in ids]
 
     def get(self, task_id: str) -> dict:
         try:
@@ -200,12 +226,14 @@ class TaskService:
             raise TaskNotFound(task_id) from e
         with self.meta_lock:
             row = self.meta.execute(
-                "SELECT repo_id, owner FROM task_meta WHERE task_id = ?", (task_id,)
+                "SELECT repo_id, owner, parent_id FROM task_meta WHERE task_id = ?",
+                (task_id,),
             ).fetchone()
         return {
             "id": task_id,
             "repo_id": row[0] if row else None,
             "owner": row[1] if row else None,
+            "parent_id": row[2] if row else None,
             "question": task["question"],
             "status": task["status"],
             "result": task["result"],

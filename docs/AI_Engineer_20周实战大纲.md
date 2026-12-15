@@ -3150,6 +3150,8 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 - 18b（2026-12-15）：事件类型 + SSE 解析器 + reducer + hook，vitest 9 个。真浏览器实测：按帧合并渲染次数少 15-19 倍（纯文本时都不卡）；
   后端 kill -9 重启，fetch 流接上，EventSource 经 BFF（重连撞上 502）和直连（token 签名密钥变了 / 60 秒过期）都永久断开；6 个 SSE 后同源第 7 个页面加载不出来。
   修了后端 `tool_start.args` 是 Python repr 的问题。见 week18 notes §3
+- 18c（2026-12-15）：后端 `GET /v1/tasks` + `parent_id`；停止 / 重新生成 / 编辑 / 版本链接 / 服务端历史。关页面后任务照样跑完；**最后一次模型调用流式作答时按停止原来没用**
+  （运行时只在两步之间看标记，break 出 stream 循环 LangGraph 仍把节点做完），改成在 token 回调里抛异常，停止后 0.2-1.4 秒结束。见 week18 notes §4
 
 #### 本周验收标准
 

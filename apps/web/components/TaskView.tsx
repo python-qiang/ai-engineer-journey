@@ -1,5 +1,7 @@
 "use client";
 
+import TaskControls from "@/components/TaskControls";
+import type { Task } from "@/lib/types";
 import { type RenderMode, type Transport, useTaskStream } from "@/lib/useTaskStream";
 import { type TaskState, type TimelineItem, visibleAnswer } from "@/lib/taskReducer";
 
@@ -51,15 +53,15 @@ function Item({ item }: { item: TimelineItem }) {
 }
 
 export default function TaskView({
-  taskId,
+  task,
   transport,
   render,
 }: {
-  taskId: string;
+  task: Task;
   transport?: Transport;
   render?: RenderMode;
 }) {
-  const s = useTaskStream(taskId, { transport, render });
+  const s = useTaskStream(task.id, { transport, render });
   const answer = visibleAnswer(s);
   const streaming = !s.ended && !!answer && !s.result;
   return (
@@ -75,6 +77,7 @@ export default function TaskView({
       <p role="status" aria-live="polite" className="activity">
         {activity(s)}
       </p>
+      <TaskControls task={task} ended={s.ended} status={s.status} />
       <section aria-labelledby="timeline-title">
         <h2 id="timeline-title">执行过程</h2>
         <ol className="timeline">
@@ -94,6 +97,7 @@ export default function TaskView({
           {answer}
           {streaming && <span className="cursor" aria-hidden="true" />}
         </div>
+        {s.ended && s.status === "cancelled" && answer && <p className="meta">已停止, 上面的回答没有写完。</p>}
       </section>
     </div>
   );

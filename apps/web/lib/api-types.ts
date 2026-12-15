@@ -161,6 +161,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tasks
+         * @description 自己的任务, 新的在前(前端的历史列表以这里为准, 不存在浏览器里)。
+         */
+        get: operations["list_tasks_v1_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -446,6 +466,11 @@ export interface components {
             created_at: number;
             /** Id */
             id: string;
+            /**
+             * Parent Id
+             * @description 这个任务是从哪个任务重新生成或编辑出来的
+             */
+            parent_id?: string | null;
             /** Question */
             question: string;
             /** Repo Id */
@@ -464,6 +489,16 @@ export interface components {
             status: string;
             /** Updated At */
             updated_at: number;
+        };
+        /** TaskSubmit */
+        TaskSubmit: {
+            /**
+             * Parent Id
+             * @description 重新生成 / 编辑后重发时, 被替代的那个任务的 id(只能是自己的任务)
+             */
+            parent_id?: string | null;
+            /** Question */
+            question: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -797,7 +832,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RepoAsk"];
+                "application/json": components["schemas"]["TaskSubmit"];
             };
         };
         responses: {
@@ -826,6 +861,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tasks_v1_tasks_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"][];
                 };
             };
             /** @description Validation Error */
