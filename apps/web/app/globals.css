@@ -253,3 +253,91 @@ button.secondary {
 .source div {
   white-space: pre;
 }
+
+.report table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.report th,
+.report td {
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.report td p {
+  margin: 0;
+}
+
+.badge {
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+
+.badge-confirmed {
+  color: var(--ok);
+}
+
+.badge-inferred {
+  color: var(--warn);
+}
+
+.badge-verify,
+.badge-unknown {
+  color: var(--muted);
+}
+
+.check {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.check-missing,
+.check-line,
+.flag {
+  color: var(--bad);
+}
+
+tr.overclaimed {
+  background: #fdecea;
+}
+
+.approval {
+  border: 2px solid var(--warn);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 12px 0;
+  background: #fffbea;
+}
+
+.approval textarea,
+.approval input {
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px;
+  margin: 4px 0 8px;
+}
+
+.approval .row input {
+  width: auto;
+  flex: 1;
+  margin: 0;
+}
+
+.approval dl div {
+  display: flex;
+  gap: 8px;
+}
+
+.approval dt {
+  color: var(--muted);
+}
+
+.approval dd {
+  margin: 0;
+}

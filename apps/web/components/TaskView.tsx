@@ -1,6 +1,9 @@
 "use client";
 
+import ApprovalCard from "@/components/ApprovalCard";
+import EvidenceReport from "@/components/EvidenceReport";
 import Markdown, { type MarkdownEngine } from "@/components/Markdown";
+import { stripEvidenceTable } from "@/lib/evidence";
 import TaskControls from "@/components/TaskControls";
 import type { Task } from "@/lib/types";
 import { type RenderMode, type Transport, useTaskStream } from "@/lib/useTaskStream";
@@ -65,7 +68,9 @@ export default function TaskView({
   engine?: MarkdownEngine;
 }) {
   const s = useTaskStream(task.id, { transport, render });
-  const answer = visibleAnswer(s);
+  const evidence = s.result?.evidence ?? [];
+  // once the evidence table is parsed it is shown as the report; while streaming it stays in the Markdown
+  const answer = evidence.length ? stripEvidenceTable(visibleAnswer(s)) : visibleAnswer(s);
   const streaming = !s.ended && !!answer && !s.result;
   return (
     <div className="task" data-status={s.status} data-ended={s.ended} data-last-event={s.lastEventId}>
@@ -81,6 +86,9 @@ export default function TaskView({
         {activity(s)}
       </p>
       <TaskControls task={task} ended={s.ended} status={s.status} />
+      {s.approval && s.approval.length > 0 && (
+        <ApprovalCard key={s.approval[0].id} taskId={task.id} requests={s.approval} />
+      )}
       <section aria-labelledby="timeline-title">
         <h2 id="timeline-title">执行过程</h2>
         <ol className="timeline">
@@ -102,6 +110,7 @@ export default function TaskView({
         </div>
         {s.ended && s.status === "cancelled" && answer && <p className="meta">已停止, 上面的回答没有写完。</p>}
       </section>
+      {evidence.length > 0 && <EvidenceReport rows={evidence} repoId={task.repo_id ?? ""} />}
     </div>
   );
 }

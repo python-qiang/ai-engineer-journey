@@ -23,7 +23,7 @@ from langchain_core.exceptions import ModelConnectionError, ModelRateLimitError
 from ..agent.models import is_transient_model_error
 from ..domain.answer import parse_evidence
 from .harness import AgentRuntime, Budget, TaskStore
-from .repos import RepoService
+from .repos import RepoService, check_evidence
 
 TERMINAL = frozenset({"succeeded", "failed", "cancelled", "stopped", "interrupted"})
 PUBLIC_EVENTS = frozenset(
@@ -341,7 +341,9 @@ class TaskService:
             task_id,
             "result",
             answer=answer,
-            evidence=[r.model_dump() for r in parse_evidence(answer)],
+            evidence=[
+                r.model_dump() for r in check_evidence(index, parse_evidence(answer))
+            ],
             stop_reason=report.get("stop_reason"),
             model_calls=report.get("model_calls"),
             tool_calls=[c["name"] for c in report.get("tool_calls_done", [])],

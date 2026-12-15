@@ -138,6 +138,45 @@ def read_snippet(index: "RepoIndex", path: str, line: int) -> dict:
     }
 
 
+LOCATION_RE = re.compile(
+    r"((?:[A-Za-z_][\w-]*/)+[\w-]+\.py):(\d+)|((?:docs/[\w./-]+|CHANGELOG)\.md)"
+)
+
+
+def check_evidence(index: "RepoIndex", rows: list) -> list:
+    """Each evidence row's first cited location, checked against the repository (no model involved).
+    A row marked 确认 whose location does not exist, or is a call site rather than a definition, is exactly the
+    kind of error week 16's graders counted; the UI shows it instead of trusting the label."""
+    starts = {f"{d.path}:{d.lineno}" for d in index.graph.defs.values()}
+    root = index.root.resolve()
+    lengths: dict[str, int] = {}
+
+    def length(path: str) -> int:
+        if path not in lengths:
+            target = (root / path).resolve()
+            ok = target.is_relative_to(root) and target.is_file()
+            lengths[path] = (
+                len(target.read_text(errors="replace").splitlines()) if ok else 0
+            )
+        return lengths[path]
+
+    for row in rows:
+        m = LOCATION_RE.search(row.evidence)
+        if not m:
+            continue
+        py, line, doc = m.groups()
+        if doc:
+            row.location = doc
+            row.location_status = "doc" if length(doc) else "missing"
+            continue
+        row.location = f"{py}:{line}"
+        if not 1 <= int(line) <= length(py):
+            row.location_status = "missing"
+        else:
+            row.location_status = "definition" if row.location in starts else "line"
+    return rows
+
+
 class RepoNotReady(Exception):
     def __init__(self, repo_id: str, status: str):
         super().__init__(f"repo {repo_id} is {status}")

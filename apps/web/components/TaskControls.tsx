@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { Problem, Task } from "@/lib/types";
 
@@ -21,8 +21,11 @@ export default function TaskControls({
   const [editing, setEditing] = useState(false);
   const [question, setQuestion] = useState(task.question);
   const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false); // state updates on the next render; two clicks in one tick would both pass
 
   async function stop() {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy("stop");
     setError(null);
     const r = await fetch(`/api/v1/tasks/${task.id}/cancel`, { method: "POST" });
@@ -31,6 +34,8 @@ export default function TaskControls({
   }
 
   async function resubmit(text: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy("submit");
     setError(null);
     const r = await fetch(`/api/v1/repos/${task.repo_id}/tasks`, {
@@ -44,6 +49,7 @@ export default function TaskControls({
     }
     const body = (await r.json().catch(() => ({}))) as Partial<Problem>;
     setError(`${r.status} ${body.title ?? ""}`);
+    inFlight.current = false;
     setBusy(null);
   }
 

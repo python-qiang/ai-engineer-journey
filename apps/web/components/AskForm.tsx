@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // only the unsent draft lives in the browser; tasks and answers come from the server
 const DRAFT_KEY = "codebase-intel:draft";
@@ -15,6 +15,7 @@ export default function AskForm({ repos }: { repos: Repo[] }) {
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false); // a second submit in the same tick would create a second task
 
   useEffect(() => {
     setQuestion(localStorage.getItem(DRAFT_KEY) ?? "");
@@ -27,7 +28,8 @@ export default function AskForm({ repos }: { repos: Repo[] }) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!question.trim() || !repoId) return;
+    if (!question.trim() || !repoId || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     const r = await fetch(`/api/v1/repos/${repoId}/tasks`, {
@@ -43,6 +45,7 @@ export default function AskForm({ repos }: { repos: Repo[] }) {
     }
     const body = (await r.json().catch(() => ({}))) as Partial<Problem>;
     setError(`${r.status} ${body.title ?? ""}${body.detail ? `: ${String(body.detail)}` : ""}`);
+    inFlight.current = false;
     setBusy(false);
   }
 

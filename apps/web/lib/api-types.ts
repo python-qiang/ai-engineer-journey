@@ -378,6 +378,16 @@ export interface components {
             confidence: "confirmed" | "inferred" | "verify" | "unknown";
             /** Evidence */
             evidence: string;
+            /**
+             * Location
+             * @description 证据里引用的第一个位置(文件:行号 或文档路径), 没有则为空
+             */
+            location?: string | null;
+            /**
+             * Location Status
+             * @description 服务端核对的结果: definition 是某个函数 / 方法的定义行; line 存在但不是定义行(常见于把调用处当成定义); doc 文档存在; missing 文件或行不存在。为空表示没有核对(没有位置, 或不是任务接口)
+             */
+            location_status?: ("definition" | "line" | "doc" | "missing") | null;
         };
         /** GitSource */
         GitSource: {
