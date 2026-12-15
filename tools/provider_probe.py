@@ -53,6 +53,8 @@ TARGETS = {
     "ark/doubao-seed-2.1-turbo": {"thinking": {"type": "disabled"}},
     "ark/doubao-seed-2.0-lite": {"thinking": {"type": "disabled"}},
     "ark/doubao-seed-2.0-mini": {"thinking": {"type": "disabled"}},
+    # 2026-12-15: new on Bailian, 1M free tokens (auto-stop on, expires 2027-03-15)
+    "deepseek-v4.1-flash-1214": {"enable_thinking": False},
 }
 THINKING_OFF = {
     "bailian": {"enable_thinking": False},

@@ -482,6 +482,9 @@ Kiro 的做法相同：system prompt 里只有 skill 目录（id + 描述），�
 
 额度列表里还有两笔用不了：`deepseek-v4-pro`（版本 260425，预览版）和 `doubao-seed-2-0-pro`，平台状态是 Shutdown（`arkcli api model.list_foundation_model_versions` 可查），调用返回 404。额度列表不会因为模型下线而去掉那一行，所以**额度在不等于能用**，接入前先查状态、发一次请求。
 
+2026-12-15 补：百炼新上 `deepseek-v4.1-flash-1214`（100 万免费额度，用完即停 ON，2027-03-15 到期），名字不带前缀直接用。同一组探测：各项正常，json_object / json_schema 都执行，`parallel_tool_calls=False` 执行；`required` + 天气问题时多调了一个股票工具、编了 symbol `AAPL`（和上表多数模型一样）。能力档先按同系列放"中"，还没在本项目的题上测过。
+(`doubao-seed-2-0-code` 的 50 万额度同样是 Shutdown 的预览版。)
+
 ### 9.6 用过的模型，按实际表现分档（2026-12-14，第 16 周之后回看）
 
 不是同一批题上的正面对比：每个模型参与的实验不同，很多实验强模型都到顶了。下面按"在有区分度的实验里的表现"粗分三档，档内不再细排。
