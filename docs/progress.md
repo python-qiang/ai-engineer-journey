@@ -15,7 +15,7 @@
 - 18-0（2026-12-15）：产品后端在 `apps/codebase-intel/`（不 import 周目录）。测试 `cd apps/codebase-intel && python -m pytest -q`（45 个，约 4 分钟，不调用模型）；
   假模型服务 `SERVICE_AUTH=off uvicorn codebase_intel.testing:fake_app --factory`（在 apps/codebase-intel 下，PYTHONPATH=.）。
   `.env.dev` 新增 `CODEBASE_INTEL_CACHE_DIR` / `CODEBASE_INTEL_REPOS_DIR` 指回学习仓库的缓存和 httpx 克隆。对比证据 `src/week18_frontend/18_0_extract_product.py`，见 week18 notes §1。
-  第 17 周的 `deploy/requirements.txt` 漏了 `mcp`（17g 之后没重新生成），周目录按规则不改，产品的清单已包含
+  第 17 周的 `deploy/requirements.txt` 漏了 `mcp`（17g 之后没重新生成），用户同意后已重新生成并验证镜像能 import
 - 前端要用、后端还没有的接口（18a-18f 里补在 `apps/codebase-intel`）：任务列表、源码片段、反馈、diff 提交
 
 - 复审（2026-12-15）：复审块和任务拆分（18-0、18a-18g）在大纲第 18 周。前端依赖从公司 Artifactory 的 `npm-remote`（npmjs 代理）装，写在 `apps/web/.npmrc`；

@@ -48,7 +48,7 @@ MCP 5、评估门槛 3。门槛测试占了约 100 秒（纯 Python 的 bootstra
 - 评估记录压缩后进仓库（`evals/results/`，2.5 MB，只留回答、工具调用次数和 token），独立仓库里的门槛也能跑；完整轨迹仍在 `devenv_temp/`
 
 **发现的问题**：第 17 周的 `deploy/requirements.txt` 漏了 `mcp`。它是 17f 生成的，17g 才加 MCP 接口，之后没有重新生成；
-现在用它重新构建第 17 周的镜像，`api.py` 一 import `mcp_surface` 就会失败。产品的依赖清单重新生成后有 `mcp`，少了
+现在用它重新构建第 17 周的镜像，`api.py` 一 import `mcp_surface` 就会失败。（2026-12-15 用户同意后已补：重新生成后只多了 mcp 和它的 10 个依赖，没有删掉任何包；重新构建的第 17 周镜像里 api 和 mcp 都能 import。）产品的依赖清单重新生成后有 `mcp`，少了
 pymupdf、python-docx、openpyxl、bs4、jieba、rank-bm25、onnxruntime 等（94 个包，原来 100 个）。镜像 465 MB（第 17 周 755 MB），
 只读根文件系统、uid 10001 下冒烟通过：/health、/ready 200，不带 key 401，仓库列表和仓库地图 200，镜像里没有 `.env*` 文件。
 
