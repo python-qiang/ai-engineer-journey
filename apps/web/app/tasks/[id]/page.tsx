@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import TaskView from "@/components/TaskView";
-import { backendFetch, backendJson } from "@/lib/backend";
+import { backendFetch, backendTry } from "@/lib/backend";
 import type { Task } from "@/lib/types";
 import type { RenderMode, Transport } from "@/lib/useTaskStream";
 import type { MarkdownEngine } from "@/components/Markdown";
@@ -24,9 +24,20 @@ export default async function TaskPage({
   const query = await searchParams;
   const r = await backendFetch(`/v1/tasks/${encodeURIComponent(id)}`);
   if (r.status === 404) notFound();
+  if (!r.ok) {
+    return (
+      <main>
+        <h1>任务</h1>
+        <p role="alert" className="error">
+          {r.status === 429 ? "请求太频繁, 过几秒刷新一下" : `后端暂时不可用(HTTP ${r.status}), 稍后刷新`}
+        </p>
+      </main>
+    );
+  }
   const task = (await r.json()) as Task;
   // versions come from the server: regenerate / edit created tasks with parent_id = the task they replace
-  const all = await backendJson<Task[]>("/v1/tasks?limit=200");
+  const listed = await backendTry<Task[]>("/v1/tasks?limit=200");
+  const all = "data" in listed ? listed.data : []; // versions are optional: leave them out rather than fail
   const parent = all.find((t) => t.id === task.parent_id);
   const children = all.filter((t) => t.parent_id === task.id).reverse();
   // ?transport= / ?render= switch the stream client for the 18b comparisons; the defaults are what ships

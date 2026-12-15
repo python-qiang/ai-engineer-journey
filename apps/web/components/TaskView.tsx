@@ -2,6 +2,7 @@
 
 import ApprovalCard from "@/components/ApprovalCard";
 import EvidenceReport from "@/components/EvidenceReport";
+import Feedback from "@/components/Feedback";
 import Markdown, { type MarkdownEngine } from "@/components/Markdown";
 import { stripEvidenceTable } from "@/lib/evidence";
 import TaskControls from "@/components/TaskControls";
@@ -111,6 +112,7 @@ export default function TaskView({
         {s.ended && s.status === "cancelled" && answer && <p className="meta">已停止, 上面的回答没有写完。</p>}
       </section>
       {evidence.length > 0 && <EvidenceReport rows={evidence} repoId={task.repo_id ?? ""} />}
+      {s.ended && (s.status === "succeeded" || s.status === "failed") && <Feedback taskId={task.id} />}
     </div>
   );
 }

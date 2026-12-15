@@ -23,10 +23,13 @@ from typing import Annotated, Literal
 from fastapi import (
     Depends,
     FastAPI,
+    File,
+    Form,
     Header,
     Query,
     Request,
     Response,
+    UploadFile,
     WebSocket,
     WebSocketDisconnect,
 )
@@ -39,6 +42,13 @@ from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..domain.answer import Answer
+from ..domain.diffs import (
+    MAX_DIFF_BYTES,
+    DiffRejected,
+    changed_definitions,
+    parse_unified_diff,
+)
+from ..runtime.feedback import regression_candidate
 from ..runtime.repos import (
     LocalSource,
     RepoNotFound,
@@ -126,6 +136,37 @@ class SourceSnippet(BaseModel):
     total_lines: int
     language: Literal["python", "markdown"]
     lines: list[str] = Field(description="第 start 到 end 行")
+
+
+class ChangedSymbol(BaseModel):
+    qualname: str
+    location: str
+
+
+class FeedbackIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rating: Literal["up", "down"]
+    comment: str | None = Field(None, max_length=500)
+
+
+class FeedbackOut(BaseModel):
+    task_id: str
+    rating: Literal["up", "down"]
+    comment: str | None
+    ts: float
+
+
+DIFF_SUFFIXES = (".diff", ".patch", ".txt")
+
+
+def diff_question(changed: list, depth: int) -> str:
+    listed = "、".join(
+        f"`{d.qualname.split('.', 2)[-1]}`({d.path}:{d.lineno})" for d in changed[:20]
+    )
+    return (
+        f"这次代码改动修改了: {listed}。{depth} 跳以内(只算静态分析确认的调用), 哪些方法会受影响? "
+        "证据表里每个受影响方法一行, 证据写它定义所在的 文件:行号。"
+    )
 
 
 class TaskSubmit(RepoAsk):
@@ -443,6 +484,10 @@ def create_app(
             request, 404, "source-not-found", "Source not found", "No such file or line"
         )
 
+    @app.exception_handler(DiffRejected)
+    async def diff_rejected(request: Request, exc: DiffRejected):
+        return problem(request, 422, "diff-rejected", "Diff rejected", str(exc))
+
     @app.exception_handler(RepoNotReady)
     async def repo_not_ready(request: Request, exc: RepoNotReady):
         return problem(
@@ -600,6 +645,87 @@ def create_app(
         )
         response.headers["Location"] = f"/v1/tasks/{task['id']}"
         return TaskOut(**task)
+
+    @app.post(
+        "/v1/repos/{repo_id}/diff",
+        status_code=202,
+        responses={
+            404: {"model": Problem},
+            409: {"model": Problem},
+            422: {"model": Problem},
+        },
+    )
+    async def submit_diff(
+        repo_id: str,
+        diff: Annotated[
+            UploadFile, File(description="git diff / .patch 文件, 最大 60 KB")
+        ],
+        tasks: TasksDep,
+        repos: ReposDep,
+        user: SpenderDep,
+        depth: Annotated[int, Form(ge=1, le=3)] = 2,
+    ) -> dict:
+        """上传一个 diff: 服务端按调用图找出它改了哪些函数 / 方法(不用模型), 再提交一个影响分析任务。"""
+        name = diff.filename or ""
+        if not name.lower().endswith(DIFF_SUFFIXES):
+            raise DiffRejected(f"expected a {' / '.join(DIFF_SUFFIXES)} file")
+        raw = await diff.read(MAX_DIFF_BYTES + 1)
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as e:
+            raise DiffRejected("the diff is not UTF-8 text") from e
+        files = parse_unified_diff(text)
+        index = await run_in_threadpool(repos.index, repo_id)
+        changed, ignored = changed_definitions(index.graph, files)
+        if not changed:
+            raise DiffRejected(
+                "no function or method of this repository is changed"
+                + (
+                    f" (files not in the repository: {', '.join(ignored[:5])})"
+                    if ignored
+                    else ""
+                )
+            )
+        task = await run_in_threadpool(
+            tasks.submit, repo_id, diff_question(changed, depth), user.owner
+        )
+        return {
+            "task": TaskOut(**task).model_dump(),
+            "changed": [
+                ChangedSymbol(
+                    qualname=d.qualname, location=f"{d.path}:{d.lineno}"
+                ).model_dump()
+                for d in changed
+            ],
+            "ignored_files": ignored,
+        }
+
+    @app.post("/v1/tasks/{task_id}/feedback", responses={404: {"model": Problem}})
+    def give_feedback(
+        task: Annotated[dict, Depends(existing_task)], body: FeedbackIn, tasks: TasksDep
+    ) -> FeedbackOut:
+        """👍 / 👎(可附一句话); 同一个任务再评一次会覆盖。👎 的任务可以导出成回归用例候选。"""
+        return FeedbackOut(
+            **tasks.feedback.set(task["id"], task["owner"], body.rating, body.comment)
+        )
+
+    @app.get("/v1/tasks/{task_id}/feedback", responses={404: {"model": Problem}})
+    def read_feedback(
+        task: Annotated[dict, Depends(existing_task)], tasks: TasksDep
+    ) -> FeedbackOut | None:
+        found = tasks.feedback.get(task["id"])
+        return FeedbackOut(**found) if found else None
+
+    @app.get("/v1/feedback/export", responses={403: {"model": Problem}})
+    def export_feedback(tasks: TasksDep, user: UserDep) -> list[dict]:
+        """admin: 所有 👎 的任务, 整理成回归用例候选(expected 为空, 要人补上标准答案才能进评估集)。"""
+        if user.role != "admin":
+            raise Forbidden("only admins can export feedback")
+        out = []
+        for fb in tasks.feedback.down():
+            task = tasks.get(fb["task_id"])
+            out.append(regression_candidate(task, fb, tasks.result_event(task["id"])))
+        return out
 
     @app.get("/v1/tasks")
     def list_tasks(

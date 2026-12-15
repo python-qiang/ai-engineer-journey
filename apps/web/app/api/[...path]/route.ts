@@ -9,11 +9,14 @@ const ROUTES: [string, RegExp][] = [
   ["GET", new RegExp(`^v1/repos/${ID}/map$`)],
   ["GET", new RegExp(`^v1/repos/${ID}/source$`)],
   ["POST", new RegExp(`^v1/repos/${ID}/tasks$`)],
+  ["POST", new RegExp(`^v1/repos/${ID}/diff$`)],
   ["GET", new RegExp(`^v1/tasks$`)],
   ["GET", new RegExp(`^v1/tasks/${ID}$`)],
   ["GET", new RegExp(`^v1/tasks/${ID}/events$`)],
   ["POST", new RegExp(`^v1/tasks/${ID}/cancel$`)],
   ["POST", new RegExp(`^v1/tasks/${ID}/decision$`)],
+  ["GET", new RegExp(`^v1/tasks/${ID}/feedback$`)],
+  ["POST", new RegExp(`^v1/tasks/${ID}/feedback$`)],
   // a 60-second token for one task, only for the "direct EventSource to the backend" comparison (18b)
   ["POST", new RegExp(`^v1/tasks/${ID}/stream-token$`)],
 ];
@@ -40,10 +43,11 @@ async function proxy(request: Request, { params }: Context): Promise<Response> {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  let body: string | undefined;
+  let body: ArrayBuffer | undefined;
   if (request.method === "POST") {
-    body = await request.text();
-    if (new TextEncoder().encode(body).length > MAX_BODY) return problem(413, "Payload Too Large");
+    // bytes, not text: a multipart upload must reach the backend exactly as sent (boundary, file bytes)
+    body = await request.arrayBuffer();
+    if (body.byteLength > MAX_BODY) return problem(413, "Payload Too Large");
   }
   const search = new URL(request.url).search;
   let upstream: Response;

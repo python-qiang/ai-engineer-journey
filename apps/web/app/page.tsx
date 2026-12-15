@@ -1,17 +1,30 @@
 import Link from "next/link";
 
 import AskForm from "@/components/AskForm";
-import { backendJson } from "@/lib/backend";
+import DiffUpload from "@/components/DiffUpload";
+import { backendTry } from "@/lib/backend";
 import type { Repo, Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   // a server component: it calls the backend directly (no BFF hop), the key never leaves the server
-  const [repos, tasks] = await Promise.all([
-    backendJson<Repo[]>("/v1/repos"),
-    backendJson<Task[]>("/v1/tasks?limit=20"),
+  const [loaded, listed] = await Promise.all([
+    backendTry<Repo[]>("/v1/repos"),
+    backendTry<Task[]>("/v1/tasks?limit=20"),
   ]);
+  const tasks = "data" in listed ? listed.data : null;
+  if (!("data" in loaded)) {
+    return (
+      <main>
+        <h1>Codebase Intelligence</h1>
+        <p role="alert" className="error">
+          {loaded.status === 429 ? "请求太频繁, 过几秒刷新一下" : `后端暂时不可用(HTTP ${loaded.status}), 稍后刷新`}
+        </p>
+      </main>
+    );
+  }
+  const repos = loaded.data;
   return (
     <main>
       <h1>Codebase Intelligence</h1>
@@ -30,9 +43,15 @@ export default async function Home() {
         <h2 id="ask-title">提问</h2>
         <AskForm repos={repos} />
       </section>
+      <section aria-labelledby="diff-title">
+        <h2 id="diff-title">分析一个改动(diff)</h2>
+        <DiffUpload repos={repos} />
+      </section>
       <section aria-labelledby="history-title">
         <h2 id="history-title">最近的任务</h2>
-        {tasks.length === 0 ? (
+        {tasks === null ? (
+          <p className="meta">最近的任务暂时加载不了, 稍后刷新</p>
+        ) : tasks.length === 0 ? (
           <p className="meta">还没有任务</p>
         ) : (
           <ul className="history">

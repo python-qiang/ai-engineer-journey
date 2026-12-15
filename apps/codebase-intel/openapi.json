@@ -80,6 +80,29 @@
     "title": "AskRequest",
     "type": "object"
    },
+   "Body_submit_diff_v1_repos__repo_id__diff_post": {
+    "properties": {
+     "depth": {
+      "default": 2,
+      "maximum": 3.0,
+      "minimum": 1.0,
+      "title": "Depth",
+      "type": "integer"
+     },
+     "diff": {
+      "contentMediaType": "application/octet-stream",
+      "description": "git diff / .patch 文件, 最大 60 KB",
+      "format": "binary",
+      "title": "Diff",
+      "type": "string"
+     }
+    },
+    "required": [
+     "diff"
+    ],
+    "title": "Body_submit_diff_v1_repos__repo_id__diff_post",
+    "type": "object"
+   },
    "Decision": {
     "additionalProperties": false,
     "properties": {
@@ -200,6 +223,75 @@
      "confidence"
     ],
     "title": "EvidenceRow",
+    "type": "object"
+   },
+   "FeedbackIn": {
+    "additionalProperties": false,
+    "properties": {
+     "comment": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     },
+     "rating": {
+      "enum": [
+       "up",
+       "down"
+      ],
+      "title": "Rating",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rating"
+    ],
+    "title": "FeedbackIn",
+    "type": "object"
+   },
+   "FeedbackOut": {
+    "properties": {
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     },
+     "rating": {
+      "enum": [
+       "up",
+       "down"
+      ],
+      "title": "Rating",
+      "type": "string"
+     },
+     "task_id": {
+      "title": "Task Id",
+      "type": "string"
+     },
+     "ts": {
+      "title": "Ts",
+      "type": "number"
+     }
+    },
+    "required": [
+     "task_id",
+     "rating",
+     "comment",
+     "ts"
+    ],
+    "title": "FeedbackOut",
     "type": "object"
    },
    "GitSource": {
@@ -713,6 +805,40 @@
     "summary": "Ask"
    }
   },
+  "/v1/feedback/export": {
+   "get": {
+    "description": "admin: 所有 👎 的任务, 整理成回归用例候选(expected 为空, 要人补上标准答案才能进评估集)。",
+    "operationId": "export_feedback_v1_feedback_export_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Export Feedback V1 Feedback Export Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Forbidden"
+     }
+    },
+    "summary": "Export Feedback"
+   }
+  },
   "/v1/repos": {
    "get": {
     "operationId": "list_repos_v1_repos_get",
@@ -898,6 +1024,78 @@
      }
     },
     "summary": "Ask Repo"
+   }
+  },
+  "/v1/repos/{repo_id}/diff": {
+   "post": {
+    "description": "上传一个 diff: 服务端按调用图找出它改了哪些函数 / 方法(不用模型), 再提交一个影响分析任务。",
+    "operationId": "submit_diff_v1_repos__repo_id__diff_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "repo_id",
+      "required": true,
+      "schema": {
+       "title": "Repo Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_submit_diff_v1_repos__repo_id__diff_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Submit Diff V1 Repos  Repo Id  Diff Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     }
+    },
+    "summary": "Submit Diff"
    }
   },
   "/v1/repos/{repo_id}/map": {
@@ -1437,6 +1635,121 @@
      }
     },
     "summary": "Task Events"
+   }
+  },
+  "/v1/tasks/{task_id}/feedback": {
+   "get": {
+    "operationId": "read_feedback_v1_tasks__task_id__feedback_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/FeedbackOut"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Read Feedback V1 Tasks  Task Id  Feedback Get"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read Feedback"
+   },
+   "post": {
+    "description": "👍 / 👎(可附一句话); 同一个任务再评一次会覆盖。👎 的任务可以导出成回归用例候选。",
+    "operationId": "give_feedback_v1_tasks__task_id__feedback_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeedbackIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeedbackOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Give Feedback"
    }
   },
   "/v1/tasks/{task_id}/stream-token": {

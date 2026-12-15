@@ -22,6 +22,7 @@ from langchain_core.exceptions import ModelConnectionError, ModelRateLimitError
 
 from ..agent.models import is_transient_model_error
 from ..domain.answer import parse_evidence
+from .feedback import FeedbackStore
 from .harness import AgentRuntime, Budget, TaskStore
 from .repos import RepoService, check_evidence
 
@@ -110,6 +111,7 @@ class TaskService:
         self.claim_lock = threading.Lock()
         self.resuming: set[str] = set()
         self.meta = sqlite3.connect(store_path(store), check_same_thread=False)
+        self.feedback = FeedbackStore(Path(store_path(store)))
         self.meta_lock = threading.Lock()
         with self.meta_lock, self.meta:
             self.meta.execute(
@@ -218,6 +220,10 @@ class TaskService:
                 )
             ]
         return [self.get(i) for i in ids]
+
+    def result_event(self, task_id: str) -> dict | None:
+        events = self.store.events_after(task_id, limit=None)
+        return next((e for e in reversed(events) if e["type"] == "result"), None)
 
     def get(self, task_id: str) -> dict:
         try:

@@ -137,4 +137,4 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 15: Agent Harness (15a Runtime 骨架, 15b 预算与死循环, 15c 隔离执行, 15d 护栏, 15e 自纠错, 15f 容错与降级)
 - [x] Week 16: 自动化评估 (16a 产品评估集与评分器, 16b 统计, 16c LLM 裁判校准, 16d Ragas, 16e Agent 与安全评估, 16f 审核 Agent 评估, 16g 评估驱动迭代与 GEPA)
 - [x] Week 17: FastAPI 产品后端 (17a 分层与事件循环, 17b 仓库导入与索引, 17c 长任务 + SSE, 17d WebSocket 与审批, 17e 鉴权限流与越权, 17f 恢复、关闭、压测与 Docker, 17g MCP 接口)
-- [ ] Week 18: 前端 UX (18-0 产品代码抽取 ✅, 18a Next.js + BFF + 类型契约 ✅, 18b 事件流渲染 ✅, 18c 交互控制 ✅, 18d 安全渲染 ✅, 18e 报告视图与审批 ✅, 18f-18g 进行中)
+- [ ] Week 18: 前端 UX (18-0 产品代码抽取 ✅, 18a Next.js + BFF + 类型契约 ✅, 18b 事件流渲染 ✅, 18c 交互控制 ✅, 18d 安全渲染 ✅, 18e 报告视图与审批 ✅, 18f diff 上传与反馈 ✅, 18g 进行中)

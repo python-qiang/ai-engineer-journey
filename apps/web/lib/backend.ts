@@ -16,3 +16,15 @@ export async function backendJson<T>(path: string): Promise<T> {
   if (!r.ok) throw new Error(`backend ${path}: HTTP ${r.status}`);
   return (await r.json()) as T;
 }
+
+/** For parts of a page that can be left out: a failed call (429 from the per-key rate limit, a restart) gives the
+ *  status instead of throwing, so the page still renders. All users of this BFF share one key, so one busy user
+ *  can push everyone into the same 429 (week 18 notes §7). */
+export async function backendTry<T>(path: string): Promise<{ data: T } | { status: number }> {
+  try {
+    const r = await backendFetch(path);
+    return r.ok ? { data: (await r.json()) as T } : { status: r.status };
+  } catch {
+    return { status: 502 };
+  }
+}

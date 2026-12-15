@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 18（前端 UX）进行中：18-0、18a-18e 完成（2026-12-15），下一个是 18f diff 上传与反馈**
+**Week 18（前端 UX）进行中：18-0、18a-18f 完成（2026-12-15），下一个是 18g 端到端验收**
+
+- 18f（2026-12-15）：**待第 19 周解决**：BFF 共用一个 key，后端按 key 限流等于全体用户共用一个桶（页面已能降级）。见 week18 notes §7
 
 - 18e（2026-12-15）：任务结果的证据带 `location_status`（服务端核对）；前端防重复提交统一用 ref。见 week18 notes §6
 
@@ -22,7 +24,7 @@
   假模型服务 `SERVICE_AUTH=off uvicorn codebase_intel.testing:fake_app --factory`（在 apps/codebase-intel 下，PYTHONPATH=.）。
   `.env.dev` 新增 `CODEBASE_INTEL_CACHE_DIR` / `CODEBASE_INTEL_REPOS_DIR` 指回学习仓库的缓存和 httpx 克隆。对比证据 `src/week18_frontend/18_0_extract_product.py`，见 week18 notes §1。
   第 17 周的 `deploy/requirements.txt` 漏了 `mcp`（17g 之后没重新生成），用户同意后已重新生成并验证镜像能 import
-- 前端要用、后端还没有的接口（18a-18f 里补在 `apps/codebase-intel`）：任务列表（18c 已加）、源码片段（18d 已加）、反馈、diff 提交
+- 前端要用、后端还没有的接口（18a-18f 里补在 `apps/codebase-intel`）：任务列表（18c 已加）、源码片段（18d 已加）、反馈和 diff 提交（18f 已加）
 
 - 复审（2026-12-15）：复审块和任务拆分（18-0、18a-18g）在大纲第 18 周。前端依赖从公司 Artifactory 的 `npm-remote`（npmjs 代理）装，写在 `apps/web/.npmrc`；
   BFF 持有 key；不用 Vercel AI SDK 的 useChat；§5 改成 diff 上传，图片 / 语音见 cross_week_deferrals D4。任务说明是 `src/week18_frontend/18x_*.md`

@@ -32,7 +32,11 @@ def wait_http(url: str, proc, timeout=90):
         except httpx.HTTPError:
             pass
         if proc.poll() is not None:
-            raise RuntimeError(proc.stderr.read().decode()[-2000:])
+            raise RuntimeError(
+                proc.stderr.read().decode()[-2000:]
+                if proc.stderr
+                else "exited, see the log"
+            )
         time.sleep(0.1)
     raise RuntimeError(f"{url} did not come up")
 
@@ -127,6 +131,9 @@ class Stack:
                 .splitlines()[-1]
             )
         self.start_backend()
+        RESULTS.mkdir(parents=True, exist_ok=True)
+        # the Next.js server log (server component errors land here); one file per stack name
+        self.next_log = open(RESULTS / f"next-{self.data.name}.log", "w")
         self.next = subprocess.Popen(
             ["npx", "next", "start", "-H", "127.0.0.1", "-p", str(WEB_PORT)],
             cwd=WEB,
@@ -136,8 +143,8 @@ class Stack:
                 "BACKEND_URL": self.api,
                 "CODEBASE_INTEL_API_KEY": self.key,
             },
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
+            stdout=self.next_log,
+            stderr=subprocess.STDOUT,
             start_new_session=True,
         )
         wait_http(self.web + "/", self.next)
@@ -145,15 +152,21 @@ class Stack:
 
     def __exit__(self, *exc):
         stop(self.next)
+        self.next_log.close()
         stop(self.backend)
         shutil.rmtree(self.data, ignore_errors=True)
 
     def submit(self, question="改了 Client.send 会影响什么?") -> str:
-        r = httpx.post(
-            f"{self.web}/api/v1/repos/httpx/tasks",
-            json={"question": question},
-            timeout=30,
-        )
+        """429 (the per-user limit of running tasks) is waited out: earlier scenario tasks may still be finishing."""
+        for _ in range(60):
+            r = httpx.post(
+                f"{self.web}/api/v1/repos/httpx/tasks",
+                json={"question": question},
+                timeout=30,
+            )
+            if r.status_code != 429:
+                break
+            time.sleep(0.5)
         r.raise_for_status()
         return r.json()["id"]
 
