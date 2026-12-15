@@ -83,12 +83,15 @@ class TaskService:
         agent_factory: Callable,
         workers: int = 4,
         budget: Budget = DEFAULT_BUDGET,
+        usage_hook: Callable | None = None,
     ):
+        """usage_hook(owner, tokens) is called after every run with the model tokens that run spent (17e)."""
         self.store = store
         self.checkpoint_path = checkpoint_path
         self.repos = repos
         self.agent_factory = agent_factory
         self.budget = budget
+        self.usage_hook = usage_hook
         self.executor = ThreadPoolExecutor(workers, thread_name_prefix="task")
         self.claim_lock = threading.Lock()
         self.resuming: set[str] = set()
@@ -96,15 +99,20 @@ class TaskService:
         self.meta_lock = threading.Lock()
         with self.meta_lock, self.meta:
             self.meta.execute(
-                "CREATE TABLE IF NOT EXISTS task_meta (task_id TEXT PRIMARY KEY, repo_id TEXT)"
+                "CREATE TABLE IF NOT EXISTS task_meta (task_id TEXT PRIMARY KEY, repo_id TEXT, owner TEXT)"
             )
+            columns = [r[1] for r in self.meta.execute("PRAGMA table_info(task_meta)")]
+            if "owner" not in columns:  # databases created before 17e
+                self.meta.execute("ALTER TABLE task_meta ADD COLUMN owner TEXT")
 
-    def submit(self, repo_id: str, question: str) -> dict:
+    def submit(self, repo_id: str, question: str, owner: str = "anonymous") -> dict:
         index = self.repos.index(repo_id)
         task_id = uuid.uuid4().hex
         self.store.create(task_id, question)
         with self.meta_lock, self.meta:
-            self.meta.execute("INSERT INTO task_meta VALUES (?, ?)", (task_id, repo_id))
+            self.meta.execute(
+                "INSERT INTO task_meta VALUES (?, ?, ?)", (task_id, repo_id, owner)
+            )
         self.executor.submit(self._run, task_id, index)
         return self.get(task_id)
 
@@ -115,11 +123,12 @@ class TaskService:
             raise TaskNotFound(task_id) from e
         with self.meta_lock:
             row = self.meta.execute(
-                "SELECT repo_id FROM task_meta WHERE task_id = ?", (task_id,)
+                "SELECT repo_id, owner FROM task_meta WHERE task_id = ?", (task_id,)
             ).fetchone()
         return {
             "id": task_id,
             "repo_id": row[0] if row else None,
+            "owner": row[1] if row else None,
             "question": task["question"],
             "status": task["status"],
             "result": task["result"],
@@ -156,6 +165,21 @@ class TaskService:
         )
         return task
 
+    def active_count(self, owner: str) -> int:
+        """Tasks of this owner that hold or wait for a worker."""
+        with self.meta_lock:
+            ids = [
+                r[0]
+                for r in self.meta.execute(
+                    "SELECT task_id FROM task_meta WHERE owner = ?", (owner,)
+                )
+            ]
+        return sum(
+            1
+            for i in ids
+            if self.store.get(i)["status"] in ("pending", "running", "cancelling")
+        )
+
     def events(self, task_id: str, after_id: int = 0) -> list[dict]:
         return [
             {k: v for k, v in e.items() if k not in ("pid", "run_id")}
@@ -164,12 +188,20 @@ class TaskService:
         ]
 
     def _run(self, task_id: str, index, resume=None) -> None:
+        before = self.store.last_event_id(task_id)
         try:
             if self.store.get(task_id)["status"] == "cancelled":  # while queued
                 return
             self._run_agent(task_id, index, resume)
         finally:
             self.resuming.discard(task_id)
+            if self.usage_hook is not None:
+                spent = sum(
+                    e["input_tokens"] + e["output_tokens"]
+                    for e in self.store.events_after(task_id, before, limit=None)
+                    if e["type"] == "model_end"
+                )
+                self.usage_hook(self.get(task_id)["owner"], spent)
             status = self.store.get(task_id)["status"]
             if status != "awaiting_input":  # the stream stays open until the decision
                 self.store.log(task_id, "end", status=status)

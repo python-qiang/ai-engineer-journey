@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 17（FastAPI 后端）进行中：17a-17d 完成（2026-12-14），下一个是 17e 工程化（鉴权、限流、CORS、越权测试）**
+**Week 17（FastAPI 后端）进行中：17a-17e 完成（2026-12-14），下一个是 17f 服务化收尾（lifespan、并发上限、压测、Docker）**
+
+- 17e（2026-12-14）：`service/security.py`（KeyStore 只存哈希、令牌桶、每日 token 用量、stream token）；api 加鉴权依赖、归属检查（别人的任务 404）、CORS、64 KB 请求体上限、JSON 访问日志 + trace_id。攻击表 23/23；限流三种 429；真实任务记账和事件 token 一致（3,764）。main 默认开鉴权，`issue-key` 签发。见 week17 notes §5
 
 - 17d（2026-12-14）：`service/actions.py`（需审批的 post_review_comment + 幂等键）；harness 加 `awaiting_input` 状态和 `run(resume=)`；`/v1/tasks/{id}/decision` 和 `/v1/tasks/{id}/ws`。两种通道行为一致；双击批准只恢复一次；取消都约 1.1 秒（等模型调用）；20 个并发审批全部成功。**产品用 SSE + REST**（WebSocket 代码多一倍多，重连和鉴权要自己做）。SCNet 3 个场景约 2.8 万 token。见 week17 notes §4
 

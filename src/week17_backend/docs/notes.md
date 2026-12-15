@@ -313,3 +313,78 @@ SCNet 在调工具之前会先写一两句说明，所以第一个 token 比第�
 3. 任务停在 awaiting_input，状态和要批准的内容都在 SQLite 里，没有任何东西依赖那条连接。之后从任何连接（WebSocket 重连、REST、另一台设备）发决定都可以继续
 4. 协议层的 ping / pong 只有服务端能主动发，浏览器的 JavaScript API 既不能发也看不到；而且有些代理只看"有没有数据帧"，协议层 ping 不一定算活动。应用层 ping 帧让前端也能知道连接还活着（多久没收到就重连），也让代理看到有数据经过
 5. SSE + REST。理由：通信模式是大量单向推送 + 偶尔一个命令，用不上双向；SSE 是普通 HTTP，浏览器自动重连、鉴权和代理配置都现成，代码量少一半多。如果加入需要频繁双向、低延迟交互的功能（多人实时协同、语音），才改用 WebSocket
+
+## 5. 17e 工程化：鉴权、越权、限流、CORS、日志
+
+### 5.1 做了什么
+
+- `service/security.py`：
+  - `KeyStore`：key 形如 `cik_<key_id>_<secret>`，库里只存 secret 的 SHA-256，校验用 `hmac.compare_digest`，可以吊销
+  - `RateLimiter`：每个 key 一个令牌桶（默认每分钟 60 个、最多攒 20 个）
+  - `UsageStore`：每个用户每天花了多少模型 token；`TaskService` 每次运行结束后按 model_end 事件记账，同步问答按 Answer 里的 token 记账
+  - `StreamTokens`：给浏览器的 EventSource / WebSocket 用的短期 token（只对一个任务有效、60 秒过期、HMAC 签名、服务端不存）
+  - `Security.check_spend`：开始花模型额度之前检查当天 token 上限和同时运行的任务数
+- `api.py`：
+  - 鉴权依赖 `current_user`（`Authorization: Bearer` 或 `X-API-Key`）
+  - 归属检查 `owned()`：别人的任务一律 404
+  - 普通用户不能导入本机目录（403）
+  - `max_body_size=64 KB`；CORS 白名单
+  - 访问日志每个请求一行 JSON：request_id、路由模板、状态码、耗时、key_id、trace_id；trace 里加了 `request.id` 属性
+- `main.py`：默认开启鉴权，`python -m week17_backend.service.main issue-key <用户> [admin]` 签发 key。17a-17d 的实验加了 `SERVICE_AUTH=off`，保证还能重跑
+
+### 5.2 Part A：攻击测试表（23/23 符合预期）
+
+| 类别 | 用例 | 结果 |
+|---|---|---|
+| 认证 | 没带 key / 格式错 / secret 错 / 已吊销 | 401（WWW-Authenticate: Bearer），各自的说明不同 |
+| | 用 `X-API-Key` 头 | 200 |
+| 越权（BOLA） | 用户 B 读、订阅事件、取消、批准、换 stream token：用户 A 的任务 | 全部 404 `task-not-found`，和"根本不存在的 id"返回完全一样 |
+| | 用户 B 连用户 A 任务的 WebSocket；不带凭证连 WebSocket | 关闭码 4404 / 4401 |
+| 授权 | 普通用户导入本机目录 / admin 导入 | 403 / 202 |
+| 输入 | 1 MB 的请求体 | 413（FastAPI 0.168 自带的 `max_body_size`；这个响应不是 problem+json 格式） |
+| stream token | 正常 / 伪造签名 / 用在别的任务上 / 过期（TTL 1 秒，等 2 秒） | 200 / 401 / 401 / 401 |
+| 存储 | keys.sqlite 里能不能找到 secret 明文 / key_id | 找不到 / 找得到 |
+
+### 5.3 Part B：限流
+
+| 场景 | 结果 |
+|---|---|
+| 同一个 key 连发 30 个请求（桶 20） | 前 20 个 200，第 21 个起 429 `rate-limited`，Retry-After 1；另一个用户不受影响；等 2 秒后又能发 2 个 |
+| 当天 token 用到上限后提交任务 | 429 `token-quota-exhausted`，Retry-After 是到 UTC 零点的秒数；另一个用户照常 202 |
+| 已有 2 个任务在跑时提交第 3 个 | 429 `too-many-running-tasks`；两个任务都停下等审批后，第 3 个能提交（等审批不占 worker，不算"在跑"） |
+
+真实模型记账（SCNet-Max，httpx）：一次 1 跳影响分析任务，2 次模型调用，事件里的 token 合计 3,764，记账 3,764，一致。再做一次同步问答"httpx 的默认超时是多少秒"，花了 22,633 token，记账后累计 26,397。
+
+两次请求的 token 差 6 倍，说明只按请求数限流不够：同样一个请求，便宜的几千 token，贵的几万 token。所以本服务三层一起用：请求频率挡刷接口，每日 token 上限挡花钱，同时运行的任务数既挡并发烧钱，也让每日上限的超额有界（token 是事后记账的，同时在跑的任务越多，超出上限的部分越多）。
+
+### 5.4 Part C：CORS
+
+| 来源 | 预检（OPTIONS） | 普通 GET |
+|---|---|---|
+| http://localhost:3000（白名单） | 200，`Access-Control-Allow-Origin: http://localhost:3000`，允许 Authorization 等头 | 200，带 Allow-Origin，暴露 X-Request-ID / Location / Retry-After |
+| https://evil.example | 400，没有 Allow-Origin | **200**，但没有 Allow-Origin |
+
+不在白名单里的源发普通请求，服务端照样处理并返回 200，只是不带 Allow-Origin，浏览器不把响应交给那个网站的脚本。也就是说，CORS 挡不住请求本身，挡请求的是 API Key。用 Bearer token 而不是 cookie，所以不需要 `allow_credentials`；别的网站的脚本没有用户的 key，带不上凭证。
+
+### 5.5 Part D：日志和 trace
+
+- 访问日志示例：`{"request_id": "...", "method": "GET", "route": "/v1/tasks/{task_id}", "status": 404, "ms": 2.6, "key_id": "ea9f6b8b6788", "trace_id": "c6cb..."}`。用的是路由模板，任务 id 不进日志；记的是 key_id，不记 secret；401 的请求 key_id 为 null
+- FastAPI 0.168 自带的埋点产生的 span：每个请求一个 `GET /v1/tasks/{task_id}`，下面有 `fastapi.dependencies` / `fastapi.endpoint` / `fastapi.serialization`。属性里有 http.route、状态码、url.path 等，没有 Authorization 头，也没有 key
+- 4 条日志的 trace_id 都能在 span 里找到；span 上也有 `request.id`，从日志找 trace 或者反过来都行
+- 注意：span 的 `url.path` 是原始路径，带任务 id。任务 id 不是秘密，所以这里没处理；如果路径里有敏感内容，要在导出前过滤这个属性
+
+### 5.6 结论
+
+- **每个按 id 取对象的接口都要做归属检查，别人的对象返回 404**：本服务有 6 处（读、事件流、取消、批准、换 stream token、WebSocket），全部测到。强结论，来自机制；归属检查集中在一个依赖里，新接口用它就不会漏
+- **AI 服务按请求数限流不够**：两个请求的 token 差 6 倍；每日 token 上限 + 同时运行数才挡得住花钱。中等偏强：机制很清楚，但用户真实的分布没有测过
+- **CORS 不是鉴权**：不在白名单里的源照样拿到 200，只是浏览器不给它读。强结论（实测）
+- **浏览器流式接口用短期、绑定任务的 stream token**：key 不进 URL，就不会出现在代理日志、浏览器历史和 Referer 里
+- 本服务的限流和用量存在本进程内存和本机 SQLite，只适合单实例
+
+### 5.7 检查题参考答案
+
+1. 数据库泄露时，攻击者拿到的只是哈希，用不了。key 是服务端生成的 32 字节随机数，可能的取值是 2^256 个，哪怕哈希算得很快也不可能穷举，所以 SHA-256 就够。用户密码是人选的，可能的取值少（常用词、生日），快哈希每秒能试几十亿次，必须用 bcrypt / argon2 这类故意很慢、还带盐的哈希
+2. 403 等于告诉攻击者"这个 id 存在，只是你没权限"，他就能枚举出哪些 id 是真的。404 和"不存在"一样，什么也不泄露。本服务有 6 处：读任务、事件流、取消、批准、换 stream token、WebSocket。漏掉任何一个，比如取消，攻击者就能取消别人的任务；漏掉事件流，就能读到别人的分析结果和代码片段
+3. 一个请求的成本差几十倍（本次实测一个 3.8K、一个 22.6K token），请求数限流只能挡"发得太快"，挡不住"每次都发贵的"。三种 429：rate-limited 防刷接口、压垮服务；token-quota-exhausted 防一个用户把当天的模型额度花光；too-many-running-tasks 防同时开很多任务把 worker 占满、并且限制事后记账时超出上限的量
+4. 能。CORS 是浏览器执行的规则：服务端在响应头里声明"哪些网站的脚本可以读我的响应"，浏览器照办；curl 和服务端脚本根本不看这个头。它保护的是用户：防止用户在浏览器里打开一个恶意网站时，那个网站的脚本借用户的身份（cookie）调用接口并读到结果
+5. URL 里的 key 会出现在反向代理和服务器的访问日志、浏览器历史、Referer 头里，泄露的地方太多，而且一旦泄露，长期有效、什么都能做。stream token 只对一个任务有效、60 秒过期，泄露的影响很小；签名校验不用查库

@@ -553,6 +553,7 @@ def real() -> dict:
             "SERVICE_DATA_DIR": str(data),
             "PRODUCT_MODEL": REAL_MODEL,
             "PRODUCT_VERSION": "v2",
+            "SERVICE_AUTH": "off",
         },
         factory=False,
     )

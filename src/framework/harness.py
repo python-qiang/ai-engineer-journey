@@ -182,15 +182,24 @@ class TaskStore:
         ]
 
     def events_after(
-        self, task_id: str, after_id: int = 0, limit: int = 500
+        self, task_id: str, after_id: int = 0, limit: int | None = 500
     ) -> list[dict]:
         """Events with their ids, for streaming (week 17 SSE: the id is the Last-Event-ID a client resumes from)."""
+        sql = "SELECT id, ts, type, data FROM events WHERE task_id = ? AND id > ? ORDER BY id"
+        args = [task_id, after_id]
+        if limit is not None:
+            sql += " LIMIT ?"
+            args.append(limit)
         with self.lock:
-            rows = self.conn.execute(
-                "SELECT id, ts, type, data FROM events WHERE task_id = ? AND id > ? ORDER BY id LIMIT ?",
-                (task_id, after_id, limit),
-            ).fetchall()
+            rows = self.conn.execute(sql, args).fetchall()
         return [{"id": i, "ts": ts, "type": t, **json.loads(d)} for i, ts, t, d in rows]
+
+    def last_event_id(self, task_id: str) -> int:
+        with self.lock:
+            row = self.conn.execute(
+                "SELECT COALESCE(MAX(id), 0) FROM events WHERE task_id = ?", (task_id,)
+            ).fetchone()
+        return row[0]
 
     def recover_orphans(self) -> list[str]:
         """Tasks left in running / cancelling by a process that no longer exists -> interrupted (resumable)."""

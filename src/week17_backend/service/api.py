@@ -6,6 +6,8 @@ api.py - HTTP 适配层: 把 core.py 的 ProductService 接到 FastAPI 上
   500 不把异常内容返回给客户端(可能含路径、key 片段), 只写进服务端日志
 - ProductService 放在 app.state 上, 路由通过依赖注入拿; 测试可以换掉 app.state.service 或用 dependency_overrides
 - /v1/ask 是 `def` 路由: Agent 是同步代码, FastAPI 会把 def 路由放进线程池执行, 不堵事件循环(17a 实验)
+- 17e: security 不为 None 时, /v1 下的接口都要 API Key; 任务只有提交者能看(别人的任务一律 404, 不暴露是否存在);
+  花模型额度的接口先查当天 token 用量和同时运行的任务数; 访问日志每个请求一行 JSON, 不记录 Authorization
 """
 
 import asyncio
@@ -26,15 +28,27 @@ from fastapi import (
 )
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
+from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .core import Answer, ModelUnavailable, ProductService
-from .repos import RepoNotFound, RepoNotReady, RepoRejected, RepoService, RepoSpec
+from .repos import (
+    LocalSource,
+    RepoNotFound,
+    RepoNotReady,
+    RepoRejected,
+    RepoService,
+    RepoSpec,
+)
+from .security import AuthError, Forbidden, Principal, RateLimited, Security
 from .tasks import TaskConflict, TaskNotFound, TaskService
 
 log = logging.getLogger("service")
+access_log = logging.getLogger("service.access")
+ANONYMOUS = Principal(owner="anonymous", role="admin", key_id="-")
 
 RETRY_AFTER_SECONDS = 30
 SSE_POLL_SECONDS = 0.1
@@ -152,33 +166,173 @@ def get_tasks(request: Request) -> TaskService:
 TasksDep = Annotated[TaskService, Depends(get_tasks)]
 
 
-def existing_task(task_id: str, tasks: TasksDep) -> dict:
+def bearer(headers) -> str | None:
+    auth = headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return headers.get("x-api-key")
+
+
+def current_user(request: Request) -> Principal:
+    security: Security | None = request.app.state.security
+    if security is None:
+        return ANONYMOUS
+    token = bearer(request.headers)
+    if not token:
+        raise AuthError("missing API key: send Authorization: Bearer <key>")
+    user = security.keys.verify(token)
+    request.state.key_id = user.key_id
+    security.limiter.check(user.key_id)
+    return user
+
+
+UserDep = Annotated[Principal, Depends(current_user)]
+
+
+def stream_user(
+    request: Request, task_id: str, stream_token: str | None = None
+) -> Principal:
+    """EventSource cannot send headers: a stream token from POST /v1/tasks/{id}/stream-token works too."""
+    security: Security | None = request.app.state.security
+    if security is None or not stream_token:
+        return current_user(request)
+    owner = security.streams.verify(stream_token, task_id)
+    request.state.key_id = "stream-token"
+    return Principal(owner=owner, role="user", key_id="stream-token")
+
+
+def spender(request: Request, user: UserDep) -> Principal:
+    """For routes that spend model tokens: today's quota and the running-task limit."""
+    security: Security | None = request.app.state.security
+    if security is not None:
+        tasks = request.app.state.tasks
+        security.check_spend(user, tasks.active_count(user.owner) if tasks else 0)
+    return user
+
+
+SpenderDep = Annotated[Principal, Depends(spender)]
+
+
+def owned(task: dict, user: Principal) -> dict:
+    """Another owner's task is reported as missing, not forbidden: a 403 would confirm the id exists."""
+    if user is not ANONYMOUS and task["owner"] != user.owner:
+        raise TaskNotFound(task["id"])
+    return task
+
+
+def existing_task(task_id: str, tasks: TasksDep, user: UserDep) -> dict:
     """Resolved before an SSE response starts, so an unknown id is a 404 and not a broken stream."""
-    return tasks.get(task_id)
+    return owned(tasks.get(task_id), user)
+
+
+def streamable_task(
+    task_id: str,
+    tasks: TasksDep,
+    user: Annotated[Principal, Depends(stream_user)],
+) -> dict:
+    return owned(tasks.get(task_id), user)
+
+
+def charge(request: Request, user: Principal, answer: Answer) -> Answer:
+    security: Security | None = request.app.state.security
+    if security is not None:
+        security.usage.add(user.owner, answer.prompt_tokens + answer.completion_tokens)
+    return answer
 
 
 def create_app(
     service: ProductService,
     repos: RepoService | None = None,
     tasks: TaskService | None = None,
+    security: Security | None = None,
+    cors_origins: tuple[str, ...] = (),
+    max_body_size: int | None = None,
+    telemetry: dict | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="Codebase Intelligence API",
         version="0.1.0",
         description="AI 代码库理解与变更影响分析(北极星产品后端)",
+        max_body_size=max_body_size,
+        telemetry=telemetry,
     )
     app.state.service = service
     app.state.repos = repos
     app.state.tasks = tasks
+    app.state.security = security
+    if cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(cors_origins),
+            allow_methods=["GET", "POST"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "Last-Event-ID",
+                "X-Request-ID",
+            ],
+            expose_headers=["X-Request-ID", "Location", "Retry-After"],
+        )
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
         request.state.request_id = (
             request.headers.get("x-request-id") or uuid.uuid4().hex
+        )[:64]
+        start = time.perf_counter()
+        status = 500
+        span = trace.get_current_span()
+        span.set_attribute("request.id", request.state.request_id)
+        context = span.get_span_context()
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            response.headers["x-request-id"] = request.state.request_id
+            return response
+        finally:
+            route = request.scope.get("route")
+            access_log.info(
+                json.dumps(
+                    {
+                        "request_id": request.state.request_id,
+                        "method": request.method,
+                        # the route template (/v1/tasks/{task_id}), not the raw path: ids and query strings stay out
+                        "route": getattr(route, "path", None),
+                        "status": status,
+                        "ms": round((time.perf_counter() - start) * 1000, 1),
+                        "key_id": getattr(request.state, "key_id", None),
+                        "trace_id": format(context.trace_id, "032x")
+                        if context.is_valid
+                        else None,
+                    }
+                )
+            )
+
+    @app.exception_handler(AuthError)
+    async def auth_error(request: Request, exc: AuthError):
+        return problem(
+            request,
+            401,
+            "unauthorized",
+            "Unauthorized",
+            str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
         )
-        response = await call_next(request)
-        response.headers["x-request-id"] = request.state.request_id
-        return response
+
+    @app.exception_handler(Forbidden)
+    async def forbidden(request: Request, exc: Forbidden):
+        return problem(request, 403, "forbidden", "Forbidden", str(exc))
+
+    @app.exception_handler(RateLimited)
+    async def rate_limited(request: Request, exc: RateLimited):
+        return problem(
+            request,
+            429,
+            exc.kind,
+            "Too many requests",
+            str(exc),
+            headers={"Retry-After": str(exc.retry_after)},
+        )
 
     @app.exception_handler(ModelUnavailable)
     async def model_unavailable(request: Request, exc: ModelUnavailable):
@@ -260,28 +414,35 @@ def create_app(
             500: {"model": Problem},
         },
     )
-    def ask(body: AskRequest, service: ServiceDep) -> Answer:
+    def ask(
+        body: AskRequest, service: ServiceDep, user: SpenderDep, request: Request
+    ) -> Answer:
         """同步问答: 一次请求跑完整个 Agent(十几秒到一两分钟)。长任务用 17c 的任务接口。"""
-        return service.ask(body.question)
+        return charge(request, user, service.ask(body.question))
 
     if repos is None:
         return app
 
     @app.post("/v1/repos", status_code=202, responses={422: {"model": Problem}})
-    def submit_repo(spec: RepoSpec, repos: ReposDep, response: Response) -> RepoOut:
-        """提交一个仓库; 校验通过后在后台索引, 立刻返回 202。同一来源重复提交返回同一个 id, 不重复索引。"""
+    def submit_repo(
+        spec: RepoSpec, repos: ReposDep, response: Response, user: UserDep
+    ) -> RepoOut:
+        """提交一个仓库; 校验通过后在后台索引, 立刻返回 202。同一来源重复提交返回同一个 id, 不重复索引。
+        本机目录(type=local)只有 admin 能提交: 它读的是服务端的磁盘。"""
+        if isinstance(spec.source, LocalSource) and user.role != "admin":
+            raise Forbidden("only admins can import a local directory")
         repo = repos.submit(spec)
         response.headers["Location"] = f"/v1/repos/{repo['id']}"
         return RepoOut(**{k: repo[k] for k in RepoOut.model_fields})
 
     @app.get("/v1/repos")
-    def list_repos(repos: ReposDep) -> list[RepoOut]:
+    def list_repos(repos: ReposDep, user: UserDep) -> list[RepoOut]:
         return [
             RepoOut(**{k: r[k] for k in RepoOut.model_fields}) for r in repos.list()
         ]
 
     @app.get("/v1/repos/{repo_id}", responses={404: {"model": Problem}})
-    def get_repo(repo_id: str, repos: ReposDep) -> RepoOut:
+    def get_repo(repo_id: str, repos: ReposDep, user: UserDep) -> RepoOut:
         repo = repos.get(repo_id)
         return RepoOut(**{k: repo[k] for k in RepoOut.model_fields})
 
@@ -289,7 +450,7 @@ def create_app(
         "/v1/repos/{repo_id}/map",
         responses={404: {"model": Problem}, 409: {"model": Problem}},
     )
-    def repo_map(repo_id: str, repos: ReposDep) -> list[dict]:
+    def repo_map(repo_id: str, repos: ReposDep, user: UserDep) -> list[dict]:
         """仓库地图: 每个模块的公开函数和类(确定性生成, 给前端做导航)。"""
         return repos.index(repo_id).repo_map()
 
@@ -301,8 +462,10 @@ def create_app(
             503: {"model": Problem},
         },
     )
-    def ask_repo(repo_id: str, body: RepoAsk, repos: ReposDep) -> Answer:
-        return repos.ask(repo_id, body.question)
+    def ask_repo(
+        repo_id: str, body: RepoAsk, repos: ReposDep, user: SpenderDep, request: Request
+    ) -> Answer:
+        return charge(request, user, repos.ask(repo_id, body.question))
 
     if tasks is None:
         return app
@@ -313,10 +476,14 @@ def create_app(
         responses={404: {"model": Problem}, 409: {"model": Problem}},
     )
     def submit_task(
-        repo_id: str, body: RepoAsk, tasks: TasksDep, response: Response
+        repo_id: str,
+        body: RepoAsk,
+        tasks: TasksDep,
+        response: Response,
+        user: SpenderDep,
     ) -> TaskOut:
         """提交一个长任务(影响分析等), 立刻返回 202; 进度用 GET /v1/tasks/{id}/events(SSE)订阅。"""
-        task = tasks.submit(repo_id, body.question)
+        task = tasks.submit(repo_id, body.question, owner=user.owner)
         response.headers["Location"] = f"/v1/tasks/{task['id']}"
         return TaskOut(**task)
 
@@ -329,9 +496,22 @@ def create_app(
         status_code=202,
         responses={404: {"model": Problem}},
     )
-    def cancel_task(task_id: str, tasks: TasksDep) -> TaskOut:
+    def cancel_task(
+        task: Annotated[dict, Depends(existing_task)], tasks: TasksDep
+    ) -> TaskOut:
         """协作式取消: 当前这一步(正在进行的模型调用)做完才停, 用事件流里的 status 确认已经停下。"""
-        return TaskOut(**tasks.cancel(task_id))
+        return TaskOut(**tasks.cancel(task["id"]))
+
+    @app.post("/v1/tasks/{task_id}/stream-token", responses={404: {"model": Problem}})
+    def stream_token(task: Annotated[dict, Depends(existing_task)]) -> dict:
+        """换一个只对这个任务有效、60 秒过期的 token, 给浏览器的 EventSource / WebSocket 用(它们不能带请求头)。"""
+        security: Security | None = app.state.security
+        if security is None:
+            return {"token": None, "expires_in": None}
+        return {
+            "token": security.streams.issue(task["id"], task["owner"]),
+            "expires_in": security.streams.ttl,
+        }
 
     @app.post(
         "/v1/tasks/{task_id}/decision",
@@ -350,11 +530,30 @@ def create_app(
         return TaskOut(**tasks.get(task["id"]))
 
     @app.websocket("/v1/tasks/{task_id}/ws")
-    async def task_ws(websocket: WebSocket, task_id: str, after: int = 0):
+    async def task_ws(
+        websocket: WebSocket,
+        task_id: str,
+        after: int = 0,
+        stream_token: str | None = None,
+    ):
         """同一条连接上: 服务端推事件(和 SSE 相同的 id / event / data), 客户端发 cancel / decision / pong。"""
         tasks: TaskService = websocket.app.state.tasks
+        security: Security | None = websocket.app.state.security
         try:
-            await run_in_threadpool(tasks.get, task_id)
+            task = await run_in_threadpool(tasks.get, task_id)
+            if security is not None:
+                if stream_token:
+                    owner = security.streams.verify(stream_token, task_id)
+                else:
+                    token = bearer(websocket.headers)
+                    if not token:
+                        raise AuthError("missing credentials")
+                    owner = security.keys.verify(token).owner
+                if owner != task["owner"]:
+                    raise TaskNotFound(task_id)
+        except AuthError:
+            await websocket.close(code=4401, reason="unauthorized")
+            return
         except TaskNotFound:
             await websocket.close(code=4404, reason="task not found")
             return
@@ -437,7 +636,7 @@ def create_app(
         responses={404: {"model": Problem}},
     )
     async def task_events(
-        task: Annotated[dict, Depends(existing_task)],
+        task: Annotated[dict, Depends(streamable_task)],
         request: Request,
         tasks: TasksDep,
         last_event_id: Annotated[str | None, Header()] = None,

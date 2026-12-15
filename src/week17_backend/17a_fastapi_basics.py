@@ -389,7 +389,11 @@ def e2e() -> dict:
     ensure_quota({E2E_MODEL: E2E_TOKENS_PER_QUESTION * len(chosen)})
     proc, url = start_server(
         "week17_backend.service.main:app",
-        env={"PRODUCT_MODEL": E2E_MODEL, "PRODUCT_VERSION": "v2_prompt"},
+        env={
+            "PRODUCT_MODEL": E2E_MODEL,
+            "PRODUCT_VERSION": "v2_prompt",
+            "SERVICE_AUTH": "off",
+        },
     )
     rows = []
     try:
