@@ -13,8 +13,11 @@ api.py - HTTP 适配层: 把 core.py 的 ProductService 接到 FastAPI 上
 import asyncio
 import json
 import logging
+import signal
+import threading
 import time
 import uuid
+from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -44,7 +47,7 @@ from .repos import (
     RepoSpec,
 )
 from .security import AuthError, Forbidden, Principal, RateLimited, Security
-from .tasks import TaskConflict, TaskNotFound, TaskService
+from .tasks import Overloaded, TaskConflict, TaskNotFound, TaskService
 
 log = logging.getLogger("service")
 access_log = logging.getLogger("service.access")
@@ -240,6 +243,24 @@ def charge(request: Request, user: Principal, answer: Answer) -> Answer:
     return answer
 
 
+def watch_shutdown_signals(tasks: TaskService) -> None:
+    """17f: uvicorn runs the lifespan shutdown only after open connections close, and SSE connections stay open until
+    their task ends. Chaining uvicorn's SIGTERM / SIGINT handler sets the stop flag at once: streams close (clients
+    reconnect elsewhere with Last-Event-ID) and running tasks stop at their next step."""
+    if threading.current_thread() is not threading.main_thread():
+        return
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        previous = signal.getsignal(sig)
+        if not callable(previous):
+            continue
+
+        def handler(signum, frame, previous=previous):
+            tasks.stopping.set()
+            previous(signum, frame)
+
+        signal.signal(sig, handler)
+
+
 def create_app(
     service: ProductService,
     repos: RepoService | None = None,
@@ -248,8 +269,24 @@ def create_app(
     cors_origins: tuple[str, ...] = (),
     max_body_size: int | None = None,
     telemetry: dict | None = None,
+    shutdown_grace: float = 20,
 ) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        """17f: resume what a previous process left unfinished; on shutdown let running tasks stop between steps."""
+        if tasks is not None:
+            resumed = await run_in_threadpool(tasks.recover)
+            log.info("startup: resumed %d task(s)", len(resumed))
+            watch_shutdown_signals(tasks)
+        yield
+        if tasks is not None:
+            left = await run_in_threadpool(tasks.shutdown, shutdown_grace)
+            log.info("shutdown: %s", left)
+        if repos is not None:
+            repos.executor.shutdown(wait=False, cancel_futures=True)
+
     app = FastAPI(
+        lifespan=lifespan,
         title="Codebase Intelligence API",
         version="0.1.0",
         description="AI 代码库理解与变更影响分析(北极星产品后端)",
@@ -378,6 +415,17 @@ def create_app(
     async def task_not_found(request: Request, exc: TaskNotFound):
         return problem(request, 404, "task-not-found", "Task not found", str(exc))
 
+    @app.exception_handler(Overloaded)
+    async def overloaded(request: Request, exc: Overloaded):
+        return problem(
+            request,
+            503,
+            "overloaded",
+            "Service busy",
+            str(exc),
+            headers={"Retry-After": str(exc.retry_after)},
+        )
+
     @app.exception_handler(TaskConflict)
     async def task_conflict(request: Request, exc: TaskConflict):
         return problem(
@@ -404,7 +452,15 @@ def create_app(
 
     @app.get("/health")
     async def health() -> dict:
+        """Liveness: the process answers. A failing check means "restart me"."""
         return {"status": "ok"}
+
+    @app.get("/ready")
+    async def ready() -> JSONResponse:
+        """Readiness: can take new work now (not draining, queue not full). A failing check means "send traffic
+        elsewhere for a while", not "restart"."""
+        state = tasks.readiness() if tasks is not None else {"ready": True}
+        return JSONResponse(state, status_code=200 if state["ready"] else 503)
 
     @app.post(
         "/v1/ask",
@@ -583,6 +639,9 @@ def create_app(
                     if row["type"] == "end":
                         return
                 if not rows:
+                    if tasks.stopping.is_set():
+                        await send({"event": "server_shutdown"})
+                        return
                     if time.monotonic() - last_sent > WS_PING_SECONDS:
                         await send({"event": "ping"})
                         last_sent = time.monotonic()
@@ -660,6 +719,10 @@ def create_app(
                     return
             if not rows:
                 if await request.is_disconnected():
+                    return
+                if tasks.stopping.is_set():
+                    # the client's EventSource reconnects after `retry` ms, to whichever instance is up
+                    yield ServerSentEvent(comment="server shutting down, reconnect")
                     return
                 await asyncio.sleep(SSE_POLL_SECONDS)
 

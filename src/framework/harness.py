@@ -201,13 +201,19 @@ class TaskStore:
             ).fetchone()
         return row[0]
 
-    def recover_orphans(self) -> list[str]:
-        """Tasks left in running / cancelling by a process that no longer exists -> interrupted (resumable)."""
+    def recover_orphans(self, alive: Callable[[int], bool] | None = None) -> list[str]:
+        """Tasks left in running / cancelling by a process that no longer exists -> interrupted (resumable).
+
+        alive(pid) decides whether the owner still runs; default: is a process with that pid alive here.
+        Week 17: in a container every restart gets the same pid (uvicorn was pid 7 before and after a kill), so the
+        default call found the new process "alive" and never resumed the task. A single-instance service that is just
+        starting knows no task can be running yet and passes alive=lambda pid: False."""
+        alive = alive or _pid_alive
         with self.lock:
             rows = self.conn.execute(
                 "SELECT task_id, owner_pid FROM tasks WHERE status IN ('running', 'cancelling')"
             ).fetchall()
-        orphans = [t for t, pid in rows if not _pid_alive(pid)]
+        orphans = [t for t, pid in rows if not alive(pid)]
         for t in orphans:
             self.transition(t, "interrupted")
         return orphans
@@ -437,9 +443,12 @@ class AgentRuntime:
         on_step: Callable | None = None,
         stream_tokens: bool = False,
         resume=None,
+        should_stop: Callable[[], bool] | None = None,
     ) -> dict:
         """stream_tokens (week 17): also log the agent's output tokens as "token" events, for SSE clients.
-        resume (week 17): the human decision for a task in awaiting_input, passed to the graph as Command(resume=...)."""
+        resume (week 17): the human decision for a task in awaiting_input, passed to the graph as Command(resume=...).
+        should_stop (week 17): checked with the cancel flag; True -> stop between steps as interrupted (resumable), for a
+        graceful server shutdown."""
         task = self.store.get(task_id)
         self.store.transition(task_id, "running", owner_pid=os.getpid())
         config = {
@@ -458,7 +467,7 @@ class AgentRuntime:
                 pending = None
             else:
                 pending = {"messages": [HumanMessage(task["question"])]}
-            cancelled, reason, started = False, None, time.monotonic()
+            cancelled, stopping, reason, started = False, False, None, time.monotonic()
             modes = ["updates", "messages"] if stream_tokens else ["updates"]
             for mode, update in graph.stream(pending, config, stream_mode=modes):
                 if mode == "messages":
@@ -498,6 +507,9 @@ class AgentRuntime:
                 if self.store.cancel_requested(task_id):
                     cancelled = True
                     break
+                if should_stop is not None and should_stop():
+                    stopping = True
+                    break
                 reason = over_budget(
                     self.budget,
                     usage_so_far(self.store, task_id),
@@ -512,10 +524,10 @@ class AgentRuntime:
             next_nodes = list(snapshot.next)
             waiting = (
                 [i.value for i in snapshot.interrupts]
-                if not (cancelled or reason)
+                if not (cancelled or reason or stopping)
                 else []
             )
-            if not next_nodes and (cancelled or reason):
+            if not next_nodes and (cancelled or reason or stopping):
                 # week 17: with stream_mode ["updates", "messages"] the update of a step arrives before that step's
                 # checkpoint is committed; breaking there leaves next == () although tool calls are still unanswered
                 last = next(
@@ -558,6 +570,10 @@ class AgentRuntime:
         elif cancelled and next_nodes:
             report["stopped_before"] = next_nodes
             self.store.transition(task_id, "cancelled", result=report)
+        elif stopping and next_nodes:
+            report["stopped_before"] = next_nodes
+            self.store.log(task_id, "shutdown_stop", next=next_nodes)
+            self.store.transition(task_id, "interrupted", result=report)
         else:
             self.store.transition(task_id, "succeeded", result=report)
         return report

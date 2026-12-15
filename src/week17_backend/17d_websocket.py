@@ -122,9 +122,15 @@ def fake_app():
         data / "checkpoints.sqlite",
         repos,
         scripted_by_task(comments, delay),
-        workers=32,
+        workers=int(os.environ.get("FAKE_WORKERS", "32")),
+        max_queue=int(os.environ.get("FAKE_MAX_QUEUE", "64")),
     )
-    return create_app(ProductService(lambda: None, "unused"), repos, tasks)
+    return create_app(
+        ProductService(lambda: None, "unused"),
+        repos,
+        tasks,
+        shutdown_grace=float(os.environ.get("FAKE_SHUTDOWN_GRACE", "20")),
+    )
 
 
 def scripted_by_task(comments: CommentStore, delay: float):

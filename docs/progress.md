@@ -5,7 +5,9 @@
 
 ## 当前位置
 
-**Week 17（FastAPI 后端）进行中：17a-17e 完成（2026-12-14），下一个是 17f 服务化收尾（lifespan、并发上限、压测、Docker）**
+**Week 17（FastAPI 后端）进行中：17a-17f 完成（2026-12-15），下一个是 17g 同一后端暴露 MCP 接口**
+
+- 17f（2026-12-15）：TaskService 的 recover / shutdown / 排队上限 / readiness；lifespan、/ready、SIGTERM 时立即设停止标志；`deploy/Dockerfile`、`.dockerignore`（白名单）、`deploy/requirements.txt`（按实际 import 生成，100 个包）。kill -9 恢复 5/5；SSE 拖慢关闭 8.1 秒 → 2.1 秒；单进程每分钟约 160 个任务饱和（假模型）；容器里发现进程号重复导致不恢复的 bug（已修）。镜像 755 MB。见 week17 notes §6
 
 - 17e（2026-12-14）：`service/security.py`（KeyStore 只存哈希、令牌桶、每日 token 用量、stream token）；api 加鉴权依赖、归属检查（别人的任务 404）、CORS、64 KB 请求体上限、JSON 访问日志 + trace_id。攻击表 23/23；限流三种 429；真实任务记账和事件 token 一致（3,764）。main 默认开鉴权，`issue-key` 签发。见 week17 notes §5
 

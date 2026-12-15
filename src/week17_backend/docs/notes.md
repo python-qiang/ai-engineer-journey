@@ -388,3 +388,101 @@ SCNet 在调工具之前会先写一两句说明，所以第一个 token 比第�
 3. 一个请求的成本差几十倍（本次实测一个 3.8K、一个 22.6K token），请求数限流只能挡"发得太快"，挡不住"每次都发贵的"。三种 429：rate-limited 防刷接口、压垮服务；token-quota-exhausted 防一个用户把当天的模型额度花光；too-many-running-tasks 防同时开很多任务把 worker 占满、并且限制事后记账时超出上限的量
 4. 能。CORS 是浏览器执行的规则：服务端在响应头里声明"哪些网站的脚本可以读我的响应"，浏览器照办；curl 和服务端脚本根本不看这个头。它保护的是用户：防止用户在浏览器里打开一个恶意网站时，那个网站的脚本借用户的身份（cookie）调用接口并读到结果
 5. URL 里的 key 会出现在反向代理和服务器的访问日志、浏览器历史、Referer 头里，泄露的地方太多，而且一旦泄露，长期有效、什么都能做。stream token 只对一个任务有效、60 秒过期，泄露的影响很小；签名校验不用查库
+
+## 6. 17f 服务化收尾：恢复、关闭、排队、压测、Docker
+
+### 6.1 做了什么
+
+- `TaskService`：
+  - `recover()`：启动时把上一个进程留下的 running 任务记成 interrupted，把它们和 pending 的任务重新排进 worker，运行时从 checkpoint 接着跑
+  - `shutdown(grace)`：设停止标志；运行中的任务在下一步之前停下，记为 interrupted；排队的保持 pending
+  - `check_capacity()`：worker 数 + 排队上限，超了 503 `overloaded`
+  - `readiness()`：给 /ready 用
+- `AgentRuntime.run(should_stop=...)`：和取消标志一起检查，停下时状态是 interrupted（可以恢复），不是 cancelled
+- `api.py`：
+  - lifespan：启动时 recover，关闭时 shutdown
+  - `/ready`（就绪）和 `/health`（存活）分开
+  - 把 uvicorn 的 SIGTERM / SIGINT 处理链起来：一收到信号就设停止标志，SSE / WebSocket 主动断开，让客户端重连到新实例（见 6.3）
+- `main.py`：
+  - `SERVICE_WORKERS` / `SERVICE_MAX_QUEUE` / `SERVICE_SHUTDOWN_GRACE` 三个配置
+  - JSON 访问日志输出到 stdout（17e 只建了 logger，没有 handler，在 uvicorn 下一行都不输出，打成镜像后才发现）
+- 部署文件：
+  - `deploy/Dockerfile`
+  - `.dockerignore`：白名单，只放进 `deploy/requirements.txt` 和 `src/`
+  - `deploy/requirements.txt`：由 `deploy_requirements.py` 生成。它 import 服务、走一遍会触发延迟 import 的路径，再按包的元数据补全依赖，得到 100 个固定版本的包；Pipfile.lock 有 182 个，chromadb、faster-whisper、dspy、ragas 等不进镜像
+
+### 6.2 Part A：kill -9 后重启
+
+假模型的流程是 find_symbol → get_impact → 发评论（这里不需要审批，带幂等键）→ 回答，每次模型调用 1 秒。分别在第 0.5 / 1.5 / 2.5 / 3.5 / 4.5 秒用 SIGKILL 杀掉服务进程，然后用同一个数据目录重启；SSE 客户端带 Last-Event-ID 连到新进程，一直读到结束。
+
+| 杀的时间 | 最终状态 | 评论 | 每个工具执行次数 | 模型调用 开始 / 完成 | 客户端丢 / 重复 |
+|---|---|---|---|---|---|
+| 不杀 | succeeded | 1 | 各 1 | 4 / 4 | 0 / 0 |
+| 0.5 / 1.5 / 2.5 / 3.5 / 4.5 秒 | 全部 succeeded | 全部 1 | 全部各 1 | 全部 5 / 4 | 全部 0 / 0 |
+
+- 每次都是在模型调用进行中被杀，这次调用白做了，重启后重做一次（所以开始 5 次、完成 4 次）。和第 15 周 15a 的结论一样："杀在工具执行之后、checkpoint 写入之前"那种情况，15a 用注入的方式测过（需要幂等键），这里按时间点杀没有碰上
+- 重启约 2.6 秒（主要是 import 和建调用图）
+- 17c 留的问题（token 流式下断点恢复是否正确）这里验证了：5 个时间点都恢复成功，回答和不杀时逐字相同
+
+### 6.3 Part B：优雅关闭（模型调用 3 秒，第 1 秒发 SIGTERM，uvicorn `--timeout-graceful-shutdown 5`）
+
+| | 进程退出用时 | 关闭后任务状态 | 重启后 | 模型调用总数 |
+|---|---|---|---|---|
+| 没有 SSE 客户端 | 2.1 秒 | interrupted | succeeded，1 条评论 | 4（没有白做的调用） |
+| 有 SSE 客户端（第一版） | **8.1 秒** | interrupted | succeeded | 4 |
+| 有 SSE 客户端（改了信号处理之后） | **2.1 秒** | interrupted | succeeded，客户端连接被正常关闭 | 4 |
+
+- 第一版有 SSE 客户端时慢了 6 秒：uvicorn 收到 SIGTERM 后，先等所有连接结束，再执行 lifespan 的关闭逻辑。SSE 连接要等任务结束才断，于是 uvicorn 等满 5 秒超时才往下走；之后才设停止标志，又要等当时正在进行的那次模型调用结束
+- 修法：在 lifespan 启动时把 uvicorn 的 SIGTERM 处理函数包一层，一收到信号就设停止标志。SSE / WebSocket 看到标志就主动断开（浏览器的 EventSource 过 `retry` 毫秒自动重连，带 Last-Event-ID），任务在当前模型调用结束后停下
+- 关闭时没有白做的模型调用：停在步与步之间，已经完成的调用都存进了 checkpoint。这是"关闭"和"被杀"的区别
+
+### 6.4 Part C：排队上限（2 个 worker + 最多排 2 个，模型调用 2 秒）
+
+连续提交 6 个任务：前 4 个 202，后 2 个 503 `overloaded`，Retry-After 10 秒。满载时 /ready 返回 503（`running 2, queued 2`），/health 仍然 200；排空后 /ready 恢复 200。
+
+### 6.5 Part D：压测（假模型：4 次模型调用各 1 秒 + 约 120 个 token 片段各 20 ms，32 个 worker）
+
+单个任务的理想耗时约 6.5 秒。
+
+| 同时提交 | 总耗时 | 吞吐（任务/分钟） | 端到端 p50 / p95 | 排队时间 p50 / p95 | 事件送达 p95 / max | /health p95 / max |
+|---|---|---|---|---|---|---|
+| 10 | 7.9 秒 | 76 | 7.8 / 7.9 秒 | 0.2 / 0.3 秒 | 100 / 326 ms | 10 / 114 ms |
+| 50 | 18.2 秒 | 165 | 11.3 / 17.8 秒 | 1.4 / 9.5 秒 | 100 / 1297 ms | 10 / 124 ms |
+| 100 | 37.6 秒 | 160 | 22.4 / 30.2 秒 | 11.3 / 19.6 秒 | 90 / 2876 ms | 10 / 356 ms |
+
+- 50 个以后吞吐停在每分钟约 160 个任务，低于"32 个 worker 每 6.5 秒各完成一个"的理论值（约 295）。一个进程里，32 个 Agent 线程、上百个 SSE 轮询、所有事件写入都在抢同一个 GIL 和 TaskStore 的一把锁，单个任务也变慢了。没有进一步剖析是哪一项
+- 事件送达 p95 一直在 100 ms 左右（轮询间隔），但最大值随负载涨到近 3 秒；/health 的 p95 没变，最大值到 356 ms，事件循环没有被堵死
+- 对这个产品来说，每分钟 160 个任务远高于模型额度能支撑的量：一个真实任务约 4-20K token，每分钟 160 个就是每分钟几百万 token。瓶颈先在模型那边，服务这一层暂时够用。要扩展时的顺序：多个 uvicorn 进程（状态换到 PostgreSQL、通知换到 Redis）→ 多实例
+
+### 6.6 Part E：Docker
+
+| 检查项 | 结果 |
+|---|---|
+| 镜像 | python:3.13-slim + git + 100 个包，755 MB（未压缩） |
+| 运行用户 | uid 10001（app），不是 root |
+| 镜像里有没有 `.env*` | 没有；/app 下只有 src、devenv_temp、.cache（后两个是挂载点） |
+| 只读根文件系统 | `touch /app/src/x` → Read-only file system |
+| 启动到 /health 可用 | 3.3 秒；HEALTHCHECK 状态 healthy |
+| 容器里 kill -9 后 `docker start` | **第一版任务一直不恢复**；修好后 6.8 秒完成，succeeded，1 条评论，事件里有 recovered |
+| 真实模型冒烟（SCNet-Max，默认开鉴权） | 不带 key 401；`docker exec ... issue-key` 签发 key，用 stream token 订阅事件流，15.2 秒完成，证据表 6 行，5.1K / 0.6K token |
+| `docker stop`（空闲） | 0.4 秒 |
+| 访问日志 | `docker logs` 里每个请求一行 JSON；容器里没有配置 OTel 导出器，trace_id 为 null |
+
+**容器里发现第 15 周恢复逻辑的一个 bug**：`recover_orphans()` 用"这个进程号的进程还在不在"判断任务的主人是否已经死了。在容器里，每次启动 uvicorn 的进程号都一样（重启前后都是 7），新进程自己就是 7，于是旧任务被判成"主人还活着"，永远不恢复。本机测试发现不了，因为每次重启的进程号都不同。修法：`recover_orphans(alive=...)` 可以传入判断函数；单实例服务在启动时传 `lambda pid: False`（刚启动，不可能有任务在跑）。多个实例共用一个存储时，要换成实例 id + 租约（lease：实例定期续期，过期就算死了），本周不做。
+
+### 6.7 结论
+
+- **启动恢复 + 幂等键 + 事件日志，服务被杀也不丢任务、不重复副作用、客户端不丢事件**：5 个时间点 5/5，本机和容器都成立。强结论
+- **优雅关闭要尽早设停止标志，并主动关掉流式连接**：否则 SSE 连接会把关闭拖到超时（2.1 秒 → 8.1 秒）。强结论，原因来自 uvicorn 的关闭顺序
+- **用进程号判断"进程是否还活着"，到了容器里就失效**：进程号会重复。强结论（实测，原因清楚）
+- **有界队列 + /ready 和 /health 分开**：满了就 503，编排系统不会因为忙而重启实例
+- **单进程服务每分钟约 160 个任务就饱和**（假模型），远高于模型额度能撑的量，暂时不用扩展。中等：只测了一种假模型的节奏，没有剖析瓶颈
+- 镜像只装实际 import 到的包，密钥运行时传入；这次部署实验又找出两个只在部署环境才出现的问题（日志没有 handler、进程号重复）
+
+### 6.8 检查题参考答案
+
+1. lifespan 启动时调用 `TaskService.recover()`：把 running 的任务记成 interrupted，再和 pending 的一起交给 worker；`AgentRuntime.run` 发现 checkpoint 里已有状态，就从那里继续，不重新开始。评论不会发两次，是因为发评论的工具带幂等键（任务 id + 参数），重做时数据库里已有同一个键，只返回 duplicate。find_symbol 是只读的，执行两次结果一样、没有副作用，最多浪费一点时间
+2. uvicorn 收到 SIGTERM 后，先等所有已打开的连接结束，再执行 lifespan 的关闭逻辑。SSE 连接要等任务结束才会断开，所以 uvicorn 一直等到 `--timeout-graceful-shutdown` 超时。`--timeout-graceful-shutdown` 管"最多等连接多久"；`shutdown_grace` 管 lifespan 关闭时"最多等运行中的任务多久停下"。现在信号一到就设停止标志，流式连接立刻断开，两个超时一般都等不满
+3. 用 /health 决定要不要重启（liveness），用 /ready 决定要不要分流量过来（readiness）。如果队列满时 /health 返回 503，编排系统会以为进程坏了而重启它，正在跑的任务被打断（虽然能恢复，但模型调用白做），而且重启后来的流量更多，很容易反复重启
+4. 无限排队时，排在后面的请求要等很久，客户端多半已经超时或放弃了，服务还在替它们排队、最后照样花模型额度。内存和数据库里的待办也会无限增长。有上限时，超出的请求立刻得到 503 + Retry-After，客户端可以稍后重试或换个实例，服务自己的延迟也有上界
+5. `.dockerignore` 是白名单，只放进 requirements 和 src，`.env.dev` 根本进不了构建上下文。密钥在 `docker run` 时用 `--env-file` 传进容器的环境变量，镜像里没有。如果用 `COPY . .` 把整个仓库拷进去：`.env.dev` 里的所有 key 会留在镜像层里（推到镜像仓库就是公开泄露，删掉后的层里仍然有）；`.git`、`devenv_temp`（运行记录、标注、克隆的仓库）、`.venv`、`.cache` 也会进去，镜像变大，还多了更多泄露内容

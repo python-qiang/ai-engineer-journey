@@ -7,6 +7,7 @@ main.py - 组装根(composition root): 唯一知道"用哪个模型、哪个产�
 换模型 / 换产品版本: 环境变量 PRODUCT_MODEL / PRODUCT_VERSION, 不用改其他文件。
 """
 
+import logging
 import os
 import secrets
 import sys
@@ -37,6 +38,10 @@ MAX_BODY_BYTES = 64 * 1024
 RATE_PER_MINUTE, RATE_BURST = 60, 20
 DAILY_TOKENS = int(os.environ.get("SERVICE_DAILY_TOKENS", "300000"))
 MAX_RUNNING = 2
+# 17f: worker threads (model calls are I/O-bound), queued tasks beyond them, seconds a shutdown waits for running tasks
+WORKERS = int(os.environ.get("SERVICE_WORKERS", "4"))
+MAX_QUEUE = int(os.environ.get("SERVICE_MAX_QUEUE", "16"))
+SHUTDOWN_GRACE = float(os.environ.get("SERVICE_SHUTDOWN_GRACE", "20"))
 DATA_DIR = Path(
     os.environ.get(
         "SERVICE_DATA_DIR",
@@ -108,6 +113,8 @@ def build_app(
         data_dir / "checkpoints.sqlite",
         repos,
         task_agent(CommentStore(data_dir / "comments.sqlite"), model, version),
+        workers=WORKERS,
+        max_queue=MAX_QUEUE,
         usage_hook=security.usage.add if security else None,
     )
     return create_app(
@@ -117,9 +124,22 @@ def build_app(
         security=security,
         cors_origins=CORS_ORIGINS,
         max_body_size=MAX_BODY_BYTES,
+        shutdown_grace=SHUTDOWN_GRACE,
     )
 
 
+def configure_logging() -> None:
+    """uvicorn only sets up its own loggers; without this the JSON access lines (logger service.access) go nowhere."""
+    logger = logging.getLogger("service")
+    if not logger.handlers:
+        handler = logging.StreamHandler(sys.stdout)
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+
+
+configure_logging()
 app = build_app()
 
 if __name__ == "__main__":

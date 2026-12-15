@@ -1,0 +1,7 @@
+# allowlist: the image gets the pinned requirements and the source, nothing else
+# (.env.dev, devenv_temp/, .cache/, .venv/ and .git/ stay out; data comes in as volumes at run time)
+*
+!deploy/requirements.txt
+!src/
+**/__pycache__
+**/*.pyc
