@@ -5,7 +5,10 @@
 
 ## 当前位置
 
-**Week 18（前端 UX）进行中：18-0 完成（2026-12-15），下一个是 18a Next.js 骨架 + BFF + 类型契约**
+**Week 18（前端 UX）进行中：18-0、18a 完成（2026-12-15），下一个是 18b 事件流渲染**
+
+- 18a（2026-12-15）：`apps/web/`（`npm ci`，源地址来自 `.env.dev` 的 `npm_config_registry`）。本机起：后端假模型服务 + `BACKEND_URL` / `CODEBASE_INTEL_API_KEY` 环境变量 + `npm run build && npm start`；
+  后端改了接口要 `python -m codebase_intel.openapi` 再 `npm run gen:api`。BFF 没有登录，只监听 127.0.0.1。见 week18 notes §2
 
 - 18-0（2026-12-15）：产品后端在 `apps/codebase-intel/`（不 import 周目录）。测试 `cd apps/codebase-intel && python -m pytest -q`（45 个，约 4 分钟，不调用模型）；
   假模型服务 `SERVICE_AUTH=off uvicorn codebase_intel.testing:fake_app --factory`（在 apps/codebase-intel 下，PYTHONPATH=.）。

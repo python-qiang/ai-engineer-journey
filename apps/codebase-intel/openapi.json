@@ -1,0 +1,1245 @@
+{
+ "components": {
+  "schemas": {
+   "Answer": {
+    "properties": {
+     "answer": {
+      "description": "完整回答(Markdown), 末尾带证据表",
+      "title": "Answer",
+      "type": "string"
+     },
+     "completion_tokens": {
+      "title": "Completion Tokens",
+      "type": "integer"
+     },
+     "evidence": {
+      "description": "从证据表解析出来的行, 前端直接渲染",
+      "items": {
+       "$ref": "#/components/schemas/EvidenceRow"
+      },
+      "title": "Evidence",
+      "type": "array"
+     },
+     "model_calls": {
+      "title": "Model Calls",
+      "type": "integer"
+     },
+     "prompt_tokens": {
+      "title": "Prompt Tokens",
+      "type": "integer"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "number"
+     },
+     "stop_reason": {
+      "description": "final: 模型自己答完; finalize: 到步数上限后被要求作答; limit: 没有回答",
+      "enum": [
+       "final",
+       "finalize",
+       "limit"
+      ],
+      "title": "Stop Reason",
+      "type": "string"
+     },
+     "tool_calls": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tool Calls",
+      "type": "array"
+     }
+    },
+    "required": [
+     "answer",
+     "evidence",
+     "stop_reason",
+     "model_calls",
+     "tool_calls",
+     "prompt_tokens",
+     "completion_tokens",
+     "seconds"
+    ],
+    "title": "Answer",
+    "type": "object"
+   },
+   "AskRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "question": {
+      "description": "关于 httpx 代码库的问题, 如: 改了 Client.send 会影响哪些方法?",
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "title": "AskRequest",
+    "type": "object"
+   },
+   "Decision": {
+    "additionalProperties": false,
+    "properties": {
+     "args": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "edit 时的新参数",
+      "title": "Args"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "reject 时告诉模型的原因",
+      "title": "Message"
+     },
+     "type": {
+      "enum": [
+       "approve",
+       "edit",
+       "reject"
+      ],
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type"
+    ],
+    "title": "Decision",
+    "type": "object"
+   },
+   "DecisionBody": {
+    "additionalProperties": false,
+    "properties": {
+     "decisions": {
+      "description": "每个待批准的工具调用一个, 顺序和 interrupt 事件里的 action_requests 相同",
+      "items": {
+       "$ref": "#/components/schemas/Decision"
+      },
+      "minItems": 1,
+      "title": "Decisions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "decisions"
+    ],
+    "title": "DecisionBody",
+    "type": "object"
+   },
+   "EvidenceRow": {
+    "properties": {
+     "claim": {
+      "title": "Claim",
+      "type": "string"
+     },
+     "confidence": {
+      "enum": [
+       "confirmed",
+       "inferred",
+       "verify",
+       "unknown"
+      ],
+      "title": "Confidence",
+      "type": "string"
+     },
+     "evidence": {
+      "title": "Evidence",
+      "type": "string"
+     }
+    },
+    "required": [
+     "claim",
+     "evidence",
+     "confidence"
+    ],
+    "title": "EvidenceRow",
+    "type": "object"
+   },
+   "GitSource": {
+    "additionalProperties": false,
+    "properties": {
+     "ref": {
+      "description": "tag 或分支名, 如 1.10.0; 固定版本才能复现",
+      "title": "Ref",
+      "type": "string"
+     },
+     "type": {
+      "const": "git",
+      "title": "Type",
+      "type": "string"
+     },
+     "url": {
+      "description": "https://github.com/<owner>/<repo>",
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type",
+     "url",
+     "ref"
+    ],
+    "title": "GitSource",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "LocalSource": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "description": "本机目录(绝对路径, 或相对项目根目录), 必须在服务端白名单里",
+      "title": "Path",
+      "type": "string"
+     },
+     "type": {
+      "const": "local",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type",
+     "path"
+    ],
+    "title": "LocalSource",
+    "type": "object"
+   },
+   "Problem": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "request_id": {
+      "title": "Request Id",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "type": {
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type",
+     "title",
+     "status",
+     "detail",
+     "request_id"
+    ],
+    "title": "Problem",
+    "type": "object"
+   },
+   "RepoAsk": {
+    "additionalProperties": false,
+    "properties": {
+     "question": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "title": "RepoAsk",
+    "type": "object"
+   },
+   "RepoOut": {
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "progress": {
+      "additionalProperties": true,
+      "description": "当前阶段的进度, 如 embedding 的 done / total",
+      "title": "Progress",
+      "type": "object"
+     },
+     "spec": {
+      "additionalProperties": true,
+      "title": "Spec",
+      "type": "object"
+     },
+     "stats": {
+      "additionalProperties": true,
+      "description": "ready 之后: 模块、函数、类、调用边(按 confirmed / inferred / unresolved)、文档块数",
+      "title": "Stats",
+      "type": "object"
+     },
+     "status": {
+      "description": "queued / cloning / parsing / embedding / ready / failed",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "status",
+     "progress",
+     "stats",
+     "error",
+     "spec"
+    ],
+    "title": "RepoOut",
+    "type": "object"
+   },
+   "RepoSpec": {
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "显示名, 默认 <包名> <ref>",
+      "title": "Label"
+     },
+     "package": {
+      "description": "要分析的 Python 包目录名(相对仓库根目录), 如 starlette",
+      "title": "Package",
+      "type": "string"
+     },
+     "source": {
+      "discriminator": {
+       "mapping": {
+        "git": "#/components/schemas/GitSource",
+        "local": "#/components/schemas/LocalSource"
+       },
+       "propertyName": "type"
+      },
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/LocalSource"
+       },
+       {
+        "$ref": "#/components/schemas/GitSource"
+       }
+      ],
+      "title": "Source"
+     }
+    },
+    "required": [
+     "source",
+     "package"
+    ],
+    "title": "RepoSpec",
+    "type": "object"
+   },
+   "TaskOut": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "repo_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Repo Id"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "结束后的进度报告(第 15 周 progress_report)",
+      "title": "Result"
+     },
+     "status": {
+      "description": "pending / running / cancelling / succeeded / failed / cancelled / stopped / interrupted",
+      "title": "Status",
+      "type": "string"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "repo_id",
+     "question",
+     "status",
+     "result",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "TaskOut",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "description": "AI 代码库理解与变更影响分析(北极星产品后端)",
+  "title": "Codebase Intelligence API",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/health": {
+   "get": {
+    "description": "Liveness: the process answers. A failing check means \"restart me\".",
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Health Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health"
+   }
+  },
+  "/ready": {
+   "get": {
+    "description": "Readiness: can take new work now (not draining, queue not full). A failing check means \"send traffic\nelsewhere for a while\", not \"restart\".",
+    "operationId": "ready_ready_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Ready"
+   }
+  },
+  "/v1/ask": {
+   "post": {
+    "description": "同步问答: 一次请求跑完整个 Agent(十几秒到一两分钟)。长任务用 17c 的任务接口。",
+    "operationId": "ask_v1_ask_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Answer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Ask"
+   }
+  },
+  "/v1/repos": {
+   "get": {
+    "operationId": "list_repos_v1_repos_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RepoOut"
+         },
+         "title": "Response List Repos V1 Repos Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Repos"
+   },
+   "post": {
+    "description": "提交一个仓库; 校验通过后在后台索引, 立刻返回 202。同一来源重复提交返回同一个 id, 不重复索引。\n本机目录(type=local)只有 admin 能提交: 它读的是服务端的磁盘。",
+    "operationId": "submit_repo_v1_repos_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RepoSpec"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RepoOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     }
+    },
+    "summary": "Submit Repo"
+   }
+  },
+  "/v1/repos/{repo_id}": {
+   "get": {
+    "operationId": "get_repo_v1_repos__repo_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "repo_id",
+      "required": true,
+      "schema": {
+       "title": "Repo Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RepoOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Repo"
+   }
+  },
+  "/v1/repos/{repo_id}/ask": {
+   "post": {
+    "operationId": "ask_repo_v1_repos__repo_id__ask_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "repo_id",
+      "required": true,
+      "schema": {
+       "title": "Repo Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RepoAsk"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Answer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Ask Repo"
+   }
+  },
+  "/v1/repos/{repo_id}/map": {
+   "get": {
+    "description": "仓库地图: 每个模块的公开函数和类(确定性生成, 给前端做导航)。",
+    "operationId": "repo_map_v1_repos__repo_id__map_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "repo_id",
+      "required": true,
+      "schema": {
+       "title": "Repo Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Repo Map V1 Repos  Repo Id  Map Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Repo Map"
+   }
+  },
+  "/v1/repos/{repo_id}/tasks": {
+   "post": {
+    "description": "提交一个长任务(影响分析等), 立刻返回 202; 进度用 GET /v1/tasks/{id}/events(SSE)订阅。",
+    "operationId": "submit_task_v1_repos__repo_id__tasks_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "repo_id",
+      "required": true,
+      "schema": {
+       "title": "Repo Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RepoAsk"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Submit Task"
+   }
+  },
+  "/v1/tasks/{task_id}": {
+   "get": {
+    "operationId": "get_task_v1_tasks__task_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Task"
+   }
+  },
+  "/v1/tasks/{task_id}/cancel": {
+   "post": {
+    "description": "协作式取消: 当前这一步(正在进行的模型调用)做完才停, 用事件流里的 status 确认已经停下。",
+    "operationId": "cancel_task_v1_tasks__task_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Task"
+   }
+  },
+  "/v1/tasks/{task_id}/decision": {
+   "post": {
+    "description": "对等待批准的工具调用给出决定(approve / edit / reject), 任务在后台继续; 结果仍从事件流里看。",
+    "operationId": "decide_v1_tasks__task_id__decision_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide"
+   }
+  },
+  "/v1/tasks/{task_id}/events": {
+   "get": {
+    "description": "SSE 事件流。断线重连时浏览器会自动带 Last-Event-ID; 也可以用 ?after=<事件 id>。读到 end 事件后结束。",
+    "operationId": "task_events_v1_tasks__task_id__events_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "After",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "stream_token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Stream Token"
+      }
+     },
+     {
+      "in": "header",
+      "name": "last-event-id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Last-Event-Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/event-stream": {
+        "itemSchema": {
+         "properties": {
+          "data": {
+           "type": "string"
+          },
+          "event": {
+           "type": "string"
+          },
+          "id": {
+           "type": "string"
+          },
+          "retry": {
+           "minimum": 0,
+           "type": "integer"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "text/event-stream": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Task Events"
+   }
+  },
+  "/v1/tasks/{task_id}/stream-token": {
+   "post": {
+    "description": "换一个只对这个任务有效、60 秒过期的 token, 给浏览器的 EventSource / WebSocket 用(它们不能带请求头)。",
+    "operationId": "stream_token_v1_tasks__task_id__stream_token_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Stream Token V1 Tasks  Task Id  Stream Token Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stream Token"
+   }
+  }
+ }
+}

@@ -3145,6 +3145,8 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 - 18-0（2026-12-15）：`apps/codebase-intel/`（domain / agent / runtime / api + evals + tests + deploy）。和学习仓库逐字对比：prompt 与工具 schema 9/9、
   工具返回 46/46、评分器 1828/1828、门槛数字 6/6；第 17 周的检查改成 45 个 pytest（不调用模型）；`testing.py` 是假模型版的整个服务，前端开发用它。
   发现第 17 周的依赖清单漏了 `mcp`。镜像 465 MB。见 week18 notes §1
+- 18a（2026-12-15）：`apps/web/`（Next.js 16.5.1，TS 5.9.3：openapi-typescript 不支持 TS 7）。BFF 白名单 7/7 拦住、SSE 边收边转发；key 不在构建产物、HTML、浏览器 JS 里，
+  对照组：客户端 import 服务端模块构建失败、`NEXT_PUBLIC_` 前缀把值写进浏览器 JS；后端改字段名前端 typecheck 报 2 处。见 week18 notes §2
 
 #### 本周验收标准
 

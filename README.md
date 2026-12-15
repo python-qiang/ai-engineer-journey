@@ -24,7 +24,7 @@
 - **可观测性**: OpenTelemetry SDK + OpenInference, Phoenix(本机), LangSmith
 - **评估**: Ragas 0.4, agentevals / openevals, DSPy GEPA
 - **后端**: FastAPI 0.168 (原生 SSE), uvicorn
-- **后续**: Next.js
+- **前端**: Next.js 16 (App Router, BFF), TypeScript 5.9, openapi-typescript
 
 ## 项目结构
 
@@ -37,6 +37,7 @@ ai-engineer-journey/
 │   ├── month1_rag_share.md        # 团队 Month 1 RAG 技术总结与分享材料
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
 ├── apps/codebase-intel/          # 北极星产品后端(第 18 周 18-0 从各周目录抽出, 不 import 周目录): codebase_intel/(domain / agent / runtime / api), evals/(评估集、评分器、门槛), tests/(pytest), deploy/
+├── apps/web/                      # 北极星产品前端(Next.js 16 App Router + BFF, 第 18 周)
 ├── deploy/                      # 第 17 周 17f 的 Dockerfile 和 requirements.txt(学习记录; 产品的在 apps/codebase-intel/deploy/)
 ├── tools/yuque/                   # 维护语雀个人知识库的脚本(接口说明见其 README)
 ├── tools/phoenix/                 # 本机 Phoenix trace 界面(单独的 pipenv 环境, 见其 README)
@@ -136,4 +137,4 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 15: Agent Harness (15a Runtime 骨架, 15b 预算与死循环, 15c 隔离执行, 15d 护栏, 15e 自纠错, 15f 容错与降级)
 - [x] Week 16: 自动化评估 (16a 产品评估集与评分器, 16b 统计, 16c LLM 裁判校准, 16d Ragas, 16e Agent 与安全评估, 16f 审核 Agent 评估, 16g 评估驱动迭代与 GEPA)
 - [x] Week 17: FastAPI 产品后端 (17a 分层与事件循环, 17b 仓库导入与索引, 17c 长任务 + SSE, 17d WebSocket 与审批, 17e 鉴权限流与越权, 17f 恢复、关闭、压测与 Docker, 17g MCP 接口)
-- [ ] Week 18: 前端 UX (18-0 产品代码抽取到 apps/codebase-intel ✅, 18a-18g 进行中)
+- [ ] Week 18: 前端 UX (18-0 产品代码抽取 ✅, 18a Next.js + BFF + 类型契约 ✅, 18b-18g 进行中)

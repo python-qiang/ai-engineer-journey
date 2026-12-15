@@ -65,3 +65,43 @@ pymupdf、python-docx、openpyxl、bs4、jieba、rank-bm25、onnxruntime 等（9
 4. 漏了 `mcp`：清单是 17f 按"当时实际 import 到的模块"生成的，17g 加了 MCP 接口后没有重新生成，17g 的测试都在 venv 里跑，
    没有重新构建镜像
 5. 没有改门槛本身（回归题每次都要过、比 v1 不能低 5 个点），只是被检查的版本换成了现在上线的 v2；第 16 周的那份门槛测试没动
+
+## 2. 18a Next.js 骨架 + BFF + 类型契约
+
+**做了什么**：`apps/web/`，Next.js 16.5.1 + React 19.3.1 + TypeScript 5.9.3（TS 7.0.2 装不上：openapi-typescript 7.13.0 要求 `typescript@^5`），
+手写配置（不用 create-next-app），依赖从公司的 npmjs 代理装，`ignore-scripts`，遥测关闭。首页（Server Component）列仓库，
+提问表单（Client Component）提交任务；`app/api/[...path]/route.ts` 是 BFF。后端加了 `python -m codebase_intel.openapi`（写 `openapi.json`）
+和一个检查它是否最新的 pytest。实验都在生产构建（`next build` + `next start`）上做，后端是假模型服务（auth 打开）。
+
+**key 在哪里**（Part A）：
+
+| 检查 | 结果 |
+|---|---|
+| 构建产物 `.next/` 里有没有 key | 没有（key 是运行时的服务端环境变量，构建时根本不存在） |
+| 首页 HTML、浏览器能下载的 8 个 JS 文件 | 都没有 |
+| 经过 BFF 的仓库列表 | 200，响应里没有 key；直接调后端不带 key 是 401 |
+| 对照 1：客户端组件 import 读 key 的模块 | 构建失败（`server-only`："You're importing a module that depends on "server-only" into a React Client Component"） |
+| 对照 2：同一个值用 `NEXT_PUBLIC_DEMO_KEY` | 构建成功，值被写进 `.next/static/chunks/` 的一个 JS 文件——任何访问者都能下载 |
+
+**BFF**（Part B）：白名单外的 7 种请求（`/api/mcp/`、同步 `/v1/ask`、导入仓库、stream-token、`/health`、编码过的 `..`、错误的方法）全部 404；
+70 KB 请求体 413（BFF 和后端各查一次）。SSE 经过 BFF 是边收边转发：第一个事件 0.04 秒到，303 个事件到 7.17 秒结束（假模型一次调用 0.4 秒）；
+`Last-Event-ID: 5` 转发后从 id 6 续传。
+
+**类型契约**（Part C）：把 `RepoOut.label` 改名为 `name` 重新生成类型，`typecheck` 报 2 处错误（首页和表单用到 label 的地方），恢复后 0。
+
+**顺带的发现**：
+- 仓库根目录有第 1 周的 `package-lock.json`，Next 会把它当工作区根目录（构建时有警告），已在 `next.config.ts` 固定 `turbopack.root`
+- 第一次装依赖时 `package-lock.json` 的 104 个下载地址都是公司内网的 Artifactory。仓库是公开的，改成：源地址放 `.env.dev` 的
+  `npm_config_registry`，提交的 lockfile 用 npmjs 的地址（npm 默认会把 npmjs 地址换成配置的源，`npm ci` 验证可装）
+
+**安全前提**：BFF 本身没有登录，谁能访问 Next 的端口谁就能用这个 key。现在 `next start` 只监听 127.0.0.1，适合本机单用户；
+多人使用要加登录，每个用户用自己的 key（第 19 周）。
+
+**讲给我听的参考答案**：
+1. 在服务端调后端，key 留在服务端，浏览器拿到的是渲染好的 HTML；少一次"浏览器 → BFF → 后端"的往返，首屏就有数据
+2. BFF 带着 key，浏览器就能借它调任何接口：`/mcp/` 的全部代码工具（MCP 有自己的令牌桶，但 key 是同一个）、
+   `POST /v1/repos`（如果 BFF 的 key 是 admin，还能导入本机目录）、`/v1/ask`（同步花模型额度）
+3. `NEXT_PUBLIC_` 是 Next 约定的"给浏览器用"的前缀，构建时把 `process.env.NEXT_PUBLIC_X` 替换成字面量写进 JS；
+   `server-only` 包在被客户端组件的依赖图引用时让构建报错，问题在构建时就暴露
+4. 还在跑。断开连接只是不再接收事件；任务在后端的线程池里，要停必须调 `/cancel`（18c 实测）
+5. 前提是只有自己能访问 Next 的端口（监听 127.0.0.1）。部署到别人能访问的地方，就等于把 key 公开了；要加登录和按用户的 key

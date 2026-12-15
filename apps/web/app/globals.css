@@ -1,0 +1,99 @@
+:root {
+  --fg: #1d2330;
+  --muted: #5b6473;
+  --border: #d5d9e0;
+  --accent: #1f5fbf;
+  --bg: #fbfcfd;
+  --ok: #1a7f37;
+  --warn: #9a6700;
+  --bad: #c62828;
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+.lead,
+.question {
+  color: var(--muted);
+}
+
+.repos {
+  padding-left: 1.2rem;
+}
+
+.status {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+.status-ready,
+.status-succeeded {
+  color: var(--ok);
+}
+
+.status-failed,
+.status-cancelled {
+  color: var(--bad);
+}
+
+.status-running,
+.status-awaiting_input,
+.status-cancelling {
+  color: var(--warn);
+}
+
+.ask {
+  display: grid;
+  gap: 8px;
+  max-width: 720px;
+}
+
+.ask textarea,
+.ask select {
+  font: inherit;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  justify-self: start;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.error {
+  color: var(--bad);
+}
