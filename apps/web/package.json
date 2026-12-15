@@ -8,8 +8,9 @@
     "start": "NEXT_TELEMETRY_DISABLED=1 next start -H 127.0.0.1 -p 3000",
     "typecheck": "tsc --noEmit",
     "gen:api": "openapi-typescript ../codebase-intel/openapi.json -o lib/api-types.ts",
-    "test": "vitest run",
-    "e2e": "playwright test"
+    "test": "node scripts/lockfile.mjs check && vitest run",
+    "e2e": "playwright test",
+    "lock:fix": "node scripts/lockfile.mjs fix"
   },
   "dependencies": {
     "next": "16.5.1",
