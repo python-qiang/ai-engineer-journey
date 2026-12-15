@@ -1,22 +1,33 @@
 # ChangeWitness
 
-**Change impact analysis you can check.** For a pull request or a question about a Python code base, ChangeWitness
-says which functions are affected, who calls them, which tests run them and how risky the change is — and every
-claim carries evidence (`file:line`, a doc section) that the server verifies, with a confidence level.
-When the evidence is not there it says "needs verification" instead of guessing.
+**Change impact analysis you can check.** Ask what a change to a Python code base affects — or open a pull request —
+and ChangeWitness answers with the changed functions, their callers, the tests that run them and a risk level.
+Every claim carries evidence (`file:line` or a doc section) that the server verifies, and a confidence level.
+When the evidence is missing it says *needs verification* instead of guessing.
 
-Two ways to use it:
+[中文说明](README.zh-CN.md) · [Architecture decisions](docs/architecture.md) · [Evaluation](docs/evaluation.md) · [Security](SECURITY.md)
 
-- **GitHub Action** — a deterministic impact report on every pull request. No model, no API key, nothing to install.
-- **Web app + API** — an agent answers questions about the code base and its docs, with an evidence table,
-  approval for side effects, streaming progress and a test-backed evaluation.
+## Why
 
-> Status: built as a portfolio project; the numbers below are from its own evaluation runs. Python repositories only.
+Coding agents can already answer "what does changing this break?". The answer usually *looks* right; checking it
+means opening a dozen files. ChangeWitness is built around checkability:
 
-## The pull request report
+- **Evidence, verified.** The answer ends with an evidence table; the server looks up every `file:line` and marks it
+  as a definition, a line inside code, a doc section or missing. A confident row that does not check out is highlighted.
+- **Three kinds of call edges.** *Confirmed* (static analysis proves the call), *inferred* (matched by name, receiver
+  type unknown), *unresolved* (callbacks, dependency injection). Only confirmed edges count as "affected".
+- **Tests from coverage, not guesses.** With per-test coverage data the report lists the tests that really executed
+  the changed code — and which changes no test runs.
+- **Measured.** A 121-question evaluation set with code graders, repeated runs, confidence intervals and a CI gate.
+
+## Two ways to use it
+
+### 1. GitHub Action: a report on every pull request
+
+Deterministic: no model, no API key, nothing to install (standard-library Python on the runner).
 
 ```yaml
-# .github/workflows/changewitness.yml in your repository
+# .github/workflows/changewitness.yml
 on: pull_request
 permissions: { contents: read, pull-requests: write }
 jobs:
@@ -25,53 +36,74 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
+      # optional, recommended: run your tests with one coverage context per test
+      # ([run] dynamic_context = test_function), then pass coverage-data below
       - uses: python-qiang/changewitness@main
         with:
-          package: yourpackage          # the directory of your Python package
+          package: yourpackage            # your package directory
+          # coverage-data: .coverage
 ```
 
-The comment lists the changed functions, their confirmed callers (static analysis can prove the call) and inferred
-ones (matched by name), the tests, a risk level with reasons and a review checklist; later pushes update the same comment.
+The comment shows the changed functions (public API or not, signature changed or not), confirmed callers with hop
+counts, inferred callers, the tests, a risk level with its reasons, a review checklist and a `pytest` command that
+runs only the relevant tests. Later pushes update the same comment. Pull requests from forks get a read-only token;
+the report then goes to the job summary.
 
-**Tests from coverage, not guesses.** Give the action a coverage file recorded with one context per test
-(`[run] dynamic_context = test_function`) and it lists the tests that really executed the changed code — and which
-changes no test runs. In a mutation experiment on httpx (20 functions, a `raise` injected into each), running only
-the listed tests caught 20/20 bugs with exactly the same failures as the full suite, in a median 0.9 s instead of 10.8 s.
-Without coverage it falls back to call-graph paths and says so: measured against coverage, that list is 71-84% right but
-finds only 12-33% of the tests, so it never claims "untested".
+**How good is the test list?** In a mutation experiment on httpx — 20 functions, a `raise` injected into each — running
+only the tests listed from coverage caught **20/20** bugs with exactly the same failures as the full suite, in a median
+**0.9 s instead of 10.8 s**. Without coverage the action falls back to call-graph paths and says so: measured against
+real coverage that list is 71-84% right but finds only 12-33% of the tests, so it never claims "untested".
 
-## The web app
-
-`docker compose up` starts the API (FastAPI, the agent, SQLite) and the web app (Next.js). Users sign in; the browser
-only holds an httpOnly session cookie. Ask "what does changing `Client.send` affect?" and watch the agent's steps
-stream in, read the answer with its evidence table (each `file:line` checked on the server and linked to the source),
-upload a diff, approve or reject side effects, give 👍/👎 feedback.
+### 2. Web app and API: ask the agent
 
 ```bash
-cp .env.example .env              # pick a model: any OpenAI-compatible endpoint (or a local Ollama)
+cp .env.example .env              # choose a model: any OpenAI-compatible endpoint, or a local Ollama
 docker compose up -d --build
-docker compose exec api python -m changewitness.main add-user alice
+docker compose exec api python -m changewitness.main add-user alice    # asks for a password
 open http://127.0.0.1:3000
 ```
 
+Sign in, pick a repository (httpx is built in; import any public GitHub repository at a fixed ref), and ask
+*"What does changing `Client.send` affect?"*. The agent's steps stream in; the answer arrives with its evidence table,
+each `file:line` linked to the source. Upload a diff for an impact analysis, approve or reject side effects
+(a demo "post a review comment" action, stored locally), stop or regenerate a task, give feedback. The same tools are exposed over MCP for
+Claude Code, Kiro and other agents.
+
+You bring the model: the deployment holds the key on the server; browser users never see or choose one.
+
 ## Numbers
 
-| | |
+| What | Result |
 |---|---|
-| Product evaluation (121 questions: impact analysis, docs Q&A, dynamic calls, non-existent symbols, regressions) | test split pass@1 98% [95%, 100%], all 3 runs right 95% (SCNet-Max) |
-| Tool design vs prompt on an unseen repository (starlette, 2-hop impact) | impact tool returning definition locations 8/8, prompt-only 2/8 |
-| Latency (deployed with compose, real model) | first progress event ~35 ms; impact answer ~9 s, docs answer ~27 s; 95% of the time is model calls |
-| Cost | ~¥0.037 per task without prompt-cache discount (measured cache hits cover 80-99% of input) |
+| Product evaluation, held-out test split (60 questions × 3 runs, SCNet-Max) | pass@1 **98%** [95%, 100%]; all three runs right 95% |
+| Tool design vs prompt, unseen repository (starlette, 2-hop impact) | impact tool returning definition locations **8/8**, prompt-only 2/8 |
+| Second model (DeepSeek V4.1 Flash, test impact questions) | 16/16, 38% fewer tokens than the previous version |
+| Latency, real model, deployed with compose | first progress event ~35 ms; impact answer ~9 s, docs answer ~27 s; 95% of the time is model calls |
+| Cost | ~¥0.037 per task before prompt-cache discounts (cache hits measured at 80-99% of input) |
+| Crash recovery (`kill -9` the API mid-task, 5 runs) | 5/5 tasks resumed from checkpoints; clients reconnected with 0 lost and 0 duplicated events |
+
+Details, methods and caveats: [docs/evaluation.md](docs/evaluation.md).
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `backend/` | backend: `domain/` (call graph, diff mapping, PR report), `agent/`, `runtime/` (tasks, harness, OTel), `api/`; `evals/`; `tests/` |
-| `web/` | Next.js app: BFF, login, CSP, task timeline, evidence report |
+| `backend/changewitness/domain/` | call graph (`ast`), diff → functions, test mapping, the PR report — no model |
+| `backend/changewitness/agent/` | model clients, the code tools, the ReAct graph |
+| `backend/changewitness/runtime/` | task service: checkpoints, resume, cancel, approvals, budgets, OpenTelemetry |
+| `backend/changewitness/api/` | FastAPI (SSE task events, REST commands), auth, MCP |
+| `backend/evals/`, `backend/tests/` | evaluation set, graders, stored runs, CI gate; pytest suite (no model calls) |
+| `web/` | Next.js: backend-for-frontend, login, CSP, task timeline, evidence report |
 | `action.yml` | the GitHub Action |
 | `compose.yaml`, `.env.example` | single-machine deployment |
 
-## License
+## Limitations
 
-MIT
+- Python only, one package per repository, static call graph (dynamic dispatch is reported as unresolved, not followed).
+- Single replica: tasks, sessions and rate limits live in SQLite and process memory.
+- Your code and questions go to the model endpoint you configure (use a local model if that is not acceptable).
+  The GitHub Action sends nothing anywhere.
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). License: [MIT](LICENSE).
