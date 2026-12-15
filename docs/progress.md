@@ -13,7 +13,7 @@
 
 - 19g（2026-12-15）：changewitness 仓库已推（description / topics 已设）；PR #1（`demo/impact-report`）上 Action 评论正常、再推一次更新同一条。见 week19 notes §7。
   用户已给 token 满权限，GitHub 上的操作（开 PR、设置仓库）教练直接用 API 做（`git credential fill` 取 token，不打印）。
-  开发流程：产品改动先在本仓库 `apps/` 里做，再用 rsync 同步到 `devenv_temp/changewitness/` 提交推送；包名 `changewitness`，后端目录 `apps/backend`，环境变量 `CHANGEWITNESS_*`；
+  开发流程：产品改动先在本仓库 `apps/` 里做，再用 `devenv_temp/cw_sync.sh` 同步到 和本仓库同级的 `../changewitness`（本地身份 python-qiang）提交推送；包名 `changewitness`，后端目录 `apps/backend`，环境变量 `CHANGEWITNESS_*`；
   全局 GEN hook 已按用户要求删除
 
 - 19f（2026-12-15）：PR 影响报告。被测项目的测试环境是单独的 pipenv：`devenv_temp/httpx-testenv`、`devenv_temp/starlette-testenv`（不入库）；
