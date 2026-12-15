@@ -5,7 +5,13 @@
 
 ## 当前位置
 
-**Week 18（前端 UX）全部完成（2026-12-15）：18-0、18a-18g；下一个是 Week 19 产品集成与作品集打磨（开课前先复审大纲第 19 周）**
+**Week 19（产品集成与作品集打磨）进行中：复审完成（2026-12-15），下一个是 19a 登录与按用户的身份**
+
+- 复审（2026-12-15）：复审块和任务拆分（19a-19g）在大纲第 19 周。产品在第 17-18 周已经拼好，本周补上线形态缺的东西（登录、CSP、前端镜像 + compose、性能基线、
+  v2 的 test 分数、产品内 OTel、CI）和作品集（README、ADR 架构文档、Demo 视频、独立仓库）。
+  **要用户决定的**：19c 拉 `node:22-slim` 镜像；19g 建独立 GitHub 仓库、选 LICENSE（建议新仓库从全新提交开始，不带 `84407bf` 的内网地址）
+
+**Week 18（前端 UX）全部完成（2026-12-15）：18-0、18a-18g**
 
 - 18g（2026-12-15）：前端回归 `cd apps/web && npm run build && E2E_CHROME=~/.cache/ms-playwright/chromium-1223/chrome-linux64/chrome direnv exec ../.. npm run e2e`；
   后端 `cd apps/codebase-intel && python -m pytest -q`（76 个）。第 19 周要做：登录 + 按用户的 key、CSP、`git subtree split` 拆独立仓库。周总结 week18 notes §9
@@ -195,7 +201,8 @@
 
 ## 待用户决定
 
-（暂无）
+- 19c：同意从 Docker Hub 拉 `node:22-slim`（前端镜像）吗？
+- 19g：独立仓库的名字、公开与否、LICENSE；建议新仓库从一次全新的提交开始（`84407bf` 的 package-lock.json 有公司内网地址）
 
 ## 已定的约定
 

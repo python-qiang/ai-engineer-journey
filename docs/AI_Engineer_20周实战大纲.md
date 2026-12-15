@@ -3282,6 +3282,61 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 - [ ]  回答和影响分析都带代码/文档证据，证据不足时明确标注"需要验证"
 - [ ]  执行过程可追踪，失败时能定位到具体步骤
 - [ ]  第 16 周的产品级评估集有当前版本的分数
+
+#### 开课复审（2026-12-15）
+
+**前提变了：** 原大纲按"把各周组件拼成一个产品"来写，但产品在第 17-18 周已经拼好了：后端 `apps/codebase-intel`（任务服务、SSE、审批、鉴权、MCP、Docker），
+前端 `apps/web`（BFF、事件流、证据报告、diff 上传、反馈），76 个 pytest + 7 个 Playwright 流程。所以 §1 的"联调、架构图"不用从头做，
+本周补的是**上线形态缺的东西**和**作品集**：
+
+- 第 18 周留下的：BFF 共用一个 key（所有用户共用一个限流桶）、没有 CSP、前端没有镜像、两个服务没法一条命令起来
+- 第 16 周验收项"当前版本有分数"：上线版本在第 17 周改成了 v2，**v2 只在 dev 上有分数，test 还没跑**
+- "执行过程可追踪"：产品里有任务事件日志和 UI 时间线；OTel 只有 HTTP 层（FastAPI 的 `telemetry` 参数，默认不导出），没有第 14 周那样的模型 / 工具 span
+
+**对技术点的调整（2025-2026 实践）：**
+- **登录与身份（§1 认证）**：浏览器只拿 httpOnly + SameSite 的会话 cookie，后端按用户记账和限流。两种做法实测前先对比：
+  ① BFF 持有一个服务 key，转发时带上用户身份（后端要信任 BFF，BFF 被攻破等于所有用户被攻破）；
+  ② 登录后后端签发**每个用户自己的**短期会话 token，BFF 只把它放进 cookie（后端不需要信任 BFF）。倾向 ②。
+  Auth.js / Better Auth 这类库在没有外部身份提供方（OAuth / OIDC）时只剩用户名密码，作品集用不着，先读文档确认再定。
+  要测：密码哈希（不存明文）、会话过期与登出、CSRF（跨站请求伪造：SameSite + 改动类请求检查 Origin）、登录接口限流、越权表沿用第 17 周
+- **CSP 与安全响应头**：Next 16 把 middleware 改名为 proxy（已在装好的 next 里核实常量 `PROXY_FILENAME = 'proxy'`），用它给每个请求生成 nonce。
+  用第 18d 的攻击表复测一次：**把 react-markdown 换回默认配置**，看 CSP 能不能单独挡住图片外带——这是纵深防御（defense in depth：一层失守还有下一层）的实测
+- **部署（§3）**：前端用 Next 的 standalone 输出单独打镜像；docker-compose 起后端 + 前端，健康检查、重启策略、数据卷、只读根文件系统沿用 17f。
+  dev / prod 配置分离用环境变量和 compose 文件，不建 `.env.production` 这种会被误提交的文件。要在 compose 里重做 kill -9 和重启测试。
+  **前端镜像要拉 `node:22-slim`，需要用户同意**（和第 15 周拉 python 镜像一样）
+- **数据库（§1 原技术点 03）**：不换 PostgreSQL。单机部署、SQLite + WAL 在第 17 周量过够用；把"什么时候该换"写进架构文档（多副本、多进程写同一个库时）
+- **性能（§2）**：先量再优化（第 10 周的规则）。用真实模型量每类任务的首个事件、首个 token、总时长、token 和成本（P50 / P95）；
+  并发用假模型经 BFF 压一次。**虚拟滚动和 Redis 答案缓存只在量出问题时才做**：一个任务的时间线通常几十个事件；第 14d 量过，LLM 精确缓存在 Agent 里只命中第一次调用
+- **可观测性**：产品接上第 14 周的 OTel，compose 里可选起 Phoenix（`profile`，默认不起）；验收"失败时能定位到具体步骤"用一次故障注入来证明
+- **CI（原可选，改为核心）**：GitHub Actions 只跑不花钱的检查：ruff、pytest（假模型）、评估门槛（只读缓存）、前端 typecheck / 单测 / 生产构建 / Playwright（假模型）、
+  镜像构建、lockfile 检查。**真实模型评估不进 CI**（没有 key、花钱）。小记 945920（AI 代码验收）的"测试要展示命令和结果"就是 CI 做的事
+- **作品集文档（§4）**：产品 README（截图用 Playwright 截）、架构文档用 ADR（Architecture Decision Record，架构决策记录）的形式，
+  每条决策附本项目的实验数据（Single Agent、v2 工具、SSE + REST、BFF、SQLite）；API 文档用已有的 openapi.json
+- **Demo 视频**：用 Playwright 的录屏把一次真实模型的完整流程录下来（导入 → 提问 → 证据报告 → diff 影响分析 → 审批），脚本化、可重录
+- **独立仓库**：`git subtree split --prefix=apps` 会把 apps/ 的历史一起带走，其中 `84407bf` 的 package-lock.json 有公司内网地址。
+  新仓库建议**从一次全新的提交开始**（不改写学习仓库的历史）。建 GitHub 仓库、选 LICENSE 要用户决定
+
+**不做 / 留作可选：**
+- Redis、PostgreSQL、Milvus、云部署、域名 HTTPS：作品集用本地 compose 能复现即可；在架构文档里写清楚换的条件
+- 生成 Patch → 隔离环境跑测试 → 审批后生成 PR：第 13g（coder + reviewer）和第 15c（Docker 沙箱）都有了，有余力再接进产品
+- 报错截图转成问题（D4）：评估后不做，理由记进 D4
+- LLM Wiki（小记 94227011、94222691）：第 17b 已有确定性的仓库地图；预先让模型整理主题文档要先量出"现在的检索哪里不够"，本周不做
+
+**额度：** SCNet-Max 约 6238 万（主力）。方舟强模型只剩 glm-5.4 约 9.6 万、deepseek-v4-pro GA 约 10.6 万、kimi 约 5.2 万，
+够 v2 在 test 上做一次小规模交叉验证，不够全量。`doubao-seed-2-0-code`、`doubao-seed-2-0-pro`、`deepseek-v4-pro`（预览版）的 50 万额度对应的模型都已下线（Shutdown）。
+
+**任务拆分：**
+
+| 任务 | 内容 |
+|---|---|
+| 19a | 登录与按用户的身份：会话 cookie、密码哈希、过期与登出、CSRF、登录限流；修掉 BFF 共用 key 的限流问题；越权表 |
+| 19b | CSP 与安全响应头：nonce、`img-src 'self'`；用默认 react-markdown 复测 18d 攻击表 |
+| 19c | 部署：前端镜像 + docker-compose 一条命令起来；dev / prod 配置；compose 里的 kill -9 和重启测试 |
+| 19d | 性能与成本基线：真实模型的首事件 / 首 token / 总时长 / token / 成本；假模型并发压测；量完再决定要不要优化 |
+| 19e | 产品验收：v2 在 test 上的分数 + 交叉验证；OTel 接进产品，故障注入证明能定位到步骤；核心必做验收逐条给证据 |
+| 19f | CI：GitHub Actions 跑全部不花钱的检查 |
+| 19g | 作品集：产品 README + 截图、架构文档（ADR）、Demo 视频、独立仓库；周总结 |
+
 #### 本周验收标准
 
 **核心必做：**
