@@ -5,7 +5,10 @@
 
 ## 当前位置
 
-**Week 19（产品集成与作品集打磨）进行中：19a-19d 完成（2026-12-15），下一个是 19e 产品验收（v2 test 分数 + 交叉验证、产品内 OTel）**
+**Week 19（产品集成与作品集打磨）进行中：19a-19e 完成（2026-12-15），下一个是 19f PR 影响报告（测试映射用覆盖率当标准答案）**
+
+- 19e（2026-12-15）：v2 test 分数（`evals/results/runs_v2_full_scnet_SCNet_Max.json` 已含 test 3 次）+ deepseek 复核（`runs_v1/v2_full_deepseek_v4.1_flash_1214.json`）；
+  产品 OTel（`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`）。本机 Phoenix 还在后台跑（端口 6006）。见 week19 notes §5
 
 - 19d（2026-12-15）：性能与成本基线（`19d_perf.py real|load|page`）。deepseek-v4.1-flash-1214 本周已用约 60 万（余额显示有延迟，还是 100 万），19e 前先估算。
   `model_end` 事件新增 `cached_tokens`。见 week19 notes §4

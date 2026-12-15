@@ -29,6 +29,8 @@ from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
+from . import otel
+
 STATUSES = (
     "pending",
     "running",
@@ -493,6 +495,8 @@ class AgentRuntime:
             "callbacks": [
                 EventLogger(self.store, task_id),
                 CancelWatch(self.store, task_id),
+                # 19e: the same run as OpenTelemetry spans, only when an OTLP endpoint is configured
+                *([otel.AgentSpans(task_id)] if otel.configure() else []),
             ],
         }
         conn = sqlite3.connect(self.checkpoint_path, check_same_thread=False)

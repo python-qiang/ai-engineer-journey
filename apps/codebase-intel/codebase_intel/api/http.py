@@ -48,6 +48,7 @@ from ..domain.diffs import (
     changed_definitions,
     parse_unified_diff,
 )
+from ..runtime import otel
 from ..runtime.feedback import regression_candidate
 from ..runtime.repos import (
     LocalSource,
@@ -376,6 +377,8 @@ def create_app(
         if tasks is not None:
             left = await run_in_threadpool(tasks.shutdown, shutdown_grace)
             log.info("shutdown: %s", left)
+        # 19e: spans wait in the exporter's batch; without this the last task's trace can be lost on SIGTERM
+        otel.flush()
         if repos is not None:
             repos.executor.shutdown(wait=False, cancel_futures=True)
 

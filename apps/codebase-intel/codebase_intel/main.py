@@ -29,6 +29,7 @@ from .api.security import (
     UsageStore,
 )
 from .config import DATA_DIR
+from .runtime import otel
 from .runtime.actions import APPROVE_TOOLS, CommentStore, comment_tool
 from .runtime.harness import TaskStore
 from .runtime.repos import RepoIndex, RepoService, RepoStore, system_for, tools_for
@@ -135,6 +136,8 @@ def build_app(
 ):
     """service / repo_builder / task_builder replace the real-model pieces (testing.fake_app passes scripted ones)."""
     data_dir.mkdir(parents=True, exist_ok=True)
+    # 19e: before the app exists, so FastAPI's own HTTP spans go to the same exporter (no-op without an endpoint)
+    otel.configure()
     security = build_security(data_dir) if auth else None
     repos = RepoService(
         RepoStore(data_dir / "repos.sqlite"),

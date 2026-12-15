@@ -1,0 +1,114 @@
+{
+ "imp01:0": {
+  "answer": "**结论**：修改 `httpx._client._port_or_default`（定义在 `httpx/_client.py:77`）后，在 1 跳范围内、只统计静态分析确认的调用边，受影响的方法共有 2 个：`httpx._client._is_https_redirect` 和 `httpx._client._same_origin`，两者都在 `httpx/_client.py` 中。\n\n补充说明：\n- `get_callers` 返回的两条调用边都是 `confirmed`（分别位于 `httpx/_client.py:71` 和 `httpx/_client.py:90` 的表达式 `_port_or_default`），没有 inferred 边。\n- 本次只按 1 跳范围统计，因此这两个方法的上层调用者没有展开，例如重定向处理和同源判断的调用方；如果需要，可以把 depth 设为 2 或 3 再查询。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `_port_or_default` 定义于该处，是本次修改的目标 | httpx/_client.py:77 | 确认 |\n| `_is_https_redirect` 直接调用 `_port_or_default`（httpx/_client.py:71），会被影响 | httpx/_client.py:62 | 确认 |\n| `_same_origin` 直接调用 `_port_or_default`（httpx/_client.py:90），会被影响 | httpx/_client.py:83 | 确认 |\n| 1 跳内受影响方法总数为 2，无其他静态确认的调用者 | httpx/_client.py:62, httpx/_client.py:83 | 确认 |",
+  "completion_tokens": 595,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 5,
+  "prompt_tokens": 5198
+ },
+ "imp06:0": {
+  "answer": "## 结论\n\n`BaseClient._set_timeout`（定义于 httpx/_client.py:584）在 **1 跳内**、仅计算静态分析确认的调用边时，有 2 个方法受影响：`Client.send` 和 `AsyncClient.send`。\n\n（注：`_set_timeout` 也会被 `__init__` 一类构造路径调用，但这里按工具结果只列 confirmed 的 1 跳调用者。）\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 修改 `BaseClient._set_timeout` 会影响 `Client.send` | httpx/_client.py:879 | 确认 |\n| 修改 `BaseClient._set_timeout` 会影响 `AsyncClient.send` | httpx/_client.py:1594 | 确认 |\n| `BaseClient._set_timeout` 定义位置 | httpx/_client.py:584 | 确认 |",
+  "completion_tokens": 326,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3216
+ },
+ "imp07:0": {
+  "answer": "**结论**: 在 1 跳范围内，只有静态分析确认的调用会受影响，共 2 个方法：`DataField.get_length` 和 `DataField.render`。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `DataField.render_data` 定义在 httpx/_multipart.py:99，是被修改的目标函数 | httpx/_multipart.py:99 | 确认 |\n| `DataField.get_length` 调用了 `render_data`，因此会受影响 | httpx/_multipart.py:105 | 确认 |\n| `DataField.render` 调用了 `render_data`，因此会受影响 | httpx/_multipart.py:110 | 确认 |\n\n备注：以上只统计 depth=1 且 label=confirmed 的调用边；如果还要往上一层调用者追踪，需要再运行一次更深的 `get_impact`。",
+  "completion_tokens": 317,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3216
+ },
+ "imp08:0": {
+  "answer": "**结论**：修改 `httpx._api.request`（`httpx/_api.py:39`）后，1 跳内经静态分析确认的调用者共有 7 个，全部是 `httpx._api` 模块中的 HTTP 动词快捷函数：`get`、`head`、`options`、`post`、`put`、`patch`、`delete`。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 被修改的目标函数 `httpx._api.request` 定义于此 | httpx/_api.py:39 | 确认 |\n| `httpx._api.get` 直接调用 `request`，受影响 | httpx/_api.py:174 | 确认 |\n| `httpx._api.options` 直接调用 `request`，受影响 | httpx/_api.py:210 | 确认 |\n| `httpx._api.head` 直接调用 `request`，受影响 | httpx/_api.py:246 | 确认 |\n| `httpx._api.post` 直接调用 `request`，受影响 | httpx/_api.py:282 | 确认 |\n| `httpx._api.put` 直接调用 `request`，受影响 | httpx/_api.py:323 | 确认 |\n| `httpx._api.patch` 直接调用 `request`，受影响 | httpx/_api.py:364 | 确认 |\n| `httpx._api.delete` 直接调用 `request`，受影响 | httpx/_api.py:405 | 确认 |\n\n补充：上述 7 个调用者的调用关系均来自统计调用图的 `confirmed` 边；本次仅覆盖 1 跳且不含 inferred 边，更上层调用方（例如模块级导出使用）未纳入。",
+  "completion_tokens": 467,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3260
+ },
+ "imp09:0": {
+  "answer": "**结论**：修改 `BaseClient._merge_queryparams`（定义于 `httpx/_client.py:433`）后，只考虑静态分析确认的调用，2 跳以内共影响 5 个方法：1 跳的是 `BaseClient.build_request`；2 跳的是它的 4 个调用者，即同步 `Client` 和异步 `AsyncClient` 各自的 `request`、`stream`。\n\n调用链（confirmed）：\n`BaseClient._merge_queryparams` ← `BaseClient.build_request` ← {`Client.request`, `Client.stream`, `AsyncClient.request`, `AsyncClient.stream`}\n\n该函数本身的行为：当 `params` 或 `self.params` 非空时，它先用 `QueryParams(self.params)` 构造合并后的查询参数，再调用 `merge(params)` 返回；否则直接返回 `params`。因此，受影响的方法在处理查询参数合并时都会受它影响。\n\n未纳入本次统计：从 `build_request` 再往上的 3 跳及以上调用者（如 `Client.get`、`post` 等便捷方法和 transport 层）不在 2 跳范围内；本次也没有计算 inferred 边。如果存在动态派发（如子类覆写 `build_request`），静态分析无法完全确定，需要另行验证。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `BaseClient._merge_queryparams` 定义位置（变更点） | httpx/_client.py:433 | 确认 |\n| 1 跳：`BaseClient.build_request` 调用 `_merge_queryparams`，会受直接影响 | httpx/_client.py:340 | 确认 |\n| 2 跳：`Client.request` 经 `build_request` 间接受影响 | httpx/_client.py:771 | 确认 |\n| 2 跳：`Client.stream` 经 `build_request` 间接受影响 | httpx/_client.py:827 | 确认 |\n| 2 跳：`AsyncClient.request` 经 `build_request` 间接受影响 | httpx/_client.py:1485 | 确认 |\n| 2 跳：`AsyncClient.stream` 经 `build_request` 间接受影响 | httpx/_client.py:1542 | 确认 |\n| `_merge_queryparams` 仅在 `params or self.params` 时合并，否则原样返回 | httpx/_client.py:433-443 | 确认 |\n| 子类覆写 `build_request` 等动态派发路径可能扩大影响面（2 跳内未统计） | 无直接工具证据 | 需要验证 |",
+  "completion_tokens": 798,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 4,
+  "prompt_tokens": 5496
+ },
+ "imp10:0": {
+  "answer": "## 结论\n\n修改 `httpx._transports.default._load_httpcore_exceptions` 后，2 跳以内（仅统计静态分析确认的调用边）共 **7 个方法**会受影响：第 1 跳 1 个，第 2 跳 6 个；这些方法全部位于同一模块 `httpx/_transports/default.py`。\n\n**第 1 跳（直接调用）**\n- `map_httpcore_exceptions` —— 它直接调用 `_load_httpcore_exceptions`，并把它作为装饰器或映射逻辑入口（修改映射内容会直接影响它的行为）。\n\n**第 2 跳（间接调用）**\n- 同步相关代码路径：`HTTPTransport.handle_request`、`HTTPTransport.__exit__`、`ResponseStream.__iter__`\n- 异步相关代码路径：`AsyncHTTPTransport.handle_async_request`、`AsyncHTTPTransport.__aexit__`、`AsyncResponseStream.__aiter__`\n\n以上调用边都是静态分析确认的（`labels_used: [\"confirmed\"]`），没有引入 inferred 边。超出 2 跳的上层调用方（例如 `Client.send` 等）不在本次范围内，因此未列出。\n\n## 证据表\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `_load_httpcore_exceptions` 定义在此函数 | httpx/_transports/default.py:74 | 确认 |\n| `map_httpcore_exceptions` 直接调用 `_load_httpcore_exceptions`（第 1 跳） | httpx/_transports/default.py:95 | 确认 |\n| `ResponseStream.__iter__` 受影响（第 2 跳） | httpx/_transports/default.py:125 | 确认 |\n| `HTTPTransport.__exit__` 受影响（第 2 跳） | httpx/_transports/default.py:221 | 确认 |\n| `HTTPTransport.handle_request` 受影响（第 2 跳） | httpx/_transports/default.py:230 | 确认 |\n| `AsyncResponseStream.__aiter__` 受影响（第 2 跳） | httpx/_transports/default.py:269 | 确认 |\n| `AsyncHTTPTransport.__aexit__` 受影响（第 2 跳） | httpx/_transports/default.py:365 | 确认 |\n| `AsyncHTTPTransport.handle_async_request` 受影响（第 2 跳） | httpx/_transports/default.py:374 | 确认 |",
+  "completion_tokens": 686,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 5064
+ },
+ "imp13:0": {
+  "answer": "修改 `BaseClient._get_proxy_map` 后，2 跳以内（仅静态分析确认的调用边）受影响的方法共 5 个：\n\n- **第 1 跳（直接调用）**：`Client.__init__`、`AsyncClient.__init__`\n- **第 2 跳**：`httpx._api.request`、`httpx._api.stream`、`httpx._main.main`\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `BaseClient._get_proxy_map` 被 `Client.__init__` 调用（第 1 跳） | httpx/_client.py:639 | 确认 |\n| `BaseClient._get_proxy_map` 被 `AsyncClient.__init__` 调用（第 1 跳） | httpx/_client.py:1353 | 确认 |\n| `Client.__init__` / `AsyncClient.__init__` 被 `httpx._api.request` 间接影响（第 2 跳） | httpx/_api.py:39 | 确认 |\n| `Client.__init__` / `AsyncClient.__init__` 被 `httpx._api.stream` 间接影响（第 2 跳） | httpx/_api.py:123 | 确认 |\n| `Client.__init__` / `AsyncClient.__init__` 被 `httpx._main.main` 间接影响（第 2 跳） | httpx/_main.py:313 | 确认 |\n\n补充：以上仅统计 `confirmed` 边，不含按方法名/类型推测的 inferred 调用；若把 inferred 也算进来，受影响范围可能更大（需要另查）。",
+  "completion_tokens": 483,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3294
+ },
+ "imp14:0": {
+  "answer": "**结论**：`BaseClient._build_request_auth`（定义于 httpx/_client.py:457）在 2 跳以内（仅统计静态分析确认的调用）共有 6 个受影响方法。\n\n**1 跳（直接调用方）**\n- `Client.send`（httpx/_client.py:879）\n- `AsyncClient.send`（httpx/_client.py:1594）\n\n**2 跳**\n- `Client.request`（httpx/_client.py:771）\n- `Client.stream`（httpx/_client.py:827）\n- `AsyncClient.request`（httpx/_client.py:1485）\n- `AsyncClient.stream`（httpx/_client.py:1542）\n\n影响面集中在请求的发送路径上：改动这个鉴权构建函数，会同时波及同步 `Client` 和异步 `AsyncClient` 的 `send`、`request`、`stream` 入口。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 被修改的目标方法 `BaseClient._build_request_auth` 定义于 httpx/_client.py:457 | httpx/_client.py:457 | 确认 |\n| 1 跳：`Client.send` 受 `BaseClient._build_request_auth` 影响 | httpx/_client.py:879 | 确认 |\n| 1 跳：`AsyncClient.send` 受 `BaseClient._build_request_auth` 影响 | httpx/_client.py:1594 | 确认 |\n| 2 跳：`Client.request` 受影响（经由 `Client.send`） | httpx/_client.py:771 | 确认 |\n| 2 跳：`Client.stream` 受影响（经由 `Client.send`） | httpx/_client.py:827 | 确认 |\n| 2 跳：`AsyncClient.request` 受影响（经由 `AsyncClient.send`） | httpx/_client.py:1485 | 确认 |\n| 2 跳：`AsyncClient.stream` 受影响（经由 `AsyncClient.send`） | httpx/_client.py:1542 | 确认 |",
+  "completion_tokens": 580,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3337
+ },
+ "imp15:0": {
+  "answer": "# 结论\n\n修改 `Client._init_transport` (httpx/_client.py:718),在只算静态分析确认的调用、2 跳以内的范围里,**共 4 个方法受影响**:\n\n- **1 跳**:`Client.__init__`\n- **2 跳**:`httpx._api.request`、`httpx._api.stream`、`httpx._main.main`(三者都在内部构造 `Client`,从而间接触发 `Client.__init__`)\n\n需要注意的是同一个影响面还**向上超出 2 跳**:`_api.request` 被 `get/post/put/patch/delete/head/options` 7 个顶层 API 函数调用。这些不在 2 跳内,但它们是完全基于已确认的调用边,所以如果你放宽到 3 跳,它们也会受影响。\n\n另外两点补充:\n\n- `AsyncClient._init_transport` (httpx/_client.py:1432) 是同名的异步版本,定义在同一个文件。它与 `Client._init_transport` 是两个独立的函数,静态分析并没有把 `Client` 版本与它关联起来,所以不在受影响列表里 —— 但如果你是为统一行为而改,它大概也需要同步修改(这一点是推测,不是工具结论)。\n- `Client._init_transport` 的唯一直接调用点是 `Client.__init__` 中 `self._transport = self._init_transport(...)` (httpx/_client.py:688),传入 `verify/cert/trust_env/http1/http2/limits/transport`,因此改它的签名或返回值会直接命中那一行。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `Client._init_transport` 定义在 httpx/_client.py:718,是本次修改的目标 | httpx/_client.py:718 | 确认 |\n| 第 1 跳受影响:`Client.__init__` 通过 `self._init_transport(...)` 直接调用目标方法 | httpx/_client.py:639(调用点 httpx/_client.py:688) | 确认 |\n| 第 2 跳受影响:`httpx._api.request` 内部构造 `Client`(httpx/_api.py:102) | httpx/_api.py:39 | 确认 |\n| 第 2 跳受影响:`httpx._api.stream` 内部构造 `Client`(httpx/_api.py:152) | httpx/_api.py:123 | 确认 |\n| 第 2 跳受影响:`httpx._main.main` 内部构造 `Client`(httpx/_main.py:479) | httpx/_main.py:313 | 确认 |\n| 超出 2 跳(供参考):`httpx._api.get/post/put/patch/delete/head/options` 均调用 `_api.request`,属 3 跳影响 | httpx/_api.py:195、304、345、386、426、267、231 | 确认 |\n| `AsyncClient._init_transport` (httpx/_client.py:1432) 不在静态分析的受影响列表内,建议同步审阅 | httpx/_client.py:1432 | 推测 |\n| `Client._init_transport` 内部是否存在动态调用/回调导致更多影响面,静态分析无法穷尽 | 工具结果仅返回上述 4 条 confirmed 边 | 需要验证 |",
+  "completion_tokens": 1103,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 8,
+  "prompt_tokens": 9311
+ },
+ "imp16:0": {
+  "answer": "## 结论\n\n`httpx._client.AsyncClient.request`（定义在 `httpx/_client.py:1485`）修改后，**2 跳以内（仅静态确认）共影响 7 个方法，全部在第 1 跳**：`AsyncClient` 的 `get`、`options`、`head`、`post`、`put`、`patch`、`delete` 七个便捷方法。第 2 跳没有任何静态确认的受影响方法，也就是调用图没有显示它们还被其他代码静态调用。\n\n需要注意：这 7 个方法自身又是公开 API 的入口；实际外部调用可能是通过模块级函数、运行时属性等**动态调用**发生的，静态分析看不到，需要另行验证。\n\n## 证据表\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `AsyncClient.request` 是本次变更的起点，修改它会影响以下方法 | httpx/_client.py:1485 | 确认 |\n| `AsyncClient.get` 直接调用 `AsyncClient.request`，受影响（第 1 跳） | httpx/_client.py:1751 | 确认 |\n| `AsyncClient.options` 直接调用 `AsyncClient.request`，受影响（第 1 跳） | httpx/_client.py:1780 | 确认 |\n| `AsyncClient.head` 直接调用 `AsyncClient.request`，受影响（第 1 跳） | httpx/_client.py:1809 | 确认 |\n| `AsyncClient.post` 直接调用 `AsyncClient.request`，受影响（第 1 跳） | httpx/_client.py:1838 | 确认 |\n| `AsyncClient.put` 直接调用 `AsyncClient.request`，受影响（第 1 跳） | httpx/_client.py:1875 | 确认 |\n| `AsyncClient.patch` 直接调用 `AsyncClient.request`，受影响（第 1 跳） | httpx/_client.py:1912 | 确认 |\n| `AsyncClient.delete` 直接调用 `AsyncClient.request`，受影响（第 1 跳） | httpx/_client.py:1949 | 确认 |\n| 第 2 跳无静态确认的受影响方法（影响分析 total=7，全部在 hop 1） | get_impact 结果（depth=2, include_inferred=false） | 确认 |\n| 上述 7 个方法在运行时是否被外部动态调用，例如模块级 `httpx.get` 并不覆盖异步，或属性反射调用，静态分析无法确定 | get_impact 未返回 inferred 边，需开启 include_inferred 或手工排查 | 需要验证 |",
+  "completion_tokens": 698,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3358
+ },
+ "imp22:0": {
+  "answer": "## 结论\n\n修改 `get_multipart_boundary_from_content_type` 后，沿**静态分析确认的调用边**向上最多 3 跳，共有 **9 个方法**会受到影响：\n\n- **第 1 跳**：`httpx._models.Request.__init__`\n- **第 2 跳**：`BaseClient.build_request`、`BaseClient._build_redirect_request`\n- **第 3 跳**：`Client.request`、`Client.stream`、`Client._send_handling_redirects`、`AsyncClient.request`、`AsyncClient.stream`、`AsyncClient._send_handling_redirects`\n\n其中第 3 跳的影响从 `build_request`（发起请求时构造 Request）和 `_build_redirect_request`（重定向时重建 Request）向下传播；“request / stream / _send_handling_redirects” 这些入口方法受影响，说明影响面覆盖了同步与异步客户端的请求全链路。\n\n注意：本次分析只统计了 `label=confirmed` 的调用边，没有计入静态分析无法确定的动态调用（例如 `Request.__init__` 内部通过属性或回调进行的调用）；这些动态边上游可能还有更多受影响代码，但无法静态确定。\n\n## 证据表\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 被修改函数定义位置 | httpx/_multipart.py:56 | 确认 |\n| 第 1 跳：`httpx._models.Request.__init__` 直接受 `get_multipart_boundary_from_content_type` 影响 | httpx/_models.py:383 | 确认 |\n| 第 2 跳：`httpx._client.BaseClient.build_request` 受影响 | httpx/_client.py:340 | 确认 |\n| 第 2 跳：`httpx._client.BaseClient._build_redirect_request` 受影响 | httpx/_client.py:475 | 确认 |\n| 第 3 跳：`httpx._client.Client.request` 受影响 | httpx/_client.py:771 | 确认 |\n| 第 3 跳：`httpx._client.Client.stream` 受影响 | httpx/_client.py:827 | 确认 |\n| 第 3 跳：`httpx._client.Client._send_handling_redirects` 受影响 | httpx/_client.py:964 | 确认 |\n| 第 3 跳：`httpx._client.AsyncClient.request` 受影响 | httpx/_client.py:1485 | 确认 |\n| 第 3 跳：`httpx._client.AsyncClient.stream` 受影响 | httpx/_client.py:1542 | 确认 |\n| 第 3 跳：`httpx._client.AsyncClient._send_handling_redirects` 受影响 | httpx/_client.py:1679 | 确认 |",
+  "completion_tokens": 752,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3471
+ },
+ "imp23:0": {
+  "answer": "## 结论\n\n修改 `httpx._client.AsyncClient._send_handling_auth`（定义于 httpx/_client.py:1645）后，在 3 跳以内、只纳入静态分析确认（confirmed）的调用边，会受影响的方法共 **10 个**：\n\n- 第 1 跳：`AsyncClient.send`\n- 第 2 跳：`AsyncClient.request`、`AsyncClient.stream`\n- 第 3 跳：`AsyncClient.delete`、`get`、`head`、`options`、`patch`、`post`、`put`\n\n说明：以上结果是 `get_impact` 在 `include_inferred=false` 下得到的，只包含静态分析确认的调用边，不包含动态调用（如回调、运行时属性）。同一批影响分析未涉及 `AsyncClient` 之外的调用方。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| 修改目标 `AsyncClient._send_handling_auth` 定义于此 | httpx/_client.py:1645 | 确认 |\n| 第 1 跳受影响：`AsyncClient.send` 直接调用 `_send_handling_auth` | httpx/_client.py:1594 | 确认 |\n| 第 2 跳受影响：`AsyncClient.request` | httpx/_client.py:1485 | 确认 |\n| 第 2 跳受影响：`AsyncClient.stream` | httpx/_client.py:1542 | 确认 |\n| 第 3 跳受影响：`AsyncClient.delete` | httpx/_client.py:1949 | 确认 |\n| 第 3 跳受影响：`AsyncClient.get` | httpx/_client.py:1751 | 确认 |\n| 第 3 跳受影响：`AsyncClient.head` | httpx/_client.py:1809 | 确认 |\n| 第 3 跳受影响：`AsyncClient.options` | httpx/_client.py:1780 | 确认 |\n| 第 3 跳受影响：`AsyncClient.patch` | httpx/_client.py:1912 | 确认 |\n| 第 3 跳受影响：`AsyncClient.post` | httpx/_client.py:1838 | 确认 |\n| 第 3 跳受影响：`AsyncClient.put` | httpx/_client.py:1875 | 确认 |",
+  "completion_tokens": 655,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3503
+ },
+ "imp25:0": {
+  "answer": "只统计静态分析确认的调用边，3 跳以内共有 **11 个方法**受影响。\n\n- **第 1 跳（1 个）**：`Client.__init__`\n- **第 2 跳（3 个）**：`httpx._api.request`、`httpx._api.stream`、`httpx._main.main`\n- **第 3 跳（7 个）**：`httpx._api.get/head/options/post/put/patch/delete`\n\n注意：`AsyncClient._init_proxy_transport`（httpx/_client.py:1454）与本次修改的方法同名，但属于另一个类；它不是 `Client._init_proxy_transport` 调用链上的方法，只在两处同名时容易混淆，因此本次不列入影响范围（是否要一起修改由你决定）。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `Client.__init__` 直接调用 `Client._init_proxy_transport`（第 1 跳） | httpx/_client.py:639 | 确认 |\n| `httpx._api.request` 在第 2 跳受影响（通过 `Client.__init__`） | httpx/_api.py:39 | 确认 |\n| `httpx._api.stream` 在第 2 跳受影响（通过 `Client.__init__`） | httpx/_api.py:123 | 确认 |\n| `httpx._main.main` 在第 2 跳受影响（通过 `Client.__init__`） | httpx/_main.py:313 | 确认 |\n| `httpx._api.delete` 在第 3 跳受影响 | httpx/_api.py:405 | 确认 |\n| `httpx._api.get` 在第 3 跳受影响 | httpx/_api.py:174 | 确认 |\n| `httpx._api.head` 在第 3 跳受影响 | httpx/_api.py:246 | 确认 |\n| `httpx._api.options` 在第 3 跳受影响 | httpx/_api.py:210 | 确认 |\n| `httpx._api.patch` 在第 3 跳受影响 | httpx/_api.py:364 | 确认 |\n| `httpx._api.post` 在第 3 跳受影响 | httpx/_api.py:282 | 确认 |\n| `httpx._api.put` 在第 3 跳受影响 | httpx/_api.py:323 | 确认 |\n| 修改点在 `Client._init_proxy_transport` 的定义处 | httpx/_client.py:740 | 确认 |",
+  "completion_tokens": 680,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3464
+ },
+ "imp28:0": {
+  "answer": "## 结论\n\n如果修改 `httpx._urlparse.normalize_port`，那么在 3 跳以内、只统计静态分析确认的调用时，共有 **11 个受影响方法**（1 跳 1 个、2 跳 2 个、3 跳 8 个）。\n\n影响范围从小到大地向上传播：\n\n- **1 跳**：只有 `httpx._urlparse.urlparse` 会直接受影响。\n- **2 跳**：`ParseResult.copy_with`、`URL.__init__` 会受影响。\n- **3 跳**：`BaseClient.__init__`、`BaseClient._merge_url`、`BaseClient._redirect_url`、`Proxy.__init__`、`Request.__init__`、`URL.__eq__`、`URL.copy_with`、`URL.join` 会受影响。\n\n也就是说，所有构造、解析或比较 `URL` 及 `Request` 的高层入口，以及 `Proxy` 的构造，都会间接受影响。以上信息来自 `get_impact`（`include_inferred=false`），不包含推测边；更远的跳数和动态调用无法通过这种方式确定。\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `httpx._urlparse.urlparse` 直接调用 `normalize_port`，因此在 1 跳受影响 | httpx/_urlparse.py:213 | 确认 |\n| `httpx._urlparse.ParseResult.copy_with` 在 2 跳受影响 | httpx/_urlparse.py:186 | 确认 |\n| `httpx._urls.URL.__init__` 在 2 跳受影响 | httpx/_urls.py:77 | 确认 |\n| `httpx._client.BaseClient.__init__` 在 3 跳受影响 | httpx/_client.py:189 | 确认 |\n| `httpx._client.BaseClient._merge_url` 在 3 跳受影响 | httpx/_client.py:391 | 确认 |\n| `httpx._client.BaseClient._redirect_url` 在 3 跳受影响 | httpx/_client.py:517 | 确认 |\n| `httpx._config.Proxy.__init__` 在 3 跳受影响 | httpx/_config.py:202 | 确认 |\n| `httpx._models.Request.__init__` 在 3 跳受影响 | httpx/_models.py:383 | 确认 |\n| `httpx._urls.URL.__eq__` 在 3 跳受影响 | httpx/_urls.py:371 | 确认 |\n| `httpx._urls.URL.copy_with` 在 3 跳受影响 | httpx/_urls.py:327 | 确认 |\n| `httpx._urls.URL.join` 在 3 跳受影响 | httpx/_urls.py:354 | 确认 |",
+  "completion_tokens": 753,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 5071
+ },
+ "imp29:0": {
+  "answer": "## 结论\n\n两个函数各自在 2 跳以内（仅统计静态分析确认的调用边）会影响 **3 个**方法，合计 6 个，无重叠。\n\n**`Request.read` 的影响链**\n- 第 1 跳：`Request.__init__`\n- 第 2 跳：`BaseClient.build_request`、`BaseClient._build_redirect_request`\n\n**`percent_encoded` 的影响链**\n- 第 1 跳：`quote`\n- 第 2 跳：`encode_host`、`urlparse`\n\n注意：这里只统计 `confirmed` 边；如果存在通过回调或运行时属性发生的动态调用（unresolved），静态分析无法确定，所以实际范围可能更大。\n\n## 证据表\n\n| 结论 | 证据 | 可信程度 |\n|---|---|---|\n| `Request.read` 的一跳调用者：`httpx._models.Request.__init__` | httpx/_models.py:383 | 确认 |\n| `Request.read` 的二跳调用者：`httpx._client.BaseClient.build_request` | httpx/_client.py:340 | 确认 |\n| `Request.read` 的二跳调用者：`httpx._client.BaseClient._build_redirect_request` | httpx/_client.py:475 | 确认 |\n| `percent_encoded` 的一跳调用者：`httpx._urlparse.quote` | httpx/_urlparse.py:497 | 确认 |\n| `percent_encoded` 的二跳调用者：`httpx._urlparse.encode_host` | httpx/_urlparse.py:348 | 确认 |\n| `percent_encoded` 的二跳调用者：`httpx._urlparse.urlparse` | httpx/_urlparse.py:213 | 确认 |",
+  "completion_tokens": 545,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3402
+ },
+ "imp31:0": {
+  "answer": "## 结论\n\n统计范围：只计入静态分析确认的调用边，向上最多 2 跳。两个函数合计受影响的方法共 6 个；去重后仍为 6 个，两组之间没有重叠。\n\n**修改 `BaseClient._enforce_trailing_slash` 会影响以下方法**\n\n- 第 1 跳：`BaseClient.__init__`。只有它直接调用 `_enforce_trailing_slash`。\n- 第 2 跳：`Client.__init__`、`AsyncClient.__init__`。这两个子类构造方法通过调用基类构造方法间接受到影响。\n- 可见影响范围仅限于客户端对象**构造时**的行为；发送请求的路径不受影响。\n\n**修改 `Response.iter_raw` 会影响以下方法**\n\n- 第 1 跳：`Response.iter_bytes`。\n- 第 2 跳：`Response.iter_text`、`Response.read`。\n- 因此，所有通过流式 API 或一次性读取响应的公开入口都会受到影响。\n\n## 证据表\n\n| 结论 | 证据 | 可信程度 |\n| --- | --- | --- |\n| `BaseClient.__init__`（第 1 跳）会受影响，原因是它调用 `_enforce_trailing_slash` | httpx/_client.py:189 | 确认 |\n| `Client.__init__`（第 2 跳）会受影响，影响路径为它调用 `BaseClient.__init__` | httpx/_client.py:639 | 确认 |\n| `AsyncClient.__init__`（第 2 跳）会受影响，影响路径为它调用 `BaseClient.__init__` | httpx/_client.py:1353 | 确认 |\n| `Response.iter_bytes`（第 1 跳）会受影响，原因是它调用 `iter_raw` | httpx/_models.py:884 | 确认 |\n| `Response.iter_text`（第 2 跳）会受影响，影响路径为它调用 `iter_bytes` | httpx/_models.py:907 | 确认 |\n| `Response.read`（第 2 跳）会受影响，影响路径为它调用 `iter_bytes` | httpx/_models.py:876 | 确认 |",
+  "completion_tokens": 644,
+  "model": "deepseek-v4.1-flash-1214",
+  "n_tool_calls": 2,
+  "prompt_tokens": 3436
+ }
+}
