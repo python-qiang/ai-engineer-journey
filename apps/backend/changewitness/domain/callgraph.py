@@ -28,6 +28,8 @@ class Definition:
     end_lineno: int
     source: str
     node: ast.AST = field(repr=False)
+    # a function defined inside another one (a FastAPI route inside create_app, a callback): the outer definition
+    parent: str | None = None
 
 
 @dataclass
@@ -77,6 +79,9 @@ class CallGraph:
             str, list[str]
         ] = {}  # module -> modules it star-imports
         self.exports: dict[str, set[str]] = {}  # module -> its __all__
+        self.local_funcs: dict[
+            str, dict[str, str]
+        ] = {}  # definition -> inner function name -> qualname
         self._load()
         for info in self.classes.values():
             info.bases = [
@@ -124,7 +129,7 @@ class CallGraph:
                             self._add_def(q, module, item, cq, rel, lines)
                             self.methods_by_name.setdefault(item.name, []).append(q)
 
-    def _add_def(self, qualname, module, node, cls, rel, lines):
+    def _add_def(self, qualname, module, node, cls, rel, lines, parent=None):
         if (
             qualname in self.defs
         ):  # property setter with the same name: keep the first, merge the source
@@ -140,7 +145,18 @@ class CallGraph:
             node.end_lineno,
             "\n".join(lines[start - 1 : node.end_lineno]),
             node,
+            parent,
         )
+        # functions defined inside this one become definitions of their own, so their calls are not credited to
+        # the outer function (19g: every route inside create_app made create_app "affected" by anything a route used)
+        for inner in _direct_nested(node):
+            q = f"{qualname}.{inner.name}"
+            if (
+                q in self.defs
+            ):  # two inner functions with the same name (if / else branches)
+                q = f"{q}@{inner.lineno}"
+            self.local_funcs.setdefault(qualname, {}).setdefault(inner.name, q)
+            self._add_def(q, module, inner, cls, rel, lines, parent=qualname)
 
     def _imports(self, module, path, tree) -> dict[str, str]:
         package = module if path.name == "__init__.py" else module.rsplit(".", 1)[0]
@@ -219,6 +235,16 @@ class CallGraph:
             stack.extend(info.bases)
         return None
 
+    def _local_function(self, d: Definition, name: str) -> str | None:
+        """An inner function visible from d: defined in d itself or in a function enclosing it."""
+        current: str | None = d.qualname
+        while current is not None:
+            q = self.local_funcs.get(current, {}).get(name)
+            if q:
+                return q
+            current = self.defs[current].parent
+        return None
+
     def _constructor(self, cls: str) -> str:
         return self.lookup_method(cls, "__init__") or cls
 
@@ -244,11 +270,39 @@ class CallGraph:
         local = (
             self._local_types(d) if d.module.split(".")[0] in self.infer_locals else {}
         )
-        for node in ast.walk(d.node):
+        for node in _own_nodes(d.node):
             if isinstance(node, ast.Call):
                 edge = self._classify(d, node, hints, params, local)
                 if edge:
                     self.edges.append(edge)
+        if d.parent is not None:
+            self._defined_in(d)
+
+    def _defined_in(self, d: Definition):
+        """The outer function defines the inner one; if it never calls it by name, it passes it on (a callback, a
+        route registered with a decorator). That is a dependency but not a call: inferred, so "confirmed" impact does
+        not climb from a route to the factory that registers it. In test code it counts as confirmed: a helper defined
+        inside a test exists for that test (MockTransport handlers), and test reachability needs it."""
+        called = any(
+            e.caller == d.parent and d.qualname in e.callees and e.label == CONFIRMED
+            for e in self.edges
+        )
+        if called:
+            return
+        outer = self.defs[d.parent]
+        label = (
+            CONFIRMED if outer.module.split(".")[0] in self.infer_locals else INFERRED
+        )
+        self.edges.append(
+            Edge(
+                d.parent,
+                label,
+                [d.qualname],
+                f"def {d.name}",
+                d.lineno,
+                "inner function defined here, used as a callback or registered (not called by name)",
+            )
+        )
 
     def _local_types(self, d: Definition) -> dict[str, str]:
         """19f: `client = httpx.Client(...)` / `with httpx.Client() as client:` -> client is a Client, when the name
@@ -288,6 +342,9 @@ class CallGraph:
     def _classify(self, d, call, hints, params, local=None) -> Edge | None:
         func = call.func
         if isinstance(func, ast.Name):
+            inner = self._local_function(d, func.id)
+            if inner:
+                return self._edge(d, call, CONFIRMED, [inner], "inner function")
             q = self.resolve(d.module, func.id)
             if q in self.classes:
                 return self._edge(
@@ -410,3 +467,38 @@ class CallGraph:
                         nxt.append(caller)
             frontier = nxt
         return found
+
+
+_FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def _direct_nested(node: ast.AST):
+    """Function definitions inside node's body, not inside a deeper function (methods of a class defined in the
+    function count as its inner functions)."""
+    stack = list(ast.iter_child_nodes(node))
+    while stack:
+        child = stack.pop()
+        if isinstance(child, _FUNCS):
+            yield child
+        else:
+            stack.extend(ast.iter_child_nodes(child))
+
+
+def own_lines(d: "Definition") -> set[int]:
+    """Lines of d's body that are not inside one of its inner functions (the def line runs at import time)."""
+    lines = set(range(d.node.body[0].lineno, d.end_lineno + 1))
+    for inner in _direct_nested(d.node):
+        start = min([inner.lineno] + [x.lineno for x in inner.decorator_list])
+        lines -= set(range(start, inner.end_lineno + 1))
+    return lines
+
+
+def _own_nodes(node: ast.AST):
+    """ast.walk(node) without descending into inner function definitions (their code is their own)."""
+    stack = list(ast.iter_child_nodes(node))
+    while stack:
+        child = stack.pop()
+        if isinstance(child, _FUNCS):
+            continue
+        yield child
+        stack.extend(ast.iter_child_nodes(child))

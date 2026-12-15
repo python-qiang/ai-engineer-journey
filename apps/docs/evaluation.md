@@ -47,9 +47,9 @@ it executed a line of its body.
 
 | Source of the list | Repository | Precision | Recall |
 |---|---|---|---|
-| Call graph, confirmed edges | httpx (held-out half) | 0.71 | 0.33 |
-| Call graph, confirmed edges | starlette (not used while designing) | 0.84 | 0.12 |
-| Call graph, + inferred edges | httpx / starlette | 0.36 / 0.45 | 0.61 / 0.28 |
+| Call graph, confirmed edges | httpx (held-out half) | 0.72 | 0.32 |
+| Call graph, confirmed edges | starlette (not used while designing) | 0.88 | 0.11 |
+| Call graph, + inferred edges | httpx / starlette | 0.35 / 0.45 | 0.62 / 0.28 |
 | Coverage data | both | exact by construction | |
 
 Mutation check on httpx (20 functions, `raise` inserted at the top of each):
@@ -57,7 +57,7 @@ Mutation check on httpx (20 functions, `raise` inserted at the top of each):
 | Tests run | Bugs caught | Time when nothing breaks |
 |---|---|---|
 | Listed from coverage | 20/20, same failures as the full suite | median 0.9 s |
-| Listed from the call graph | 11/20 (9 functions had no static path) | |
+| Listed from the call graph | 10/20 (10 functions had no static path) | |
 | Full suite | 20/20 | 10.8 s |
 
 ## Caveats

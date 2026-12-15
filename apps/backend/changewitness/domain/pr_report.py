@@ -7,7 +7,7 @@ Every list says how it was obtained, because the lists differ a lot in how far t
 - callers marked confirmed come from edges static analysis proves; inferred ones are name matches (may over-reach)
 - tests come from coverage data when the caller supplies it (exact: these tests executed that code), otherwise from
   the call graph. Measured in the learning repo (19f) against real coverage: the static "confirmed" list is right
-  about 70-85% of the time but finds only 12-33% of the tests that really run a function, so without coverage the
+  about 70-90% of the time but finds only 11-32% of the tests that really run a function, so without coverage the
   report never says "untested", only "no test path found"
 The agent is not involved: a reviewer can rerun this and get the same report. The agent explains it on request.
 """
@@ -25,8 +25,8 @@ SENSITIVE = re.compile(
 )
 BIG_BLAST = 10
 # measured on httpx / starlette (19f): precision and recall of the static test lists against coverage
-STATIC_TESTS_PRECISION = "70-85%"
-STATIC_TESTS_RECALL = "12-33%"
+STATIC_TESTS_PRECISION = "70-90%"
+STATIC_TESTS_RECALL = "11-32%"
 
 
 @dataclass

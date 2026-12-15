@@ -45,14 +45,19 @@ code → high; public implementation change, ≥10 confirmed callers, no coverin
 
 ## 4. Tests from coverage; static paths only as a labelled fallback
 
-**Evidence.** Against per-test coverage on httpx and starlette: the static "confirmed" test list is 71-84% precise but
-finds 12-33% of the tests; 90%+ of functions it called "no test path" were in fact executed by tests. With coverage,
+**Evidence.** Against per-test coverage on httpx and starlette: the static "confirmed" test list is 71-88% precise but
+finds 11-32% of the tests; 90%+ of functions it called "no test path" were in fact executed by tests. With coverage,
 the listed tests caught 20/20 injected bugs with the same failures as the full suite (median 0.9 s vs 10.8 s).
 So without coverage the report says "no test path found", never "untested".
 
 Improving the call graph for test code (star re-exports, `client = httpx.Client()` locals) raised static recall from
 0.5% to 33% on httpx. Those inferences apply to test code only: the package graph — and therefore the evaluated
 impact answers — stayed edge-for-edge identical.
+
+Inner functions are definitions of their own (found on PR #1: FastAPI routes are defined inside `create_app`, so every
+helper a route used made `create_app` "affected"). A call by name to an inner function is confirmed; an inner function
+that is only registered or passed on (a route, a callback) links to its outer function as *inferred*, so confirmed
+impact stops at the route. On httpx this changed no 2-hop impact result and no stored evaluation score.
 
 ## 5. Tasks: 202 + server-sent events + REST commands
 

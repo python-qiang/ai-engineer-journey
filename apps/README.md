@@ -61,7 +61,7 @@ the report then goes to the job summary. A live example: [pull request #1](https
 **How good is the test list?** In a mutation experiment on httpx — 20 functions, a `raise` injected into each — running
 only the tests listed from coverage caught **20/20** bugs with exactly the same failures as the full suite, in a median
 **0.9 s instead of 10.8 s**. Without coverage the action falls back to call-graph paths and says so: measured against
-real coverage that list is 71-84% right but finds only 12-33% of the tests, so it never claims "untested".
+real coverage that list is 71-88% right but finds only 11-32% of the tests, so it never claims "untested".
 
 ### 2. Web app and API: ask the agent
 

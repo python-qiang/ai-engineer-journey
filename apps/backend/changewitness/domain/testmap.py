@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from .callgraph import CONFIRMED, INFERRED, CallGraph
+from .callgraph import CONFIRMED, INFERRED, CallGraph, own_lines
 
 LIKELY = (CONFIRMED, INFERRED)
 
@@ -88,14 +88,14 @@ def coverage_map(
     graph: CallGraph, executed: dict[str, dict[str, list[str]]]
 ) -> dict[str, set[str]]:
     """Function -> tests that executed a line of its body. `executed` is {path: {line: [test, ...]}} as written by
-    export_coverage (paths relative to the repository root). The def line itself runs at import, so it is skipped."""
+    export_coverage (paths relative to the repository root). The def line itself runs at import, so it is skipped; lines of inner functions belong to them."""
     out: dict[str, set[str]] = {}
     for q, d in graph.defs.items():
         lines = executed.get(d.path)
         if not lines:
             continue
         tests: set[str] = set()
-        for n in range(d.node.body[0].lineno, d.end_lineno + 1):
+        for n in own_lines(d):
             tests.update(lines.get(str(n), ()))
         if tests:
             out[q] = tests

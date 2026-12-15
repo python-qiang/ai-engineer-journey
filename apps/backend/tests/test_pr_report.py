@@ -165,3 +165,42 @@ def test_api_report_for_the_builtin_repo(env_factory):
     assert body["report"]["changed"][0]["qualname"] == "httpx._client.Client.send"
     assert body["report"]["tests_source"] == "static" and body["report"]["tests"]
     assert body["markdown"].startswith("## ChangeWitness 影响报告")
+
+
+def test_inner_functions_are_their_own_definitions(tmp_path):
+    """19g found it on PR #1: routes defined inside create_app made create_app 'affected' by anything they used."""
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "__init__.py").write_text("")
+    (tmp_path / "app" / "web.py").write_text(
+        "def parse(text):\n"
+        "    return text.split()\n"
+        "\n"
+        "def create_app(router):\n"
+        "    @router.post('/x')\n"
+        "    def submit(text):\n"
+        "        return parse(text)\n"
+        "\n"
+        "    def helper():\n"
+        "        return 1\n"
+        "\n"
+        "    return helper()\n"
+    )
+    graph = CallGraph(tmp_path / "app")
+    assert "app.web.create_app.submit" in graph.defs
+    r = build_report(
+        diff("app/web.py", 2, "    return text.split()", "    return text.split(' ')"),
+        graph,
+    )
+    (c,) = r.changed
+    assert set(c.callers_confirmed) == {"app.web.create_app.submit"}, (
+        "the route, not the factory"
+    )
+    assert graph.impact("app.web.create_app.helper", 1) == {"app.web.create_app": 1}, (
+        "called by name: confirmed"
+    )
+    edges = {
+        (e.caller, e.label)
+        for e in graph.edges
+        if "app.web.create_app.submit" in e.callees
+    }
+    assert edges == {("app.web.create_app", "inferred")}, "registered, not called"
