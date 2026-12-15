@@ -206,10 +206,16 @@
 
 ## 待用户决定
 
-- 19c：同意从 Docker Hub 拉 `node:22-slim`（前端镜像）吗？
-- 19g：独立仓库的名字、公开与否、LICENSE；建议新仓库从一次全新的提交开始（`84407bf` 的 package-lock.json 有公司内网地址）
+（暂无）
 
 ## 已定的约定
+
+- **部署与模型（2026-12-15 用户确认开源）**：自托管，docker compose 单机一条命令起来，不上 k8s（状态在 SQLite + 本地卷，只能单副本）。
+  不提供 LLM 服务：部署的人在服务端环境变量里配模型和自己的 API key，网页用户不选模型、不填 key。
+  19c 把模型和 embedding 的接入改成通用的 OpenAI 兼容配置（base_url + key + 模型名），保留百炼 / 方舟 / SCNet / Ollama 的预设
+- **19c**：同意从 Docker Hub 拉 `node:22-slim`
+- **19g**：独立的新仓库，开源；从一次全新的提交开始；名字待用户从候选里选，LICENSE 建议 MIT
+- **commit message 不再带 `GEN: HIGH`（2026-12-15 用户要求）**：学习仓库和新仓库都适用，覆盖 ai-coach.json 核心规则第 10 条
 
 - **kimi-k3.1-pro 的思考开关（2026-12-09 用户同意；2026-12-10 按"质量第一"收紧）**：做"强模型对照"时开思考，`reasoning_effort` 设 low/high 控成本
   （多轮工具调用要回传 `reasoning_content`）；做便宜的批量对比时关思考，并在结论里注明"关思考的 kimi"
