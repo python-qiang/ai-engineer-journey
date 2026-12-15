@@ -65,7 +65,7 @@ ai-engineer-journey/
 │   ├── week16_evaluation/         # 自动化评估: 产品评估集(eval_set.py, data/product_eval.json 121 题) + 确定性评分器(graders.py) + 被测产品 v1(product.py)(16a) / 统计: 重复运行、bootstrap、配对比较、pass^k(16b, framework/eval_stats.py) / LLM 裁判校准(16c) / Ragas(16d) / 轨迹与注入安全评估(16e) / 审核 Agent 评估(16f) / eval.py 一键评估 + test_eval_gate.py 回归门槛 + GEPA(16g)
 │   ├── week17_backend/            # 产品后端: service/(core 领域 + 应用、api HTTP 适配、main 组装根), FastAPI 基础与事件循环阻塞(17a) / 仓库导入与索引(17b, service/repos.py + repo_eval.py) / 长任务 + SSE(17c, service/tasks.py) / WebSocket 与人工审批(17d, service/actions.py) / 鉴权限流与越权测试(17e, service/security.py) / 恢复、优雅关闭、压测与 Docker(17f, deploy/) / MCP 接口(17g, service/mcp_surface.py)
 │   ├── week18_frontend/           # 前端: 18x_*.md 任务说明 + 实验脚本(stack.py 起真进程, Playwright 量), 产品抽取与行为对比(18-0)
-│   ├── week19_integration/        # 产品集成: 19x_*.md 任务说明 + 实验脚本, 登录与按用户身份(19a)
+│   ├── week19_integration/        # 产品集成: 19x_*.md 任务说明 + 实验脚本, 登录与按用户身份(19a) / CSP 与安全响应头(19b)
 │   ├── ...
 │   └── week20_career/             # 简历与面试
 ├── .envrc                         # direnv 自动加载环境

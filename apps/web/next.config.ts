@@ -9,6 +9,22 @@ const config: NextConfig = {
   poweredByHeader: false,
   // the BFF streams SSE through; compression would buffer it
   compress: false,
+  // 19b: headers that do not change per request (the CSP needs a nonce per page, so it is set in proxy.ts).
+  // HSTS is not here: it only makes sense on https, which the TLS-terminating reverse proxy in front adds.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ];
+  },
 };
 
 export default config;

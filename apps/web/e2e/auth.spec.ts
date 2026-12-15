@@ -7,8 +7,23 @@ import { E2E_PASSWORD, E2E_USER } from "../playwright.config";
 
 test("signed out: pages go to the login page, the API answers 401", async ({ page, request }) => {
   await page.goto("/tasks/abc");
-  await expect(page).toHaveURL(/\/login\?next=%2Ftasks%2Fabc/);
+  // the same host as the page (not localhost, which is what request.url says under next start -H 127.0.0.1)
+  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/login\?next=%2Ftasks%2Fabc/);
   expect((await request.get("/api/v1/repos")).status()).toBe(401);
+});
+
+test("security headers: a fresh CSP nonce per page, no framing, no sniffing", async ({ request }) => {
+  const [a, b] = [await request.get("/login"), await request.get("/login")];
+  const csp = a.headers()["content-security-policy"];
+  expect(csp).toContain("img-src 'self'");
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).not.toContain("upgrade-insecure-requests");
+  const nonce = (h: string) => /'nonce-([^']+)'/.exec(h)?.[1];
+  expect(nonce(csp)).toBeTruthy();
+  expect(nonce(csp)).not.toBe(nonce(b.headers()["content-security-policy"]));
+  expect(await a.text()).toContain(`nonce="${nonce(csp)}"`);
+  expect(a.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(a.headers()["x-powered-by"]).toBeUndefined();
 });
 
 test("wrong password, then sign in, land on `next`, sign out", async ({ page, context }) => {
@@ -33,7 +48,8 @@ test("wrong password, then sign in, land on `next`, sign out", async ({ page, co
 
   const saved = cookie!.value;
   await page.getByRole("button", { name: "退出登录" }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/login/);
+  expect((await context.cookies()).some((c) => c.name === "ci_session"), "cookie removed").toBe(false);
   // a copy of the old cookie is useless after logout: the backend ended the session
   await context.addCookies([{ ...cookie!, value: saved }]);
   expect((await page.request.get("/api/v1/repos")).status()).toBe(401);

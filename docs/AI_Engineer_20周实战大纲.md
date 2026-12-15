@@ -3351,6 +3351,9 @@ status / model_start / tool_start / step / token / failure / end 等多种，不
 - 19a（2026-12-15）：后端 `Accounts`（scrypt 密码、每个用户自己的会话 token）+ `/v1/auth/*`；BFF 只把 token 放进 httpOnly cookie、不再持有 key；
   `proxy.ts` 查 Origin 和登录状态。发现 `request.nextUrl.origin` 报的是 localhost（同站 POST 全被拒）、一次页面浏览约 5 次后端调用（API 客户端的桶只够 4 次快速浏览，会话另设桶）、
   停止被 429 拒后按钮卡死。pytest 86、Playwright 12。见 week19 notes §1
+- 19b（2026-12-15）：`proxy.ts` 每个页面一个 nonce 的 CSP（`img-src 'self'`、`frame-ancestors 'none'`、`form-action 'self'` 等）+ next.config 的安全响应头。
+  用 18d 攻击表复测：两个库的默认配置照样把 `<img>` 放进页面，但攻击者收到的请求从 2 / 3 次变成 0，全部是浏览器按 img-src 拦下的。
+  加 CSP 后发现登出的重定向去了 localhost（`form-action` 拦下），改成相对地址。e2e 13 个、所有流程 0 个 CSP 违规。见 week19 notes §2
 
 #### 本周验收标准
 

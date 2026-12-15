@@ -6,6 +6,22 @@ import { expect, type Page, test } from "@playwright/test";
 
 const ended = (page: Page) => page.locator('.task[data-ended="true"]').waitFor({ timeout: 30_000 });
 
+// 19b: every flow must run without a single CSP violation (a blocked Next script or style would break the page
+// in ways the other assertions might not notice)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __csp: string[] }).__csp = [];
+    document.addEventListener("securitypolicyviolation", (e) =>
+      (window as unknown as { __csp: string[] }).__csp.push(`${e.violatedDirective} ${e.blockedURI}`),
+    );
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  const violations = await page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? []);
+  expect(violations, "CSP violations").toEqual([]);
+});
+
 async function ask(page: Page, question: string) {
   await page.goto("/");
   await page.locator("#question").fill(question);

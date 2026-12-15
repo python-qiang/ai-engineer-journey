@@ -5,11 +5,14 @@
 
 ## 当前位置
 
-**Week 19（产品集成与作品集打磨）进行中：19a 完成（2026-12-15），下一个是 19b CSP 与安全响应头**
+**Week 19（产品集成与作品集打磨）进行中：19a、19b 完成（2026-12-15），下一个是 19c 部署（前端镜像 + compose + 通用 OpenAI 兼容的模型配置）**
+
+- 19b（2026-12-15）：CSP（每页 nonce）+ 安全响应头；默认渲染配置下攻击者收到的请求 2 / 3 → 0（浏览器按 img-src 拦下）；修了登出重定向到 localhost。
+  `stack.py` 已改成先登录（cookie 传给浏览器脚本）。见 week19 notes §2
 
 - 19a（2026-12-15）：网页登录（后端 `Accounts`：scrypt + 每个用户自己的会话；BFF 只把会话 token 放进 httpOnly cookie，不再持有 key）、
   `proxy.ts`（Origin 检查 + 未登录跳转）、会话按用户限流（一次 60、每分钟 300：一次页面浏览约 5 次后端调用）。修了"停止被拒后按钮卡死"。
-  pytest 86、Playwright 12。本机起前端现在要先 `python -m codebase_intel.main add-user <用户>` 再登录；第 18 周的 `stack.py` 还按旧 key 写，19d 用时再改。见 week19 notes §1
+  pytest 86、Playwright 12。本机起前端现在要先 `python -m codebase_intel.main add-user <用户>` 再登录。见 week19 notes §1
 - 模型（2026-12-15）：百炼新上 `deepseek-v4.1-flash-1214`，100 万免费额度（用完即停 ON，2027-03-15 到期），探测各项正常（week12 notes §9.5），本周交叉验证的主力
 
 - 复审（2026-12-15）：复审块和任务拆分在大纲第 19 周（原 19a-19g；同日按用户要求加了 PR 影响报告和 GitHub Action，变成 19a-19i）。产品在第 17-18 周已经拼好，本周补上线形态缺的东西（登录、CSP、前端镜像 + compose、性能基线、

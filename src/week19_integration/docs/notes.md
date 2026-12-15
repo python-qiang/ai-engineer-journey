@@ -45,8 +45,68 @@
 
 ### 1.4 没做的 / 局限
 
-- 第 18 周的实验脚本（`src/week18_frontend/stack.py` 等）是按"BFF 持有 key"写的，现在的前端不再读 `CODEBASE_INTEL_API_KEY`，
-  直接重跑会被重定向到登录页。19d 要用 Stack 时再改成先登录
+- 第 18 周的实验脚本（`src/week18_frontend/stack.py` 等）是按"BFF 持有 key"写的。19b 已把 `stack.py` 改成先登录、把 cookie 传给浏览器脚本
+  （`render.mjs` 已跟着改；其余 `*.mjs` 还是新开一个不带 cookie 的浏览器上下文，重跑前要同样改）
 - 浏览器直连后端的 EventSource（18b 的对照方案）仍要用 stream token；BFF 路径不受影响
 - 按用户名限流可以被用来锁定别人（一分钟）；按 IP 限流在 BFF 后面没有意义（所有请求都来自 BFF），要可信的 `X-Forwarded-For` 才行
 - 会话是绝对过期（8 小时），没有"活跃就续期"
+
+### 1.5 检查题参考答案
+
+1. ① 后端要信任 BFF 说的"我代表谁"，BFF 被攻破就能冒充任何用户；② 后端只信任自己签发的会话，BFF 被攻破也只能拿到当时经过它的那些会话。② 的信任面小，按用户限流也是自然结果
+2. 能：在页面里以用户身份发请求（同源、自动带 cookie），读页面上已经显示的内容。不能：把 token 拿走在别处用（会话离开这个浏览器就用不了，登出即作废）
+3. SameSite 是浏览器的 cookie 规则，各浏览器、各版本有差异（例如顶层导航的 GET、旧浏览器不支持），Origin 检查是服务端自己做的判断，两层互不依赖。
+   `nextUrl.origin` 在 `next start -H 127.0.0.1` 下报的是 localhost，和浏览器发来的 Origin 永远对不上
+4. API Key 是 32 字节随机数，无法猜，快哈希也没法反推；密码空间小，被拿到哈希后可以离线用字典逐个试，慢哈希让每次尝试贵几万倍
+5. 不检查的话，`/login?next=https://钓鱼站` 登录后就把用户送到钓鱼站（开放跳转）。`//evil.example` 以 / 开头，但浏览器把它当成"同协议的另一个主机"
+
+## 2. 19b CSP 与安全响应头（2026-12-15）
+
+开工前已同步语雀小记: 0 篇新的。
+
+### 2.1 做了什么
+
+- `proxy.ts`：每个页面生成一个 nonce，CSP 写进请求头（Next 渲染时给自己的脚本加 nonce）和响应头。策略：
+  `default-src 'self'`、`script-src 'self' 'nonce-…' 'strict-dynamic'`、`style-src 'self' 'nonce-…'`、`img-src 'self'`、`connect-src 'self'`、
+  `object-src 'none'`、`frame-src 'none'`、`base-uri 'self'`、`form-action 'self'`、`frame-ancestors 'none'`；https 下再加 `upgrade-insecure-requests`
+- `next.config.ts`：`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy`（关掉摄像头、麦克风、定位等）、
+  `Cross-Origin-Opener-Policy: same-origin`、`X-Frame-Options: DENY`（给不认识 frame-ancestors 的旧浏览器）；原来已经关了 `X-Powered-By`
+- e2e：新增响应头检查；产品的 8 个流程每个结束时检查 0 个 CSP 违规
+
+### 2.2 结果
+
+18d 的攻击表（同一份回答、同一个"攻击者"服务器），生产构建 + CSP：
+
+| 渲染配置 | 18d 攻击者收到的请求（无 CSP） | 19b（有 CSP） | DOM 里的 img | 浏览器拦下的 |
+|---|---|---|---|---|
+| react-markdown（本项目配置） | 0 | 0 | 0 | 无 |
+| streamdown（本项目配置） | 0 | 0 | 0 | 无 |
+| react-markdown 默认 | 2 | **0** | 2 | 2 个 img-src（Markdown 图片、引用式图片） |
+| streamdown 默认 | 3 | **0** | 3 | 3 个 img-src（多一个原始 HTML 的 img） |
+
+默认配置照样把 `<img>` 放进了页面，是浏览器按 CSP 拒绝了请求。两层防护各自都能挡住图片外带。
+
+e2e 13 个全部通过，所有流程 0 个 CSP 违规（包括源码页的代码高亮、流式渲染、审批卡、上传）。
+
+### 2.3 发现
+
+1. **加上 CSP 后"退出登录"坏了。** 登出路由用 `Response.redirect(new URL("/login", request.url))`，而 `request.url` 是 `http://localhost:...`（和 19a 的 `nextUrl.origin` 同一个问题），
+   重定向到了另一个来源。`form-action 'self'` 也管表单提交之后的重定向，浏览器停在原页面。19a 没发现是因为没有 CSP 时浏览器照样跟过去，
+   测试只检查了路径 `/login`、没检查主机。改成相对地址 `Location: /login`（curl 确认：改前 `http://localhost:18299/login`，改后 `/login`），
+   未登录跳转也改成按本站来源拼地址；测试改成连主机一起检查，并确认登出后 cookie 被删掉
+2. **找一个"旧的 next 进程"耽误了一次。** 手动验证时 `pkill -f "next start ..."` 没杀掉服务：`next start` 起的进程名是 `next-server (v16…)`，命令行里没有 `next start`，
+   旧构建一直占着端口，新构建起不来，看到的还是旧行为。按端口查（`ss -ltnp`）才找到
+
+### 2.4 局限
+
+- 只在生产构建下测；开发模式要 `'unsafe-eval'`（已按 NODE_ENV 加），没测
+- CSP 管不到用户主动点击的外链：模型输出 `[详情](https://攻击者/?q=机密)`，用户一点数据就出去了。现在的渲染只给外链加了 noopener，没有"即将离开本站"的确认
+- 没接 CSP 违规上报（`report-to`）：上线后浏览器拦了什么，服务端不知道
+
+### 2.5 检查题参考答案
+
+1. 渲染配置在"生成 DOM"这一层：不把危险的东西放进页面；CSP 在"浏览器发请求 / 执行脚本"这一层：页面里有了也不执行、不请求。
+   换渲染库、改配置、库出漏洞都会让第一层失守（表里两个默认配置就是），第二层不受影响
+2. 攻击者能看到页面源码，固定的 nonce 等于没有；每次请求一个新的随机值，注入的内容来不及知道。静态页面在构建时就生成好了，没有"这次请求"，也就没法带上这次的 nonce
+3. 登出后的重定向地址是 localhost（`request.url` 报错了主机），`form-action 'self'` 管提交后的重定向，浏览器拒绝跟过去。19a 没有 CSP，浏览器照样跟过去，测试又只看路径不看主机
+4. 用户点击的外链（导航不受 `img-src`、`connect-src` 管）；把机密写进回答让用户自己复制出去；CSS 之类的通道已被 `style-src` 和渲染配置挡住

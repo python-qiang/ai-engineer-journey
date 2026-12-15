@@ -7,7 +7,10 @@ import { chromium } from "@playwright/test";
 
 const c = JSON.parse(process.argv[2]);
 const browser = await chromium.launch({ executablePath: c.chrome });
-const page = await browser.newPage();
+// 19a: the BFF needs the signed-in user's session cookie (stack.py logs in and passes it)
+const context = await browser.newContext();
+if (c.cookies) await context.addCookies(c.cookies);
+const page = await context.newPage();
 const dialogs = [];
 page.on("dialog", (d) => {
   dialogs.push(d.message());
@@ -16,6 +19,11 @@ page.on("dialog", (d) => {
 await page.addInitScript(() => {
   window.__longTasks = [];
   window.__shift = 0;
+  // 19b: what the Content Security Policy blocked
+  window.__csp = [];
+  document.addEventListener("securitypolicyviolation", (e) =>
+    window.__csp.push({ directive: e.effectiveDirective, blocked: e.blockedURI }),
+  );
   new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__longTasks.push(e.duration))).observe({
     type: "longtask",
     buffered: true,
@@ -72,6 +80,7 @@ if (c.scenario === "attacks") {
           (a) => !(a.rel || "").includes("noopener"),
         ).length,
         rawHtmlShownAsText: root.textContent.includes("<script>"),
+        csp: window.__csp,
       };
     }),
   );

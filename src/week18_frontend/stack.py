@@ -21,6 +21,9 @@ APP = ROOT / "apps" / "codebase-intel"
 RESULTS = ROOT / "devenv_temp" / "test_results" / "week18"
 API_PORT, WEB_PORT = 18117, 18100
 CHROME = Path.home() / ".cache/ms-playwright/chromium-1223/chrome-linux64/chrome"
+USER, PASSWORD = "web", "stack-only password"
+# the signed-in Stack's cookies, passed to every browser script (19a)
+SESSION_COOKIES: list[dict] = []
 
 
 def wait_http(url: str, proc, timeout=90):
@@ -122,19 +125,17 @@ class Stack:
         if self.data.exists():
             shutil.rmtree(self.data)
         self.data.mkdir(parents=True)
-        self.key = ""
+        # 19a: the BFF holds no key any more; a web user is created and signed in, and its session cookie is used
+        # by submit() and handed to the browser scripts (browser() reads SESSION_COOKIES)
         if self.auth:
-            self.key = (
-                subprocess.run(
-                    [sys.executable, "-m", "codebase_intel.main", "issue-key", "web"],
-                    cwd=APP,
-                    env=self._env(),
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                )
-                .stdout.strip()
-                .splitlines()[-1]
+            subprocess.run(
+                [sys.executable, "-m", "codebase_intel.main", "add-user", USER],
+                cwd=APP,
+                env=self._env(),
+                input=PASSWORD + "\n",
+                capture_output=True,
+                text=True,
+                check=True,
             )
         self.start_backend()
         RESULTS.mkdir(parents=True, exist_ok=True)
@@ -147,16 +148,30 @@ class Stack:
                 **os.environ,
                 "NEXT_TELEMETRY_DISABLED": "1",
                 "BACKEND_URL": self.api,
-                "CODEBASE_INTEL_API_KEY": self.key,
+                # Python's cookie jar sends a Secure cookie only over https; the browser accepts it on 127.0.0.1
+                "SESSION_COOKIE_SECURE": "0",
             },
             stdout=self.next_log,
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
-        wait_http(self.web + "/", self.next)
+        wait_http(self.web + "/login", self.next)
+        self.client = httpx.Client(
+            base_url=self.web, headers={"origin": self.web}, timeout=30
+        )
+        if self.auth:
+            self.client.post(
+                "/api/auth/login", json={"username": USER, "password": PASSWORD}
+            ).raise_for_status()
+            SESSION_COOKIES[:] = [
+                {"name": c.name, "value": c.value, "url": self.web}
+                for c in self.client.cookies.jar
+            ]
         return self
 
     def __exit__(self, *exc):
+        SESSION_COOKIES.clear()
+        self.client.close()
         stop(self.next)
         self.next_log.close()
         stop(self.backend)
@@ -165,10 +180,9 @@ class Stack:
     def submit(self, question="改了 Client.send 会影响什么?") -> str:
         """429 (the per-user limit of running tasks) is waited out: earlier scenario tasks may still be finishing."""
         for _ in range(60):
-            r = httpx.post(
-                f"{self.web}/api/v1/repos/httpx/tasks",
+            r = self.client.post(
+                "/api/v1/repos/httpx/tasks",
                 json={"question": question},
-                timeout=30,
             )
             if r.status_code != 429:
                 break
@@ -197,7 +211,7 @@ def browser(script: str, config: dict, timeout=600) -> dict:
         [
             "node",
             f"e2e/measure/{script}.mjs",
-            json.dumps({"chrome": str(CHROME), **config}),
+            json.dumps({"chrome": str(CHROME), "cookies": SESSION_COOKIES, **config}),
         ],
         cwd=WEB,
         capture_output=True,
@@ -216,7 +230,7 @@ def browser_start(script: str, config: dict) -> subprocess.Popen:
         [
             "node",
             f"e2e/measure/{script}.mjs",
-            json.dumps({"chrome": str(CHROME), **config}),
+            json.dumps({"chrome": str(CHROME), "cookies": SESSION_COOKIES, **config}),
         ],
         cwd=WEB,
         stdout=subprocess.PIPE,
