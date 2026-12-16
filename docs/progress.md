@@ -5,7 +5,12 @@
 
 ## 当前位置
 
-**Week 19（产品集成与作品集打磨）全部完成（2026-12-15）：19a-19i；下一个是 Week 20 简历与面试准备（开课前先复审大纲第 20 周）**
+**Week 20 进行中：工作中的真实项目（文档助手）+ 简历与面试**
+
+- 文档助手的计划、代码、笔记和续做位置都在本地私有仓库 `/local/zzqhiaa/zhangqiang/cnom-cpi-assistant`（`docs/plan.md`、`docs/notes.md`）；含公司内部信息，不进本仓库
+- 20a 数据层已完成（2026-12-16）；下一个 20b
+
+**Week 19（产品集成与作品集打磨）全部完成（2026-12-15）：19a-19i**
 
 - 19i（2026-12-15）：changewitness 文档 + Demo GIF（`19i_demo.py`，要先起 compose）。截图要中文字体：已把 DroidSansFallback 放进 `~/.local/share/fonts`。周总结 week19 notes §10
 
