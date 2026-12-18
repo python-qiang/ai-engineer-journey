@@ -80,7 +80,7 @@ python src/week08_naive_rag/rag_demo.py "婚假有几天?"     # 冒烟测试: �
 
 ## 7. 求职作品集可以直接用的材料
 
-- `docs/month1_rag_share.md`: RAG 全链路技术总结(架构、选型数据、失败案例、局限)
+- `docs/knowledge_system_handbook.md`: 知识库与记忆系统选型手册(每个技术点怎么选、依据、实测数据; 附录是分享议程和 Demo)
 - `src/week08_naive_rag/docs/failure_cases.md` + notes §3: 失败归因分析
 - `src/week05_embedding/docs/notes.md` §9: 用检索指标做 Embedding(向量嵌入: 把一段文本变成一串数字, 意思相近的文本数字也相近) 选型
 - `src/week02_prompt/docs/notes.md` §11-13: few-shot(少样本: 在提示词里给几个示例) 和 reasoning control 的反直觉实验结论

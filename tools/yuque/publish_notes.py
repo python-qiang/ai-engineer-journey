@@ -39,8 +39,6 @@ def week_notes() -> list[tuple[str, str]]:
     )
     head, tail = week2.split("\n## 11.", 1)
     repo_link = "> 代码和原始笔记: [ai-engineer-journey](https://github.com/python-qiang/ai-engineer-journey)\n\n"
-    share = (REPO / "docs/month1_rag_share.md").read_text(encoding="utf-8")
-    share = share.replace("- 用到团队 HR Assistant 前: ", "- 用到真实项目前: ")
     return [
         (
             "第 1 周 API 原语、Token 与 Ollama",
@@ -72,7 +70,6 @@ def week_notes() -> list[tuple[str, str]]:
             .read_text(encoding="utf-8")
             .split("\n", 1)[1],
         ),
-        ("Month 1 RAG 全链路技术总结", re.sub(r"^# .*\n", "", share)),
         (
             "第 11 周 多模态(图片理解 / 语音识别 / 语音问答 / 多模态 RAG)",
             repo_link

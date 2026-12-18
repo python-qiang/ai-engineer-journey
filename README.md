@@ -34,8 +34,7 @@ ai-engineer-journey/
 │   ├── AI_Engineer_20周实战大纲.md  # 20 周大纲(开头含最终产品北极星)
 │   ├── cross_week_deferrals.md    # 跨周次分流与方向决策记录
 │   ├── progress.md                # 进度与续做位置: 做到哪、下一步、待定事项
-│   ├── month1_rag_share.md        # 团队 Month 1 RAG 技术总结与分享材料
-│   ├── knowledge_system_handbook.md  # 知识库与记忆系统选型手册: 每个技术点怎么选、依据、实测数据
+│   ├── knowledge_system_handbook.md  # 知识库与记忆系统选型手册: 每个技术点怎么选、依据、实测数据; 附录是分享议程和 Demo
 │   └── self_study_guide.md        # 自学续航指南: 换电脑 / 换 AI 助手后怎么继续
 ├── apps/backend/          # 北极星产品后端(第 18 周 18-0 从各周目录抽出, 不 import 周目录): changewitness/(domain / agent / runtime / api), evals/(评估集、评分器、门槛), tests/(pytest), deploy/
 ├── apps/web/                      # 北极星产品前端(Next.js 16 App Router + BFF, 第 18 周; 登录、CSP、Dockerfile 第 19 周)
@@ -130,7 +129,7 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 6: 文档解析与分块（06a 五种格式解析 + OCR, 06b 分块策略, 06c 分块评估, 06d 代码 AST 切分）
 - [x] Week 7: 向量数据库集成（07a Chroma: 持久化、metadata 过滤、阈值、去重、增量更新、模型保护）
 - [x] Week 8: 组装 Naive RAG（08a 全链路 + 来源引用, 08b 失败案例集, 08c 简单优化与评估报告, rag_demo.py 命令行 Demo）
-- [x] Month 1 团队交付：Demo + 技术总结与分享材料（`docs/month1_rag_share.md`）
+- [x] Month 1 团队交付：Demo + 技术总结与分享材料（现在整理在 `docs/knowledge_system_handbook.md`）
 - [x] Week 9: LangChain 1.x 与 LCEL (01a Runnable 协议, 02a 模板与结构化输出, 03a LCEL 版 RAG, 04a 对话历史, 05a 框架边界与 Workflow vs Agent, 05b DSPy 入门)
 - [x] Week 10: Advanced RAG (10a 语料与评测集, 10b Hybrid BM25 + 融合, 10c Rerank, 10d Query Rewrite, 10e LCEL Pipeline + 端到端评估, 10f 调用图检索)
 - [x] Week 11: 多模态 (11a 图片理解, 11b 语音识别, 11c 语音问答闭环, 11d 多模态 RAG)

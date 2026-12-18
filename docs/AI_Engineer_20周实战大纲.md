@@ -1365,7 +1365,7 @@ tool prompting（从第 2 周分流过来）放在 §2 和 §5：除了"选对�
 - [x]  尝试了基本优化并记录效果
 - [x]  产出第一版 RAG 系统评估报告
 
-**实际完成情况（2026-12-07）：** 3 个任务文件 + Demo，结果见 `src/week08_naive_rag/docs/notes.md`，团队分享材料见 `docs/month1_rag_share.md`。
+**实际完成情况（2026-12-07）：** 3 个任务文件 + Demo，结果见 `src/week08_naive_rag/docs/notes.md`，团队分享材料现在整理在 `docs/knowledge_system_handbook.md`（附录是议程和 Demo）。
 - 08a：`framework/rag.py`（basic / strict 两版 prompt、编号资料、来源引用）；36 个问题（24 个基础 + 12 个难题）；RAG 24/24，无 RAG 11/24（多为巧合）
 - 08b：4 种配置 × 36 题，11 个失败案例：检索 7、解析 / 切分 4、生成 0；RAG Triad 用 LLM 当裁判，发现冲突案例 Triad 全满分但答案过时、裁判也会误判
 - 08c：top-k、chunk_size、prompt（本地弱模型才看出差别，并出现第一次真正的幻觉）、时效加权、手动改写 / 拆分；notes §4 是第一版评估报告
