@@ -5,7 +5,15 @@
 
 ## 当前位置
 
-**Week 20 进行中：工作中的真实项目（文档助手）+ 简历与面试**
+**Week 20 基本完成（2026-12-28）：剩英文简历和故事、模拟面试**
+
+- 结果见 `src/week20_career/docs/notes.md`；学习总结在语雀"12 面试准备"
+- 工作中的文档助手：本地私有仓库 `/local/zzqhiaa/zhangqiang/cnom-cpi-assistant`，20a-20h 完成（数据层、OCR、检索、影响分析、Draft 底稿、核对 writer 输出、隔离重放），已封装成 Kiro Skill；含公司内部信息，不推任何外部 remote
+- 求职材料：私有仓库 `python-qiang/job-pipeline`（本地 `/local/zzqhiaa/zhangqiang/job-search`，含简历、事实账本、面试准备、CPI 助手的脱敏面试手册、求职流水线代码）；Skill `~/.kiro/skills/job-pipeline` 链接到仓库里的 SKILL.md
+- 复习用：私有仓库 `python-qiang/llm-wiki`（本地 `/local/zzqhiaa/zhangqiang/llm-wiki`）
+- 下一步：英文简历（外企岗位要用）→ 模拟面试（先练简历反向设问里 ⚠️ 的几项，离职前去代码里补）→ 按 notes §6 的学习计划
+
+**Week 20 进行中（之前的记录）：工作中的真实项目（文档助手）+ 简历与面试**
 
 - 文档助手的计划、代码、笔记和续做位置都在本地私有仓库 `/local/zzqhiaa/zhangqiang/cnom-cpi-assistant`（`docs/plan.md`、`docs/notes.md`）；含公司内部信息，不进本仓库
 - 20a 数据层已完成（2026-12-16）；下一个 20b

@@ -176,6 +176,15 @@ def week_notes() -> list[tuple[str, str]]:
                 ),
             ),
         ),
+        (
+            "第 20 周 工作中的真实项目、求职材料与面试准备(事实账本 / 求职流水线 / 个人 wiki / 20 周总结)",
+            repo_link
+            + re.sub(
+                r"^# .*\n",
+                "",
+                (REPO / "src/week20_career/docs/notes.md").read_text(encoding="utf-8"),
+            ),
+        ),
     ]
 
 
@@ -404,6 +413,11 @@ THEORY_DOCS = [
         "问: 一个 AI 产品, 怎么让人敢信它的结论? 哪些部分不该交给模型?",
         "theory_trustworthy_product.md",
         "10 全栈交付与部署(待补充)",
+    ),
+    (
+        "问: 从软件开发转 AI 应用工程 20 周, 最有用的是什么? 哪些结论和预期相反?",
+        "theory_20_week_retro.md",
+        "12 面试准备",
     ),
 ]
 

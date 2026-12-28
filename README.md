@@ -10,7 +10,7 @@
 | 二 | 5-8 | 手搓 RAG 与 Embedding 选型 | ✅ |
 | 三 | 9-12 | 框架、进阶 RAG、多模态与 MCP | ✅ |
 | 四 | 13-16 | 编排、可观测性与 Harness | ✅ |
-| 五 | 17-20 | 全栈整合与业务交付 | 🚧 进行中 |
+| 五 | 17-20 | 全栈整合与业务交付 | ✅ |
 
 ## 技术栈
 
@@ -68,7 +68,7 @@ ai-engineer-journey/
 │   ├── week18_frontend/           # 前端: 18x_*.md 任务说明 + 实验脚本(stack.py 起真进程, Playwright 量), 产品抽取与行为对比(18-0)
 │   ├── week19_integration/        # 产品集成: 19x_*.md 任务说明 + 实验脚本, 登录与按用户身份(19a) / CSP 与安全响应头(19b) / compose 部署与通用模型配置(19c) / 性能与成本基线(19d) / 产品验收与 OTel(19e) / PR 影响报告与覆盖率标准答案(19f) / GitHub Action 与独立仓库(19g) / CI(19h) / 作品集与 Demo(19i)
 │   ├── ...
-│   └── week20_career/             # 简历与面试
+│   └── week20_career/             # 工作中的真实项目(细节在私有仓库)、求职材料与面试准备、20 周总结
 ├── .envrc                         # direnv 自动加载环境
 └── .nvmrc                         # Node.js 版本锁定
 ```
@@ -141,3 +141,4 @@ python src/week01_api_basics/01a_http_call.py
 - [x] Week 17: FastAPI 产品后端 (17a 分层与事件循环, 17b 仓库导入与索引, 17c 长任务 + SSE, 17d WebSocket 与审批, 17e 鉴权限流与越权, 17f 恢复、关闭、压测与 Docker, 17g MCP 接口)
 - [x] Week 18: 前端与产品抽取 (18-0 产品代码抽取到 apps/, 18a Next.js + BFF + 类型契约, 18b 事件流渲染, 18c 停止与版本, 18d 安全渲染, 18e 证据报告与审批, 18f diff 上传与反馈, 18g 端到端验收)
 - [x] Week 19: 产品集成与作品集 (19a 登录, 19b CSP, 19c compose 部署与通用模型配置, 19d 性能与成本, 19e 产品验收与 OTel, 19f PR 影响报告, 19g GitHub Action, 19h CI, 19i 作品集) → 独立仓库 [changewitness](https://github.com/python-qiang/changewitness)
+- [x] Week 20: 工作中的真实项目(文档助手, 私有) + 简历事实账本与数字核对 + 求职流水线 + 个人 LLM Wiki + 面试准备 + 20 周总结(还剩英文简历和模拟面试)
